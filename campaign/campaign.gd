@@ -1065,12 +1065,27 @@ func take_news(f: int) -> Array:
 	var known: Variant = state.factions[f].get("seen")
 	state.factions[f].erase("seen")
 	if known != null:
+		var near: Array[int] = [] # the foes beside a town of his, told every turn they stand there
+		for i in state.cities.size():
+			var foe := foe_near(i) if state.cities[i].owner == f else -1
+			if foe >= 0 and state.cities[i].siege.is_empty():
+				near.append(foe)
+				_tell(f, "Foe at %s: %s." % [state.map.nodes[state.cities[i].node].city, army_name(foe)], state.armies[army_index(foe)].cell, "sword")
 		for id in _foes_in_sight(f):
-			if id not in known:
+			if id not in known and id not in near:
 				_tell(f, "In sight: %s, %s." % [army_name(id), faction_name(state.armies[army_index(id)].faction)], state.armies[army_index(id)].cell, "eye")
 	var news: Array = state.factions[f].get("news", [])
 	state.factions[f].erase("news")
 	return news.map(func(n: Variant) -> Dictionary: return n if n is Dictionary else { text = str(n), cell = NO_CELL, icon = "banner" }) # saves before 2026-12-23 hold plain lines
+
+
+## The army of another faction that stands within JOIN_REACH of city `i`, in its owner's sight; -1 for none.
+func foe_near(i: int) -> int:
+	var owner: int = state.cities[i].owner
+	for a: Dictionary in state.armies:
+		if owner >= 0 and a.faction != owner and _cheb(a.cell, state.cities[i].cell) <= CampaignData.JOIN_REACH and sees_army(owner, a.id):
+			return a.id
+	return -1
 
 
 func _foes_in_sight(f: int) -> Array:
@@ -2336,6 +2351,8 @@ func _battle_sides() -> Array[Dictionary]:
 func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	var pb := state.pending_battle
 	var parts := _battle_sides()
+	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
+	var stores := [converts_of(winner_faction), bones(winner_faction)] # before the battle, for the winner's gains
 	# which armies went in with troops: a hero-only army that wins keeps its champion and gear (its side was not beaten)
 	var had_men := { } # army id -> it had regiments before the losses came back
 	for i in 2:
@@ -2448,7 +2465,6 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		for i in 2: # the loser; in a draw (both sides routed off the field) every survivor, or two foes would stand on one node
 			if r.winner != i:
 				_retreat(parts[i].armies)
-	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
 	var gains: Array[String] = [] # what the winner has of it, for the result panel
 	if winner_faction >= 0 and not pb.has("camp"): # a camp's gold is its rolled loot, not the loser's losses
 		var value := 0
@@ -2462,6 +2478,10 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		for key: String in lost[1 - r.winner]:
 			beaten_men += int(lost[1 - r.winner][key])
 	gains.append_array(_award_heroes(parts, r.winner, beaten_men, spoils))
+	if converts_of(winner_faction) > stores[0]:
+		gains.append("%d converts: Place converts, in your own land." % (converts_of(winner_faction) - stores[0]))
+	if bones(winner_faction) > stores[1]:
+		gains.append("Bones: %d." % (bones(winner_faction) - stores[1]))
 	var loot: Array[String] = []
 	if pb.has("camp"):
 		loot = _camp_loot(parts, int(pb.camp), r.winner)
@@ -3485,6 +3505,22 @@ func _new_round() -> void:
 func has_order(id: int) -> bool:
 	var a: Dictionary = state.armies[army_index(id)]
 	return a.target != NO_CELL or a.target_army != -1
+
+
+## Whether army `id` has such an order and can go on with it now: the points left pay for the next step, or its foe stands
+## beside it. Less than a whole step can be left over, which the screens show as 0 moves.
+func can_march_on(id: int) -> bool:
+	var a: Dictionary = state.armies[army_index(id)]
+	if not has_order(id) or a.points <= 0.0:
+		return false
+	var fi := army_index(a.target_army) if a.target_army != -1 else -1
+	var to: Vector2i = state.armies[fi].cell if fi >= 0 and sees_army(a.faction, a.target_army) else a.target
+	if to == NO_CELL:
+		return false
+	if _contact(a, to, a.target_army, fi >= 0) >= 0:
+		return true
+	var ends: Array[int] = plan(id, to).ends
+	return not ends.is_empty() and ends[0] > 0
 
 
 ## The person confirms army `id`'s standing order: it goes on with this turn's points.

@@ -127,7 +127,7 @@ func show_army(camp: Campaign, id: int, city := -1) -> void:
 	_hide_orders()
 	_exchange_update(a)
 	var order: bool = a.faction == me and _c.has_order(id)
-	_march_on.visible = order and a.points > 0.0
+	_march_on.visible = order and _c.can_march_on(id)
 	_cancel_march.visible = order
 	_range.visible = a.faction == me
 	_range.set_pressed_no_signal(Settings.map_range)
@@ -315,6 +315,7 @@ func _place_update(a: Dictionary) -> void:
 	if not on:
 		return
 	_place.disabled = converts < size or room <= 0
+	_place.text = "Place converts" if converts >= size else "Converts %d / %d" % [converts, size]
 	_place.tooltip_text = (
 		"Place %d converts as zealots here (own land only)" % (converts / size * size)
 		if converts >= size and room > 0

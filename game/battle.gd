@@ -89,6 +89,8 @@ var _slot_press := 0 # the slot pressed last and when, for the double press that
 var _slot_press_ms := 0
 var _acc := 0.0
 var _size := 1.0 # the setup's battle size multiplier
+const ALARM_TIME := 4.0 # seconds the mark over the gate stays after a blow
+var _gate_struck := -INF # when the gate was last struck
 var _frame_events: Array[Dictionary] = [] # the sim events of the steps run since the last view sync
 var _mid := Vector2.ZERO # middle of the sides' starting points
 var _measure := 0.0 # --measure seconds, 0 = off
@@ -223,6 +225,8 @@ func _process(delta: float) -> void:
 			sim.step()
 			_frame_events.append_array(sim.events) # BUG-56: the view plays the events of every step of the frame
 			for e in sim.events:
+				if e.kind == "gate_hit":
+					_gate_struck = sim.time
 				if e.kind in ["gate_break", "tower_break", "wall_break"]:
 					camera.shake(SHAKE_BREAK) # PLAY-18
 			audio.play_events(sim.events, sim)
@@ -393,6 +397,7 @@ func run_order(action: StringName, at_centre := false) -> void:
 		&"halt":
 			if not deploying:
 				sim.halt_units(human, selection)
+				sim.unmark(selection)
 				audio.order_given("halt")
 				_slow_tick()
 		&"run": # phase E Task 8: the selected regiments walk if the first one runs, else they run
@@ -709,7 +714,7 @@ func cursor_at(px: Vector2, key := band_at(px)) -> String:
 		if _selection_has_engine() and structure_at(px) != null:
 			return "siege"
 		if sim.town_shut() and human == sim.defender and _selection_mans_walls() and sim._on_wall_block(_point_at(px)):
-			return "climb"
+			return "stairs"
 		if key >= 0 and _side_of(key) != human:
 			return "shoot" if selection.all(func(id: int) -> bool: return sim.units[id].ranged and sim.units[id].ammo != 0) else "attack"
 	return "select" if key >= 0 and _side_of(key) == human else "point"
@@ -742,8 +747,11 @@ func _point() -> void:
 		key = human * BattleSim.BAND_KEY + int(on.get_meta(&"band"))
 	var pointer := cursor_at(_pointer, key) if on == null else "point"
 	Cursors.use(pointer)
-	view.light_ladder(ladder_at(_pointer) if pointer == "climb" and human != sim.defender else -1)
-	view.light_block(sim.block_of(structure_at(_pointer)) if pointer == "siege" else Rect2())
+	view.light_ladder(ladder_at(_pointer) if pointer == "climb" else -1)
+	if pointer == "stairs": # up the stairs to this piece of one's own wall
+		view.light_block(sim.wall_block_at(_point_at(_pointer)))
+	else:
+		view.light_block(sim.block_of(structure_at(_pointer)) if pointer == "siege" else Rect2())
 	view.renderer.set_pointed(key if not paused and not over else -1, human)
 	hud.show_pointed(key if on == null and not over else -1, _pointer) # a card has its own name panel
 
@@ -1361,8 +1369,22 @@ func _slow_tick() -> void:
 	_watched_at = sim.time
 	_show_route()
 	view.set_banners(list, bands)
+	view.set_alarms(_alarms(), 1 - human)
 	_refresh_rings()
 	hud.refresh_bar()
+
+
+## What a defender is shown over his own wall (playtest round 3: from inside the town it hides them): every ladder with men on
+## it, and the gate while it is struck. Nothing once the town stands open.
+func _alarms() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if human < 0 or human != sim.defender or not sim.town_shut():
+		return out
+	for k in sim.ladders_climbed():
+		out.append({ icon = "ladder", pos = sim.ladder_spots[k] })
+	if sim.time - _gate_struck < ALARM_TIME:
+		out.append({ icon = "ram", pos = sim.gate_rect.get_center() + Vector2(0.0, sim.gate_rect.size.y) }) # beside the flag of its men
+	return out
 
 
 ## The line each selected regiment still walks (its anchor, then the points of its route), and a red one to the foe it was
@@ -1377,6 +1399,11 @@ func _show_route() -> void:
 			if u.dead or seen.has(u.band):
 				continue
 			seen[u.band] = true
+			var mark: Dictionary = band_info.get(sim.mark_of(id), { })
+			var own: Dictionary = band_info.get(BattleSim.band_key(u), { })
+			if not mark.is_empty() and not own.is_empty(): # from up on the wall
+				attacks.append(PackedVector2Array([own.pos, mark.pos]))
+				continue
 			var ladder := sim.ladder_of(human, u.band) if sim.kind == "siege" and u.band >= 0 else -1
 			if ladder != -1: # up the wall, not at the gate its charge has for a target
 				if ladder >= 0:

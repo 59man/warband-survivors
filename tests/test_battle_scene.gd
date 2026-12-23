@@ -1326,6 +1326,25 @@ func test_morale_markers_and_hud_counts_follow_the_sim():
 	T.ok(b.hud.bar.regiment_cards().all(func(c: UnitCard) -> bool: return c.state == 0), "steady again")
 
 
+## Playtest round 3 (2026-12): from inside the town the wall hid the ladders and the men at the gate.
+func test_a_defender_is_shown_the_ladders_and_the_gate_under_attack() -> void:
+	var b := start("defence")
+	T.eq(b._alarms().size(), 0, "nothing at the start")
+	b.sim._ladder_load[1] = 3
+	b._gate_struck = b.sim.time
+	b._slow_tick()
+	T.eq(b._alarms().map(func(d: Dictionary) -> String: return d.icon), ["ladder", "ram"], "the ladder and the gate")
+	T.eq(b.view._alarms.filter(func(m: Node3D) -> bool: return m.visible).size(), 2, "two marks")
+	T.ok(absf(b.view._alarms[0].position.z - b.sim.ladder_spots[1].y) < 0.1, "over that ladder")
+	b.sim._ladder_load[1] = 0
+	b._gate_struck = -INF
+	b._slow_tick()
+	T.ok(not b.view._alarms[0].visible and not b.view._alarms[1].visible, "gone when it is over")
+	var a := start("siege")
+	a.sim._ladder_load[1] = 3
+	T.eq(a._alarms().size(), 0, "a besieger sees his own ladders")
+
+
 ## Phase C Task 4: defending a town in battle, a right click on the wall-top (picked at the wall's height) is a wall
 ## order: the selected infantry heads for a stair door to the free wall places nearest the point (those left without one
 ## hold by that door). The posted wall archers are in the person's selection and take the order to the ground.
@@ -1339,7 +1358,10 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 	T.ok(b._point_at(px).distance_to(p) < 0.1, "picked on the wall-top: %s" % b._point_at(px))
 	T.ok(not s._on_wall_block(b.camera.ground_point(px)), "the ground plane under the click is off the wall")
 	b.select_units(s.group_ids(b.human, "inf"))
-	T.eq(b.cursor_at(px), "climb", "the pointer says they would go up")
+	T.eq(b.cursor_at(px), "stairs", "the pointer says they would go up")
+	b._pointer = px
+	b._point()
+	T.ok(b.view._lit != null and b.view._lit.visible, "and that piece of the wall is lit")
 	b.select_group("inf")
 	var ids: Array[int] = b.selection.duplicate()
 	T.ok(ids.size() > 0, "infantry selected")
@@ -1360,6 +1382,15 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 	b.select_group("rng")
 	var wall := b.selection.filter(func(id: int) -> bool: return s.units[id].on_wall)
 	T.ok(wall.size() > 0, "the wall archers are in the selection")
+	var foe := -1
+	for u in s.units:
+		if u.side != b.human and u.band >= 0 and not u.dead:
+			foe = BattleSim.band_key(u)
+			break
+	T.ok(s.attack(b.human, b.selection, foe), "sent at a foe")
+	T.ok(wall.all(func(id: int) -> bool: return s._wants_wall(s.units[id])), "they stay up")
+	b._slow_tick()
+	T.ok(b.view._route_line != null, "and a line shows their mark")
 	right_click(screen_at(b, s.keep.pos))
 	T.ok(not s._wants_wall(s.units[wall[0]]), "a ground order: they come down")
 

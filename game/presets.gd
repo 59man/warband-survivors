@@ -31,9 +31,9 @@ const ROSTER_DEAD := {
 	wight_archer = 15, charger = 40, barrow_rider = 30, ghoul_hound = 30, doom_rider = 15, corpse_candle = 24,
 	rot_cantor = 16, gravedigger = 6, bone_catapult = 2,
 }
-# starters (phase 7 Tasks 13 and 13d, a dev preset, not in the self-check): every type of the Beasts (the person's side, no
-# Captain) against every hired type of the Cult but the Martyr Ram (a field battle; its summoners call the demons), about the
-# same gold (24330 against 24280, Campaign.unit_value).
+# starters (phase 7 Tasks 13 and 13d, a dev preset, not in the self-check): every type of the Beasts but the Rock
+# Thrower, which shoots at walls only (the person's side, no Captain), against every hired type of the Cult but the Martyr
+# Ram (a field battle; its summoners call the demons), about the same gold (24330 against 24280, Campaign.unit_value).
 const STARTERS_BEASTS := {
 	brute = 120, gorehorn = 60, bramblehide = 60, colossus = 2, centaur = 50, centaur_lancer = 30, centaur_bow = 30,
 	stampede_lord = 20, war_hound = 60, horn_caller = 8,

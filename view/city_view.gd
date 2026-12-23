@@ -50,7 +50,7 @@ var _broken := false
 var _hidden := { } # piece to { instance index: true } of instances moved out of sight (a broken tower or wall piece and its whole twin)
 var _breached: Array[Rect2] = [] # the breaches drawn (break_section)
 var _style := "" # the defender's town kit folder (GameData.town_style of `kind`; "" the Humans')
-var _kind := "" # the owner's faction kind: its building set says which pieces are buildings (CampaignData.buildings_of)
+var _on_places: Array[String] = [] # the pieces that are buildings of the owner's set and stand on a place
 
 
 ## `blocks` are the setup's {rect, piece}; `gate` is {rect, ...} or empty. The gate is drawn from `gate` (shut, with its
@@ -58,7 +58,9 @@ var _kind := "" # the owner's faction kind: its building set says which pieces a
 ## (BattleSim.doors), CityLayouts.DOOR_IN in front of the wall's inner face: a door arch stands in the face behind each.
 ## `kind` is the defender's faction kind: its building set stretches its buildings to their place ("" the base set).
 func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Array(), kind := "") -> void:
-	_kind = kind
+	for key: String in CampaignData.buildings_of(kind):
+		if CampaignData.needs_place(key, kind):
+			_on_places.append(CampaignData.building(kind, key).get("piece", key))
 	_style = GameData.town_style(kind)
 	var rects: Array[Dictionary] = []
 	rects.assign(
@@ -225,7 +227,7 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 	var basis := Basis(Vector3.UP, yaw)
 	if piece == TOWER or piece == TOWER_BROKEN:
 		basis = basis.scaled_local(Vector3(rect.size.x / KIT_TOWER, 1, rect.size.y / KIT_TOWER))
-	if CampaignData.buildings_of(_kind).has(piece) and CampaignData.needs_place(piece, _kind): # stretched sideways (not up) to its place
+	if piece in _on_places: # stretched sideways (not up) to its place
 		var mesh := _mesh_of(piece)
 		if mesh != null:
 			var foot := mesh.get_aabb().size # the model's own footprint, so a new building needs no table here

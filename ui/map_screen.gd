@@ -92,6 +92,7 @@ var _playing := false
 var _moved_after_play := false # the `army_moved` of an order waits for the end of its walk (`_moved`)
 var _skip := false
 var _play_queue: Array = []
+var _say_after_play := "" # why one's own march stopped short, told when the figures stand
 var _walking := false
 var _walk_node: Node3D
 var _walk_pts: Array[Vector3] = []
@@ -368,6 +369,9 @@ func attack_arrows() -> Array[PackedVector2Array]:
 func play(moves: Array) -> void:
 	if moves.is_empty() or _view == null:
 		return
+	for m: Dictionary in moves:
+		if m.get("end", "") == "sighted" and int(m.get("faction", -1)) == c.state.current:
+			_say_after_play = "A foe came into sight, so the army stopped. March on goes on."
 	if _playing:
 		_play_queue.append_array(moves)
 		return
@@ -561,8 +565,8 @@ func _update_panels() -> void:
 	_hero_card.visible = false
 	_army_panel.visible = true
 	var besieges := selected >= 0 and c.besieged_city(selected) >= 0 # an army beside a ruin it burnt has nothing to besiege
-	if city >= 0 and (selected < 0 or besieges) and c.known_city(c.state.current, city).get("owner", c.state.current) != c.state.current:
-		Tips.show(self, "siege", TIP_AT) # the town as seen: a never-seen town tells nothing
+	if Settings.seen_tips.has("march") and city >= 0 and (selected < 0 or besieges) and c.known_city(c.state.current, city).get("owner", c.state.current) != c.state.current:
+		Tips.show(self, "siege", TIP_AT) # the town as seen: a never-seen town tells nothing; after the first steps, not over them
 	if selected >= 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
 		if not (a.get("champion", { }) as Dictionary).is_empty():
@@ -594,7 +598,9 @@ func _panel_city() -> int:
 func _next_tip() -> void:
 	if _hero_overlay != null and _hero_overlay.visible:
 		return
-	for k: String in ["select_army", "march", "town", "end_turn"]:
+	for k: String in ["select_army", "march", "town", "end_turn", "converts"]:
+		if k == "converts" and c.converts_of(c.state.current) <= 0:
+			continue
 		if k == "town" and c.is_horde(c.state.current):
 			k = "camp" # a horde has no town
 		if not Settings.seen_tips.has(k):
@@ -617,12 +623,12 @@ func _show_events() -> void:
 		var m: Dictionary = marks[0]
 		var city := c.state.city_at_cell(m.target)
 		var tip: String = c.map().nodes[c.state.cities[city].node].city if city >= 0 else "the road"
-		var b := _event_button("march", "foe", tip)
+		var b := _event_button("march", "foe", "A foe marches on %s" % tip)
 		b.pressed.connect(func() -> void: _jump_event(m.target))
 		_event_buttons.append(b)
 	# marches ordered before, waiting for the person's word: the first such army
 	for a: Dictionary in c.state.armies:
-		if a.faction == me and c.has_order(a.id) and a.points > 0.0:
+		if a.faction == me and c.can_march_on(a.id):
 			var b := _event_button("banner", "orders", "%s waits to march on" % c.army_name(a.id))
 			b.pressed.connect(_ribbon_army.bind(int(a.id)))
 			_event_buttons.append(b)
@@ -633,7 +639,7 @@ func _show_events() -> void:
 			continue
 		var rec: Dictionary = a.get("champion", { }) as Dictionary
 		if not rec.is_empty() and int(rec.get("pending", 0)) > 0:
-			var b := _event_button("war_cry", "skill", c.army_name(a.id))
+			var b := _event_button("war_cry", "skill", "%s may choose a skill" % c.army_name(a.id))
 			b.pressed.connect(func() -> void: level_up.emit(int(a.id)))
 			_event_buttons.append(b)
 			break
@@ -642,7 +648,7 @@ func _show_events() -> void:
 		var ct: Dictionary = c.state.cities[i]
 		if ct.owner != me or ct.building.is_empty():
 			continue
-		var b := _event_button("hourglass", "build", c.map().nodes[ct.node].city)
+		var b := _event_button("hourglass", "build", "%s: building, %s" % [c.map().nodes[ct.node].city, UiTheme.turns(ct.building.turns_left)])
 		b.pressed.connect(func() -> void: focus_node(_city_node(i)))
 		_event_buttons.append(b)
 		break
@@ -807,6 +813,7 @@ func _build() -> void:
 	_hover_timer.wait_time = HOVER_WAIT
 	_hover_timer.timeout.connect(func() -> void: hover_at(_hover_local); _show_cursor())
 	mouse_exited.connect(Cursors.use.bind("point")) # onto a panel or a button
+	mouse_exited.connect(_set_hint_city.bind(-1))
 	visibility_changed.connect(Cursors.use.bind("point")) # to the town screen or a battle, and back
 	tree_exiting.connect(Cursors.use.bind("point"))
 	add_child(_hover_timer)
@@ -1231,8 +1238,8 @@ func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
 	_plates.clear()
 	_plate_size.clear()
 	_plates_cam = Transform3D() # hang them again
-	var hint := _hint_city # the hovered town keeps its hint across the rebuild
-	_hint_city = -1
+	var hint := _hint_city if selected >= 0 else -1 # the hovered town keeps its hint across the rebuild, while an army could go there
+	_hint_city = -2 # neither a town nor none: _set_hint_city tells every plate again
 	for t: Dictionary in towns:
 		var i: int = t.city
 		var known := c.known_city(v, i)
@@ -1272,6 +1279,7 @@ func _place_plates() -> void:
 	_plates_cam = cam.global_transform
 	_plates_size = _container.size
 	var view := Rect2(Vector2.ZERO, _container.size)
+	var numbers := _view.shield_rects(cam)
 	for i: int in _plates:
 		var p: TownPlate = _plates[i]
 		var top := _view.town_top(i, String(_plate_size[i]))
@@ -1282,6 +1290,9 @@ func _place_plates() -> void:
 		if _view.army_in_town(i): # far away the plate would lie over the army's number
 			at.y = minf(at.y, cam.unproject_position(_view.town_foot(i)).y - ARMY_ROOM_PX)
 		p.hang_at(at, 4.0)
+		for n in numbers: # up, clear of the number of an army behind the town
+			if n.intersects(Rect2(p.position, p.size)):
+				p.position.y = n.position.y - p.size.y - 2.0
 		p.visible = view.has_point(at) # a town on screen; its plate is kept whole on screen at the edges
 		p.position = p.position.clamp(view.position, view.end - p.size).round()
 
@@ -1584,11 +1595,9 @@ func _order_move(cell: Vector2i) -> void:
 
 func _do_move(id: int, cell: Vector2i) -> void:
 	Tips.done(self, "march")
+	var from: Vector2i = c.state.armies[c.army_index(id)].cell
 	c.move_army(id, cell)
-	_clear_plan()
-	refresh()
-	play(c.take_moves())
-	_moved()
+	_ordered(id, from)
 
 
 ## Orders an attack on the army `foe` and plays the walk.
@@ -1604,10 +1613,23 @@ func _order_attack(foe: int) -> void:
 
 
 func _do_attack(id: int, foe: int) -> void:
+	var from: Vector2i = c.state.armies[c.army_index(id)].cell
 	c.attack_army(id, foe)
+	_ordered(id, from)
+
+
+## Shows what an order did: the walk, or, when army `id` could not take one step from `from`, that it waits for next turn.
+func _ordered(id: int, from: Vector2i) -> void:
 	_clear_plan()
 	refresh()
 	play(c.take_moves())
+	var i := c.army_index(id)
+	if i >= 0 and c.state.pending_battle.is_empty() and c.state.armies[i].cell == from and c.has_order(id):
+		var why := "Too few moves left for the next step: it goes on next turn."
+		if _playing:
+			_say_after_play = why
+		else:
+			say(why)
 	_moved()
 
 
@@ -1823,6 +1845,9 @@ func _finish_play() -> void:
 	_walking = false
 	_walk_node = null
 	refresh()
+	if _say_after_play != "": # after the refresh, which clears the line of what was selected before
+		say(_say_after_play)
+		_say_after_play = ""
 	if _moved_after_play:
 		_moved_after_play = false
 		army_moved.emit()
@@ -1845,6 +1870,7 @@ func _place_pressed() -> void:
 	if where.is_empty():
 		return
 	var n := c.place_converts(where, c.converts_of(c.state.current))
+	Tips.done(self, "converts")
 	say("%d converts join as zealots." % n if n > 0 else "No place here takes them: stand in your own land with room for a regiment.")
 	refresh()
 	army_moved.emit()

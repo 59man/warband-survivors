@@ -210,7 +210,25 @@ static func facts(key: String) -> String:
 			if not foes.is_empty():
 				var last: String = foes.pop_back()
 				out.append("%s against %s" % [word, last if foes.is_empty() else ", ".join(foes) + " and " + last])
+	var role := role_words(key)
+	if role != "":
+		out.append(role)
 	return _short(", ".join(out))
+
+
+## What sets a troop apart in a fight beyond its numbers, from its data: "hits 3 men at a blow, batters gates, too big for ladders".
+static func role_words(key: String) -> String:
+	var d: Dictionary = GameData.UNITS[key]
+	var out: Array[String] = []
+	if int(d.get("cleave", 1)) > 1:
+		out.append("hits %d men at a blow" % d.cleave)
+	if float(d.get("gate_mult", 1.0)) > 1.0:
+		out.append("batters gates")
+	if d.get("breaks_walls", false):
+		out.append("breaks walls and towers from afar")
+	if d.get("no_climb", false):
+		out.append("too big for ladders")
+	return ", ".join(out)
 
 
 ## "+5.0 dmg vs Cavalry": the "Dmg vs" row of `key` for class name `cls_name` as a sentence ("" when it has none).

@@ -159,7 +159,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
 - Fix round 2026-12-22 (`docs/plans/fix-round-2026-12-22.md`): battle: `SimSide.hero_auto` (a person's Captain fights by
   himself, `BattleSim._auto_target`, `_steered`; the Auto button of `HeroCard`, action `hero_auto`, `Settings.hero_auto`);
   a shooter with a foe inside his `min_reach` fights him hand to hand (`BattleSim._close_foe`, `SHOOTER_MELEE_REACH`).
-  Campaign: a person's march order of an earlier turn waits (`Campaign.has_order` / `march_on` / `cancel_march`;
+  Campaign: a person's march order of an earlier turn waits (`Campaign.has_order` / `can_march_on` (the next step can be paid) / `march_on` / `cancel_march`;
   `_new_round` moves only the computer's armies on), `ui/realm_ribbon.gd` (`RealmRibbon`: the battles he can start this turn (`Campaign.battle_options`, each tried on a `_trial` copy; `start_option`), the heroes and towns down the
   left edge), `MapView.pick` counts the drawn figure and the town (`_figure_at`, `_town_at`, `skip` = the army being
   ordered), move keys pan the map, `Settings.map_range` (Range plate, action `map_range`) keeps the reach drawn.
@@ -181,7 +181,20 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
 - Priced cards (2026-12-23): `UnitCard.PRICED_SIZE`, the troop's name (`_title`) in place of the bar. Second light on shaded walls: `BattleView._fill`.
 - Help page 1 (2026-12-23): `CampaignHelp._fill_first` builds "Your first turns" from `Tips.TIPS`. Result panel: `apply_result(...).gains`.
 - Opening of a campaign (2026-12-23): `Campaign.open_campaign()`, called by `new_campaign.gd`, writes the first turn report.
-- Lit targets (2026-12-23): `Battle._point` asks `BattleView.light_ladder(k)` and `light_block(rect)` (`BattleSim.block_of(unit)`).
+- Lit targets (2026-12-23): `Battle._point` asks `BattleView.light_ladder(k)` and `light_block(rect)` (`BattleSim.block_of(unit)`);
+  a defender's own wall comes from `BattleSim.wall_block_at(point)`.
+- Attack marks (2026-12-23): `Battle._alarms()` ({icon, pos}: `BattleSim.ladders_climbed()`, the gate for `ALARM_TIME` after a `gate_hit`),
+  drawn by `BattleView.set_alarms`; only for a person who defends a shut town.
+- A building in a fought town (2026-12-23): `BattleSetup.add_city` puts the block's `piece` (a `FACTION_BUILDINGS` field, default the
+  building's key) on its place; `CityView._on_places` stretches those models to the plot. A new building needs a model or a `piece`.
+- What a building gives (2026-12-23): `CampaignData.effect_text` fills the level's `effect` line; `{troops}` is every troop of the
+  faction whose `recruit` block names that building and level, and a level that also promotes has "; hires ..." added.
+- Marks of wall shooters (2026-12-23): `BattleSim.attack` leaves shooters posted on their own wall there and files the foe band in
+  `_marked` (`mark_of`, `unmark`); `_think` shoots at it first. `halt_units` must not clear marks: `Formations.assign` calls it
+  every think cycle for bands that follow a dead hero.
+- Seats of a new campaign (2026-12-23): `NewCampaign._seats()` are the rows that get a home; any factions may fill a small map.
+- Recruit cards: `UnitCard.set_hire(n)` writes "+n" in the corner; a card that only had the text set hid it.
+- Battle fog: a look with `fog_span` uses depth fog from `WeatherFx._to_ground()` on, so the camera's height adds none.
 - Turn report (2026-12-23): `ui/turn_report.gd` `TurnReport` lists `Campaign.take_news(f)` ({text, cell, icon} each; written with
   `Campaign._tell`): built, refilled, plundered, burnt, raided, besieged, lost, and foes in sight that were not when the
   faction's last turn ended (`seen` in the faction's block). `MapScreen.open` fills it; a click goes to the cell.

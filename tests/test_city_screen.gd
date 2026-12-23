@@ -132,6 +132,13 @@ func test_every_building_level_has_a_picture_and_an_effect() -> void:
 		for level in range(1, info.levels.size() + 1):
 			var text := CampaignData.effect_text(key, level)
 			T.ok(text != "" and not text.contains("{"), "effect %s level %d: %s" % [key, level, text])
+	for kind: String in GameData.campaign_factions(): # playtest round 3: a building names its troops, and no level gives nothing
+		for key: String in CampaignData.buildings_of(kind):
+			for level in range(1, CampaignData.building(kind, key).levels.size() + 1):
+				var text := CampaignData.effect_text(key, level, kind)
+				T.ok(text != "" and not text.contains("{") and not text.ends_with(" "), "%s %s level %d: %s" % [kind, key, level, text])
+	T.eq(CampaignData.effect_text("pyre_yard", 1, "cult"), "Hires %s" % GameData.UNITS.zealot.name, "the troop by its name")
+	T.eq(CampaignData.effect_text("stone_pit", 2, "beasts"), CampaignData.effect_text("stone_pit", 1, "beasts"), "a level an old save holds")
 	for kind: String in GameData.campaign_factions(): # a faction's own buildings too (phase 8: the Dead's, the Cult's)
 		if CampaignData.economy(kind).get("horde", false):
 			continue # a horde's camp has no town pictures
@@ -632,6 +639,7 @@ func test_recruit_cards_show_the_regiment_and_the_price_times_it() -> void:
 	T.ok("%d g" % mage_price in card.tooltip_text, "%d x %d g in the tooltip: %s" % [mage, GameData.UNITS.lamp_sister.cost, card.tooltip_text])
 	T.ok("+%d" % Regiments.size_of("ram") == s.recruit_card("ram").count_label().text, "the ram card says +%d" % Regiments.size_of("ram"))
 	T.ok("+%d" % Regiments.size_of("recruit") == s.recruit_card("recruit").count_label().text, "a troop card +%d" % Regiments.size_of("recruit"))
+	T.ok(s.recruit_card("recruit").count_label().visible, "and it can be seen") # playtest round 3: written, but hidden
 	_click(card)
 	T.eq(_counts(c.state.cities[0].garrison_regiments).get("lamp_sister", 0), mage, "the click hires a whole regiment")
 
@@ -831,6 +839,7 @@ func test_upkeep_is_explained_in_tooltips() -> void:
 	T.ok("troops %d / support %d" % [roundi(c.feed(0)), c.support(0)] in tip, "the bar: " + tip)
 	T.ok("x%d" % CampaignData.OVER_SUPPORT_UPKEEP in tip, "x3 above the support: " + tip)
 	T.eq(s._bar_upkeep.mouse_filter, Control.MOUSE_FILTER_STOP, "the label takes the pointer")
+	T.ok(s._bar_upkeep.get_index() < s._bar_converts_icon.get_index(), "the income stands by the gold, not by the converts")
 	s.open_panel()
 	var card := s.recruit_card("recruit")
 	T.ok("upkeep %.1f" % GameData.UNITS.recruit.upkeep in card.tooltip_text, "the card: " + card.tooltip_text)

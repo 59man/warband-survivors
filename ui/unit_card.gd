@@ -262,6 +262,12 @@ func set_troop(icon_kind: String, n: int, share: float, st: int, col: Color) -> 
 	queue_redraw()
 
 
+## The men a click on a recruit card hires, "+n" in its corner (with set_price, which lays the card out).
+func set_hire(n: int) -> void:
+	count = n
+	_count.text = "+%d" % n
+
+
 ## Makes this a regiment card: `men` living of `full` (the men it started with), `morale` 0..1 of its top morale, `st` the
 ## band's state as set_troop (0 steady, 1 wavering, 2 broken). The icon and faction colour are `kind` and `colour`, set
 ## before. Redraws only when something changed.

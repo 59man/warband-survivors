@@ -340,7 +340,7 @@ const BUILDINGS := {
 		name = "Barracks",
 		promotes = true, # the building whose level is the tier a promotion needs (Campaign.promote reads this, not the key)
 		levels = [
-			{ cost = 150, turns = 2, effect = "Hire basic infantry" },
+			{ cost = 150, turns = 2, effect = "Hires {troops}" },
 			{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
 			{ cost = 500, turns = 4, effect = "Promote to veteran troops" },
 		],
@@ -348,28 +348,28 @@ const BUILDINGS := {
 	"range": {
 		name = "Range",
 		levels = [
-			{ cost = 150, turns = 2, effect = "Hire ranged troops" },
+			{ cost = 150, turns = 2, effect = "Hires {troops}" },
 		],
 	},
 	"stable": {
 		name = "Stable",
 		levels = [
 			{ cost = 150, turns = 2, effect = "Stalls and horses" },
-			{ cost = 300, turns = 3, effect = "Hire cavalry" },
+			{ cost = 300, turns = 3, effect = "Hires {troops}" },
 		],
 	},
 	"sanctum": {
 		name = "Sanctum",
 		levels = [
-			{ cost = 250, turns = 3, effect = "Hire the first mage" },
-			{ cost = 450, turns = 4, effect = "Hire the second mage" },
+			{ cost = 250, turns = 3, effect = "Hires {troops}" },
+			{ cost = 450, turns = 4, effect = "Hires {troops}" },
 		],
 	},
 	"workshop": {
 		name = "Siege workshop",
 		levels = [
-			{ cost = 200, turns = 3, effect = "Build rams and sappers" },
-			{ cost = 400, turns = 3, effect = "Build mangonels" },
+			{ cost = 200, turns = 3, effect = "Hires {troops}" },
+			{ cost = 400, turns = 3, effect = "Hires {troops}" },
 		],
 	},
 	"market": {
@@ -470,7 +470,7 @@ static var FACTION_BUILDINGS := {
 			name = "Pens",
 			promotes = true, # the camp building whose level is the tier a promotion needs (Campaign.promote)
 			levels = [
-				{ cost = 150, turns = 2, effect = "Hire basic troops" },
+				{ cost = 150, turns = 2, effect = "Hires {troops}" },
 				{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
 				{ cost = 500, turns = 4, effect = "Promote to veteran troops" },
 			],
@@ -479,14 +479,13 @@ static var FACTION_BUILDINGS := {
 			name = "Run",
 			levels = [
 				{ cost = 150, turns = 2, effect = "Stalls for the centaurs" },
-				{ cost = 300, turns = 3, effect = "Hire the centaurs" },
+				{ cost = 300, turns = 3, effect = "Hires {troops}" },
 			],
 		},
 		"stone_pit": {
 			name = "Stone Pit",
 			levels = [
-				{ cost = 200, turns = 3, effect = "Hurlers and battering beasts" },
-				{ cost = 400, turns = 3, effect = "Build the rock thrower" },
+				{ cost = 200, turns = 3, effect = "Hires {troops}" },
 			],
 		},
 		"totem": {
@@ -516,30 +515,34 @@ static var FACTION_BUILDINGS := {
 	"cult": {
 		"pyre_yard": {
 			name = "Pyre Yard",
+			piece = "barracks", # the kit model that stands for it in a fought town (default: its own key)
 			promotes = true,
 			levels = [
-				{ cost = 150, turns = 2, effect = "Hire basic infantry" },
+				{ cost = 150, turns = 2, effect = "Hires {troops}" },
 				{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
 				{ cost = 500, turns = 4, effect = "Promote to veteran troops" },
 			],
 		},
 		"penitent_hall": {
 			name = "Penitent Hall",
+			piece = "range",
 			levels = [
-				{ cost = 150, turns = 2, effect = "Hire ranged troops" },
+				{ cost = 150, turns = 2, effect = "Hires {troops}" },
 			],
 		},
 		"temple": {
 			name = "Temple",
+			piece = "sanctum",
 			levels = [
-				{ cost = 250, turns = 3, effect = "Hire the first priests" },
-				{ cost = 450, turns = 4, effect = "Hire the summoners" },
+				{ cost = 250, turns = 3, effect = "Hires {troops}" },
+				{ cost = 450, turns = 4, effect = "Hires {troops}" },
 			],
 		},
 		"martyr_works": {
 			name = "Martyr Works",
+			piece = "workshop",
 			levels = [
-				{ cost = 200, turns = 3, effect = "Build martyr rams" },
+				{ cost = 200, turns = 3, effect = "Hires {troops}" },
 			],
 		},
 		"barracks": { removed = true },
@@ -609,8 +612,19 @@ static func needs_place(key: String, kind := "") -> bool:
 ## from the building's own arrays, so the text cannot drift from the rules.
 static func effect_text(key: String, level: int, kind := "") -> String:
 	var b: Dictionary = building(kind, key)
-	return String(b.levels[level - 1].effect).format(
+	var troops: Array[String] = [] # what the faction may hire from this level on
+	level = mini(level, b.levels.size()) # an older save may hold a level the data has dropped (the Stone Pit's second)
+	for tier: Array in GameData.FACTIONS[kind if kind != "" else "humans"].recruits:
+		for unit: String in tier:
+			var need: Dictionary = GameData.UNITS[unit].get("recruit", { })
+			if need.get("building", "") == key and int(need.level) == level:
+				troops.append(GameData.UNITS[unit].name)
+	var text: String = b.levels[level - 1].effect
+	if not troops.is_empty() and not "{troops}" in text: # a level that also promotes
+		text += "; hires {troops}"
+	return text.format(
 		{
+			troops = ", ".join(troops),
 			level = level,
 			income = _at(b.get("income", []), level),
 			bones_income = _at(b.get("bones_income", []), level),

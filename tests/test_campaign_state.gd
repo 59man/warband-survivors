@@ -117,6 +117,9 @@ func test_slots_newest_first() -> void:
 		"newest first",
 	)
 	T.eq(list[0].turn, 3, "turn shown")
+	T.eq(list[0].side, GameData.FACTIONS.humans.name, "whose campaign it is")
+	T.ok(CampaignScene.describe(list[0]).begins_with(list[0].side + ", turn 3, "), "and the list says so: " + CampaignScene.describe(list[0]))
+	T.eq(list[2].side, "", "nothing known of an unloadable one")
 	T.eq(list[0].error, "", "loadable")
 	T.eq(list[2].error, "old_version", "old file marked")
 

@@ -1156,8 +1156,8 @@ by shared code; no rule branches on the faction key.
 **The horde (Task 1-2).** No towns: every army carries a camp (`army.camp = {level, buildings, growth, encamped,
 building}`, `Campaign.encamp`), which grows `CAMP_GROWTH` 4 a turn while encamped and levels at `CAMP_LEVELS` [0, 20, 60].
 Its buildings (`FACTION_BUILDINGS.beasts`): `den` (core, `keep` role, levels 0/300/600 cost, 0/3/4 turns), `pens` (hires
-and promotes, 150/300/500, 2/3/4), `run` (centaurs, 150/300, 2/3), `stone_pit` (200 -> 400, the rock thrower at level
-2), `totem` (armour 200/400, 3/4). Plunder: `RAID_REACH` 3 cells, `RAID_GOLD` 60, `RAID_MEAT` 40, `RAID_INCOME_CUT` 0.5, a
+and promotes, 150/300/500, 2/3/4), `run` (centaurs, 150/300, 2/3), `stone_pit` (200, the rock thrower; a second level for 400
+gave nothing and was dropped on 2026-12-23), `totem` (armour 200/400, 3/4). Plunder: `RAID_REACH` 3 cells, `RAID_GOLD` 60, `RAID_MEAT` 40, `RAID_INCOME_CUT` 0.5, a
 beaten town burns for `BURN_SHARE` 0.4 of its worth and `BURN_MEAT` 120 and becomes a neutral ruin; `HORDE_EAT` 2 meat
 per 100 men a turn in its own land (free in foe land), `HORDE_STARVE` 0.1 of each troop type a turn with no meat (never
 its last man), `CAMP_MEAT` 60 from a beaten camp. All first guesses (design Ruling 6): the focused shots and the

@@ -100,7 +100,11 @@ func _unhandled_input(e: InputEvent) -> void:
 ## InputMap so it follows the bindings.
 ## The steps of the first turns: the map's own first tips (Tips.TIPS), so the two never differ.
 static func _first_steps(kind: String) -> Array[String]:
-	return ["select_army", "march", "camp" if CampaignData.economy(kind).get("horde", false) else "town", "end_turn"]
+	var eco := CampaignData.economy(kind)
+	var out: Array[String] = ["select_army", "march", "camp" if eco.get("horde", false) else "town", "end_turn"]
+	if eco.get("converts", false):
+		out.append("converts")
+	return out
 
 
 static func _first_page(kind: String) -> String:
@@ -114,14 +118,16 @@ static func _first_page(kind: String) -> String:
 func _fill_first() -> void:
 	UiTheme.label(_first, "YOUR FIRST TURNS", UiTheme.FONT)
 	var f: Dictionary = GameData.FACTIONS[kind if kind != "" else "humans"]
-	for k in _first_steps(kind):
+	var steps := _first_steps(kind)
+	var side := minf(FIRST_PICTURE, 4.0 * FIRST_PICTURE / steps.size() - 8.0 * (steps.size() - 4)) # a fifth step fits the page too
+	for k in steps:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 20)
 		_first.add_child(row)
 		if k == "end_turn":
-			row.add_child(Ink.Symbol.new("hourglass", UiTheme.INK, FIRST_PICTURE))
+			row.add_child(Ink.Symbol.new("hourglass", UiTheme.INK, side))
 		else:
-			var pic := CityScreen.picture_rect(FIRST_PICTURE)
+			var pic := CityScreen.picture_rect(side)
 			match k:
 				"select_army":
 					pic.texture = UnitCard.portrait_of(f.heroes[0])
@@ -129,6 +135,8 @@ func _fill_first() -> void:
 					pic.texture = UnitCard.portrait_of(f.recruits[0][0])
 				"camp":
 					pic.texture = UnitCard.portrait_of(f.recruits[1][0])
+				"converts":
+					pic.texture = UnitCard.portrait_of(CampaignData.economy(kind).convert_unit)
 				_:
 					pic.texture = CityScreen.picture("keep", 1, kind)
 			row.add_child(pic)

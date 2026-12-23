@@ -219,8 +219,10 @@ func cards() -> Array[Dictionary]:
 	var bands := { } # band id to {key, cls, men, sel}
 	for u in sim.units:
 		if u.side == h and u.band >= 0 and not u.dead:
-			var d: Dictionary = bands.get(u.band, { key = u.key, cls = u.cls, men = 0, sel = 0 })
+			var d: Dictionary = bands.get(u.band, { key = u.key, cls = u.cls, men = 0, sel = 0, hp = 0.0, max_hp = 0.0 })
 			d.men += 1
+			d.hp += u.hp
+			d.max_hp += u.max_hp
 			d.sel += 1 if picked.has(u.id) else 0
 			bands[u.band] = d
 	var band_group := { } # band id to the saved control group slot it belongs to, 0 = none; the highest slot wins
@@ -248,6 +250,8 @@ func cards() -> Array[Dictionary]:
 				key = d.key,
 				icon = d.key,
 				men = d.men,
+				hp = d.hp,
+				max_hp = d.max_hp,
 				full = maxi(bd.men0, d.men),
 				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
 				state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
@@ -265,7 +269,9 @@ func cards() -> Array[Dictionary]:
 ## PLAY-18: the little pictures on a regiment card that say what it was told: its order, its formation if not the line, and
 ## a run on the march (hold with run on, the way a double right click sends it).
 func _order_marks(bd: Dictionary) -> Array[String]:
-	var out: Array[String] = ["hold" if bd.order == BattleSim.Order.HOLD else ("charge" if bd.order == BattleSim.Order.CHARGE else "follow")]
+	var hero: SimUnit = _battle.sim.sides[_battle.human].hero
+	var led := hero != null and not hero.dead # with nobody to follow a regiment holds
+	var out: Array[String] = ["charge" if bd.order == BattleSim.Order.CHARGE else ("follow" if bd.order == BattleSim.Order.FOLLOW and led else "hold")]
 	if bd.shape != "line":
 		out.append("shape_" + bd.shape)
 	if bd.run and bd.order == BattleSim.Order.HOLD:
@@ -471,8 +477,9 @@ func hide_deploy() -> void:
 
 ## The first group is placed: the hint line has done its job (the Start button stays).
 func deploy_placed() -> void:
-	if _deploy_hint != null:
+	if _deploy_hint != null and _deploy_hint.visible:
 		_deploy_hint.visible = false
+		_deploy.offset_top = _deploy.offset_bottom # as low as its words need: no empty strip where the hint was
 
 
 func deploy_hint_visible() -> bool:
@@ -731,11 +738,11 @@ func top_info() -> Dictionary:
 		return d
 	var s := sim.sides[h]
 	if s.hero == null:
-		d.captain = "No Captain"
+		d.captain = "No hero"
 	elif s.hero.dead:
-		d.captain = "Captain fallen"
+		d.captain = "%s fallen" % GameData.UNITS[s.hero.key].name
 	else:
-		d.captain = "Captain %d/%d" % [ceili(maxf(s.hero.hp, 0.0)), ceili(s.hero.max_hp)]
+		d.captain = "%s %d/%d" % [GameData.UNITS[s.hero.key].name, ceili(maxf(s.hero.hp, 0.0)), ceili(s.hero.max_hp)]
 		d.cry = maxf(_battle.sim.ability_wait(h, 0), 0.0)
 		d.ability = _ability(h)
 	d.mode = "%s mode" % _battle.mode.capitalize()
@@ -976,7 +983,7 @@ static func help_tables() -> Array[Dictionary]:
 				["Add a waypoint", "Shift + right click (the selection walks the points in order, a line on the ground shows them)", [], "banner", "Waypoint", ["Shift", "right"]],
 				["Walk a drawn route", "Ctrl + right drag (the line you draw; Alt too keeps the formation)", [], "march", "Draw a route", ["Ctrl", "right_drag"]],
 				["Face a foe regiment, no charge", "Ctrl + right click on it (they stand up to it and wait)", [], "shield", "Face a foe", ["Ctrl", "right"]],
-				["Attack a foe regiment", "right click on it (shooters shoot it)", [], "sword", "Attack", ["right"]],
+				["Attack a foe regiment", "right click on it (shooters shoot it, those on your wall from up there)", [], "sword", "Attack", ["right"]],
 				["Aim engines at a tower, wall section or gate", "right click on it with engines selected", [], "ram", "Aim engines", ["right"]],
 				[
 					"Hold along a line",
@@ -986,7 +993,7 @@ static func help_tables() -> Array[Dictionary]:
 				["Charge", h.call(&"charge"), [&"charge"], "charge", "Charge", [k.call(&"charge")]],
 				["Halt where they stand", h.call(&"halt"), [&"halt"], "halt", "Halt", [k.call(&"halt")]],
 			],
-			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower.\nFollow: march in formation around the Captain (no Captain: stand still).\nCharge: run in ranks at the nearest foe regiment; where they meet, the front breaks into melee.",
+			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower. The pale arrow on the ground is the place they hold and the way they face.\nFollow: march in formation around the Captain (no Captain: stand still).\nCharge: run in ranks at the nearest foe regiment; where they meet, the front breaks into melee.",
 		},
 		{ title = "Formations", icon = "shape_line", rows = shapes, note = shape_note },
 		{ title = "The Captain and the pause", icon = "crown", rows = captain, note = cry },
@@ -1431,6 +1438,7 @@ static func _siege_help2() -> String:
 		GameData.AI_LADDER_COLUMN,
 	]
 	t += "Right click on a ladder: all the foot you picked go up that one in turn, none to the gate.\n"
+	t += "Defending, a red mark over your wall shows each ladder with foes on it, and the gate while they strike it.\n"
 	t += "The rest batter the gate; when it falls, the men still waiting at a ladder go through it. The computer charges so too.\n"
 	t += "A charging man cut off from his foe goes to the nearer of the gate and a ladder with a free place; once the gate is down only such a man climbs.\n"
 	t += "Computer defenders: holding a town, the computer sends %d infantry up the stairs to a ladder with foes at its foot.\n" % GameData.AI_LADDER_HELP

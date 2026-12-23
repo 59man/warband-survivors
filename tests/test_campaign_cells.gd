@@ -62,10 +62,12 @@ func test_army_walks_its_points() -> void:
 	T.ok(onward.size() > 1, "the order is not finished")
 	T.ok(a.points < c.grid.path_cost([onward[0], onward[1]]), "the next cell costs more than is left")
 	T.eq(a.target, run[1], "the target is kept")
+	T.ok(not c.can_march_on(id), "what is left pays for no step: no March on") # playtest round 3: offered with 0 of 8 moves
 	var before: Vector2i = a.cell
 	c._new_round()
 	T.eq(a.cell, before, "a person's army waits for his word in the next round")
 	T.ok(c.has_order(id), "and keeps its order")
+	T.ok(c.can_march_on(id), "which can go on")
 	c.march_on(id)
 	T.ok(a.cell != before, "march on goes on with it")
 	var rounds := 0

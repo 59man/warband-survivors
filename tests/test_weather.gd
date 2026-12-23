@@ -187,6 +187,10 @@ func test_each_weather_builds_its_look_from_data() -> void:
 		T.ok(d[2].light_energy < 1.0, "%s: darker sun" % k)
 		for n: Node in [fx, d[2], d[3]]:
 			n.free()
+	var foggy := _dressed("fog") # playtest round 3: the camera's own height put half the fog over the men it looked at
+	T.eq(foggy[1].fog_mode, Environment.FOG_MODE_DEPTH, "fog begins at a distance")
+	for n: Node in [foggy[0], foggy[2], foggy[3]]:
+		n.free()
 	var storm := _dressed("storm")
 	T.ok(storm[0].until_flash >= WeatherFx.FLASH_MIN and storm[0].until_flash <= WeatherFx.FLASH_MAX, "first flash in 8 to 20 s")
 	T.ok(storm[0].rain.amount > _rain_amount("rain"), "a storm rains harder")

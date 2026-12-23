@@ -3647,7 +3647,7 @@ const WEATHER := {
 		ai_stall_mult = 1.25,
 		map_cost_mult = 1.0,
 		sight = -1,
-		look = { fog_density = 0.014, fog_colour = Color("#aab1b5"), sky_tint = Color("#a4abaf"), light_mult = 0.9, rain = 0, lightning = false, loops = [] },
+		look = { fog_density = 0.85, fog_span = 110.0, fog_colour = Color("#aab1b5"), sky_tint = Color("#a4abaf"), light_mult = 0.9, rain = 0, lightning = false, loops = [] },
 	},
 	"storm": {
 		name = "Storm",

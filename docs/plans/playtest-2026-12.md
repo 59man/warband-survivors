@@ -105,3 +105,42 @@ Left for the owner: line O above, and P:
 - [x] P. (Built 2026-12-23.) **Larger spells, and flags that do not cover a melee.** Each spell has its own colour and shape, but at play distance they
   are a few small puffs, and a dozen flags hide the men. Recommended: spell effects twice as large, flags of regiments in a melee
   half as large. (B)
+
+## Round 3
+
+2026-12-23, on `main` at `ac39a73`: one tester defends a siege and plays the Beasts and the mages, one plays the Cult's campaign and
+fights its battles himself. Fixed on branch `playtest-3-fixes`:
+
+- [x] The Cult could not be played on a small map: the cap counted rows, not factions. Any three may be present now.
+- [x] A recruit card did not show how many men a click hires ("+20" was written, but hidden).
+- [x] The town's income stood behind the converts and read as converts a turn.
+- [x] The ribbon said 95 % (share of strength) where the question said "win 100%"; both tell the forecast now.
+- [x] The siege hint stayed on a town's plate with no army picked; a look at a foe town took the first tip away.
+- [x] Defending, the pointer on one's own wall or tower lit nothing.
+- [x] The deployment box kept an empty strip where its hint had been.
+- [x] The battle bar called every hero "Captain".
+- [x] Battle fog veiled the men under the camera; it begins behind them now and grows with the distance.
+- [x] Defending from inside the town, one's own wall hid the ladders and the men at the gate: red marks show both.
+- [x] The pale arrows on the ground were explained nowhere; the help names them.
+- [x] Wall archers sent at a foe with a right click all left the wall for the yard, where none could shoot. They stay and shoot that
+  regiment first (`BattleSim.mark_of`); another order or Halt ends it.
+- [x] The result of a battle did not name the converts (or the bones) it brought.
+- [x] An army stopped by a foe in sight, or too short of moves for its order, said nothing.
+- [x] The hero's name was cut in his panel; the round buttons at the right named a town and not what goes on there; Place converts
+  did not say how many are missing ("Converts 49 / 60" now); the ribbon cut its lines and did not warn of a battle likely lost.
+- [x] A building said "Hire basic infantry" and not which troop. The line names them now, from the troops' own `recruit` blocks
+  (`CampaignData.effect_text`, `{troops}`).
+- [x] Found by that: the Beasts' Stone Pit had a second level for 400 gold that gave nothing, the Rock Thrower comes with the first.
+  The level is gone; a save that holds it still loads.
+- [x] March on was offered with 0 of 8 moves, when less than a step was left (`Campaign.can_march_on`).
+- [x] A save said only its turn and date. It names the faction played.
+- [x] Nothing told a new Cult player what converts are for. A tip comes with the first ones, and page 1 of the help has the step.
+- [x] A town's plate covered the number of the foe behind the town (`MapView.shield_rects`), and its hint said "siege" with a ladder over
+  a village without a wall.
+- [x] A foe camped beside a town was told once, when it came into sight. The turn list says it every turn it stands there, and the
+  town's row on the left says "a foe stands by" or "under siege" in the warning colour (`Campaign.foe_near`).
+- [x] In a fought town the Cult's own buildings and the Dead's graveyard were missing: a bare plot nobody could walk on. The Cult's use
+  the models of their role (`piece` in `FACTION_BUILDINGS`), the graveyard has its own (`tools/blender/city.py --style dead`).
+- [x] The cards of an army without a hero said "Follows the Captain". They say "Holds its place", and "Follows the hero" with one.
+- [x] A defender's pointer on his own wall was a ladder, which reads as the besieger's. It shows steps now (`Cursors.ART.stairs`).
+- [x] A giant's card said "1 of 1 men": it tells his health, and what he is for, as the hiring cards do (`UnitStats.role_words`).

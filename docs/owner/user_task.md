@@ -36,6 +36,11 @@ and experience), J (names on the cards you buy), K (light on the shaded side of 
 parapet and look out), N (help page 1, "Your first turns", with pictures) and P (larger spells, small flags in a melee). Say so if
 you want any of them undone.
 
+A third round (2026-12-23) defended a siege and played the Beasts and the Cult. About 25 faults are fixed, the list is under
+"Round 3" there. The ones you will notice: the Cult can be played on a small map; wall archers sent at a foe stay on the wall;
+red marks show ladders and gate under attack when you defend; the battle fog no longer hides your own men; a foe beside your
+town is told every turn; buildings name the troops they give; and the Cult's own buildings stand in a fought town (they were invisible).
+
 Two are yours to decide:
 - **F, more men on a ladder.** I measured it: with three or four men on a ladder the defender loses every siege (0 of 4 instead of
   2 of 4). Leave it at two (recommended), or make climbing faster and give the defenders something for it, such as pushing ladders off?

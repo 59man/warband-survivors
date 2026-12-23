@@ -63,15 +63,19 @@ static func message(error: String) -> String:
 	return MESSAGES.get(error, "")
 
 
-## Every slot with a file, newest first: {slot, turn, saved_at, error}. Unloadable files come last, with their error,
+## Every slot with a file, newest first: {slot, turn, saved_at, side (the first person's faction by name), error}. Unloadable files come last, with their error,
 ## so the menu can show why.
 static func slots(dir := DIR) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	for slot in SLOTS:
 		var r := _read(_path(slot, dir))
 		if r.error != "missing":
+			var side := ""
+			for f: Dictionary in (r.data.get("state", { }) as Dictionary).get("factions", []):
+				if side == "" and f.get("controller", "") == "human":
+					side = f.get("name", GameData.FACTIONS[f.key].name)
 			list.append(
-				{ slot = slot, turn = r.data.get("turn", 0), saved_at = r.data.get("saved_at", 0.0), error = r.error },
+				{ slot = slot, turn = r.data.get("turn", 0), saved_at = r.data.get("saved_at", 0.0), side = side, error = r.error },
 			)
 	list.sort_custom(
 		func(a, b):

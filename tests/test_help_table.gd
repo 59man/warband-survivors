@@ -133,7 +133,8 @@ func test_the_first_help_page_shows_the_first_turns_with_pictures() -> void:
 		h.open()
 		T.ok(CampaignHelp.pages(kind)[0].begins_with("YOUR FIRST TURNS"), "page 1 of " + kind)
 		var pics := h._first.find_children("*", "TextureRect", true, false)
-		T.eq(pics.size(), 3, "three pictures and the hourglass, " + kind)
+		var converts: bool = CampaignData.economy(kind).get("converts", false)
+		T.eq(pics.size(), 4 if converts else 3, "a picture a step beside the hourglass, " + kind)
 		for p: TextureRect in pics:
 			T.ok(p.texture != null, "a picture is there, " + kind)
 		T.ok(h._first.visible and not h._body.visible, "the steps show on page 1")
@@ -244,11 +245,16 @@ func test_the_deploy_hint_shows_and_goes_after_the_first_placement() -> void:
 	)
 	T.eq(l.size(), 1, "one hint line")
 	T.eq((l[0] as Label).text, "Drag to place a group; start when ready", "the line")
+	await tree.process_frame
+	var tall: float = b.hud._deploy.size.y
 	b.select_group("all")
 	var zone := b.sim.deploy_zone(b.human)
 	var p := zone.get_center()
 	b.line_order(p - Vector2(10, 0), p + Vector2(10, 0))
 	T.ok(not b.hud.deploy_hint_visible(), "gone after the first placement")
+	await tree.process_frame
+	T.eq(b.hud._deploy.size.y, b.hud._deploy.get_combined_minimum_size().y, "the box closes over it")
+	T.ok(b.hud._deploy.size.y < tall, "lower than with the hint: %s, was %s" % [b.hud._deploy.size.y, tall])
 	T.ok(b.hud.deploy_visible(), "the Start button stays")
 
 

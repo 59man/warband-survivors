@@ -7,7 +7,7 @@ signal army_picked(id: int)
 signal city_picked(city: int, open: bool)
 signal battle_picked(option: Dictionary) # an entry of Campaign.battle_options
 
-const WIDTH := 220.0
+const WIDTH := 250.0 # "1200 v ~1300, win 100%" beside the picture
 const ROW_H := 50.0
 
 var _list: VBoxContainer
@@ -32,8 +32,8 @@ func show_realm(c: Campaign, selected: int) -> void:
 	var battles := c.battle_options()
 	for i in battles.size():
 		var o: Dictionary = battles[i]
-		var state := "%d against ~%d, %d%%" % [o.men[0], ArmyPanel.rough(o.men[1]), share(o.odds)]
-		var b := _row("Battle%d" % i, null, "sword", c.option_name(o), state, false)
+		var state := "%d v ~%d, win %d%%" % [o.men[0], ArmyPanel.rough(o.men[1]), roundi(o.forecast.win * 100.0)] # the question's own number
+		var b := _row("Battle%d" % i, null, "sword", c.option_name(o), state, false, UiTheme.DIM if o.forecast.win >= 0.5 else UiTheme.BAR_WARN)
 		b.pressed.connect(func() -> void: battle_picked.emit(o))
 	for a: Dictionary in c.state.armies:
 		if a.faction != me:
@@ -45,7 +45,7 @@ func show_realm(c: Campaign, selected: int) -> void:
 		var state := "%d moves" % moves if moves > 0 else "no moves left"
 		if hurt > 0:
 			state = "wounded %d" % hurt
-		elif c.has_order(id) and a.points > 0.0:
+		elif c.can_march_on(id):
 			state = "waits to march on"
 		elif (a.get("camp", { }) as Dictionary).get("encamped", false):
 			state = "encamped"
@@ -56,7 +56,11 @@ func show_realm(c: Campaign, selected: int) -> void:
 		if ct.owner != me:
 			continue
 		var state := "building, %s" % UiTheme.turns(ct.building.turns_left) if not ct.building.is_empty() else "builds nothing"
-		var b := _row("City%d" % i, null, "town", c.map().nodes[ct.node].city, state, false)
+		var ink := UiTheme.DIM
+		if not ct.siege.is_empty() or c.foe_near(i) >= 0:
+			state = "under siege" if not ct.siege.is_empty() else "a foe stands by"
+			ink = UiTheme.BAR_WARN
+		var b := _row("City%d" % i, null, "town", c.map().nodes[ct.node].city, state, false, ink)
 		b.gui_input.connect(
 			func(e: InputEvent) -> void:
 				if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -64,12 +68,7 @@ func show_realm(c: Campaign, selected: int) -> void:
 		)
 
 
-## The person's part of both strengths, in percent (as the pre-battle panel's balance bar).
-static func share(odds: float) -> int:
-	return 100 if is_inf(odds) else roundi(100.0 * odds / (1.0 + odds))
-
-
-func _row(id: String, picture: Texture2D, icon: String, title: String, state: String, on: bool) -> Button:
+func _row(id: String, picture: Texture2D, icon: String, title: String, state: String, on: bool, ink := UiTheme.DIM) -> Button:
 	var b := Button.new()
 	b.name = id
 	b.custom_minimum_size = Vector2(WIDTH - 12.0, ROW_H)
@@ -92,7 +91,7 @@ func _row(id: String, picture: Texture2D, icon: String, title: String, state: St
 	face.size = Vector2.ONE * (ROW_H - 10.0)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(face)
-	for line: Array in [[title, 18, UiTheme.TEXT, 1.0], [state, 18, UiTheme.DIM, 23.0]]:
+	for line: Array in [[title, 18, UiTheme.TEXT, 1.0], [state, 18, ink, 23.0]]:
 		var l := UiTheme.label(b, line[0], line[1], line[2])
 		l.position = Vector2(ROW_H + 2.0, line[3])
 		l.clip_text = true # before the size: a label is never narrower than text it does not clip

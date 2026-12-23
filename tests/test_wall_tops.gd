@@ -262,3 +262,36 @@ func test_wall_units_drawn_on_top() -> void:
 	T.eq(v.ground_height_at(s.keep.pos), 0.0, "in the yard")
 	T.eq(v.ground_height_at(s.gate_rect.get_center()), 0.0, "in the gate")
 	v.free()
+
+
+## Playtest round 3 (2026-12): a right click on a foe took every archer off the wall, into the yard, where none could shoot.
+func test_shooters_on_the_wall_shoot_the_regiment_they_are_sent_at_from_there() -> void:
+	var s := siege({ spearman = 40, archer = 40 }, { archer = 20 }, "human", 1, Vector2(-62, 0))
+	s.step()
+	var up := on_wall(s)
+	T.ok(up.size() > 0, "shooters on the wall")
+	var ids: Array[int] = []
+	for u in up:
+		ids.append(u.id)
+	for key: String in ["spearman", "archer"]: # the one, then the other: one of them is not the nearest
+		var foe := -1
+		for u in s.units:
+			if u.side == 0 and u.key == key and not u.dead:
+				foe = BattleSim.band_key(u)
+				break
+		T.ok(s.attack(1, ids, foe), "an order: " + key)
+		for i in 40:
+			s.step()
+		var at := 0
+		var other := 0
+		for u in up:
+			T.ok(u.on_wall or u.dead, "he keeps his place")
+			if not u.dead and u.target != null:
+				var in_reach := s._band_man(foe, u.pos, s._reach[u.id]) != null
+				at += 1 if BattleSim.band_key(u.target) == foe else 0
+				other += 1 if in_reach and BattleSim.band_key(u.target) != foe else 0
+		T.ok(at > 0, "%s: shot at by %d" % [key, at])
+		T.eq(other, 0, key + ": nobody who can reach it shoots at another")
+	T.ok(s.mark_of(ids[0]) >= 0, "the mark stays")
+	s.unmark(ids)
+	T.eq(s.mark_of(ids[0]), -1, "until a Halt")

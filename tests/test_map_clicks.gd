@@ -556,3 +556,42 @@ func test_the_pointer_goes_back_to_plain_when_the_map_is_left() -> void:
 	T.ok(Cursors.now.begins_with("point"), "plain on the town screen: " + Cursors.now)
 	m._show_cursor()
 	T.ok(Cursors.now.begins_with("point"), "and the late timer does not change it")
+
+
+## Playtest round 3 (2026-12): an army stopped with moves left when a foe came into sight, and nothing said why.
+func test_a_march_stopped_by_a_foe_in_sight_says_so() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var m := _map(c)
+	m.select_army(a0.id)
+	var walk := { army = a0.id, faction = 0, cells = [a0.cell, a0.cell + Vector2i(1, 0)], end = "sighted" }
+	m.play([walk])
+	m.skip_playback()
+	T.ok("came into sight" in m._msg.text and m._msg.visible, "it says why: " + m._msg.text)
+	walk.end = ""
+	m.play([walk])
+	m.skip_playback()
+	m.select_army(a0.id)
+	T.eq(m._say_after_play, "", "once")
+
+
+## Playtest round 3 (2026-12): a click on a foe with one move left did nothing one could see.
+func test_an_order_without_the_moves_for_a_step_says_so() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var m := _map(c)
+	m.select_army(a0.id)
+	a0.points = 0.01
+	var from: Vector2i = a0.cell
+	var foe := c.add_army(1, 0, { swarm = 50 })
+	c.state.armies[c.army_index(foe)].cell = _cell_near(c, from, 4)
+	c.update_sight(0)
+	m._do_attack(a0.id, foe)
+	m.skip_playback()
+	T.eq(a0.cell, from, "no step")
+	T.ok("next turn" in m._msg.text, "it says so: " + m._msg.text)
+	m.say("")
+	a0.points = CampaignData.ARMY_POINTS
+	m._do_move(a0.id, _cell_near(c, from, 3))
+	m.skip_playback()
+	T.ok(a0.cell != from and not ("next turn" in m._msg.text), "with moves it goes, without a word: " + m._msg.text)

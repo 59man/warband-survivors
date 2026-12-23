@@ -140,6 +140,11 @@ func test_plate_shows_the_siege_hint_on_a_hovered_foe_town() -> void:
 	T.ok(p.hint_kind == "", "no hint before hovering")
 	m.hover_at(m.screen_of(c.state.cities[foe].cell) - Vector2(0.0, MapScreen.TOP_H))
 	T.ok(p.hint_kind == "siege", "hint on the hovered foe town")
+	T.eq(p._hint_text.text, "siege" if p.has_wall else "attack", "a siege where a wall stands")
+	p.show_town("Emberfall", Color.RED, "20", not p.has_wall, 0) # playtest round 3: a ladder and "siege" over an unwalled village
+	p.set_hint("siege")
+	T.eq(p._hint_text.text, "siege" if p.has_wall else "attack", "and the other way round")
+	T.eq(p._hint.get_child(1).visible, p.has_wall, "the ladder goes with the wall")
 	m.hover_at(Vector2(-50, -50))
 	T.ok(p.hint_kind == "", "gone when the mouse leaves")
 
@@ -159,6 +164,9 @@ func test_siege_hint_survives_a_refresh() -> void:
 	m.refresh()
 	var p := m.town_plate(foe)
 	T.ok(p != null and p.hint_kind == "siege", "hint still on the rebuilt plate")
+	m.selected = -1 # playtest round 3: with no army left to go there the hint stayed
+	m.refresh()
+	T.eq(m.town_plate(foe).hint_kind, "", "no army picked: no hint")
 
 
 ## A hound is low and long: scaled by its height it stood three times as large as a man, banner and all (2026-12).
@@ -189,3 +197,26 @@ func test_a_towns_plate_leaves_room_for_the_army_in_it() -> void:
 	var foot := m._rig.camera.unproject_position(m._view.town_foot(city)).y
 	var p := m.town_plate(city)
 	T.ok(p.position.y + p.size.y <= foot - 60.0 or p.position.y <= 0.0, "plate ends at %s, the town's foot is at %s" % [p.position.y + p.size.y, foot])
+
+
+## Playtest round 3 (2026-12): the plate of a town lay over the number of the foe behind it.
+func test_a_plate_keeps_clear_of_the_number_of_an_army_behind_its_town() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var city := c.state.city_at_cell(c.state.armies[0].cell)
+	var home: Vector2i = c.state.cities[city].cell
+	var covered := 0
+	for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, -2), Vector2i(0, -2), Vector2i(-2, -3)]:
+		c.state.armies[0].cell = home + d
+		m.refresh()
+		var p := m.town_plate(city)
+		p.hang_at(m._rig.camera.unproject_position(m._view.town_top(city, "city")), 4.0)
+		var plain := Rect2(p.position, p.size)
+		m._plates_cam = Transform3D()
+		m._place_plates()
+		var numbers := m._view.shield_rects(m._rig.camera)
+		T.ok(not numbers.is_empty() and numbers[0].size.x > 20.0 and numbers[0].size.x < 120.0, "a number on the screen: %s" % [numbers])
+		covered += int(numbers.any(func(n: Rect2) -> bool: return n.intersects(plain)))
+		if p.position.y > 0.0: # not pushed down by the top of the screen
+			T.ok(not numbers.any(func(n: Rect2) -> bool: return n.intersects(Rect2(p.position, p.size))), "clear of it, the army at %s" % d)
+	T.ok(covered > 0, "one of the places was a bad one")

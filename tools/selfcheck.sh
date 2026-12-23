@@ -56,8 +56,10 @@ find . -name '*.gd' -not -path './.godot/*' -not -path './.claude/*' | sort | sp
 	# the longest first, so none of them is left running alone at the end
 	for s in village town city; do echo "job city_$s $G tests/run.gd -- --only=test_city_layouts.gd --test=battle_ends_$s"; done
 	echo "job test_city_layouts $G tests/run.gd -- --only=test_city_layouts.gd --no-test=battle_ends_"
-	LONG='test_ladders test_siege test_presets test_battle_scene test_river test_river_ai'
-	for f in $LONG $(basename -s .gd tests/test_*.gd | grep -vxF "$(tr ' ' '\n' <<<"$LONG test_city_layouts")"); do
+	for s in 1 2; do echo "job ladders_$s $G tests/run.gd -- --only=test_ladders.gd --test=cost_no_siege_seed_$s"; done
+	echo "job test_ladders $G tests/run.gd -- --only=test_ladders.gd --no-test=cost_no_siege_"
+	LONG='test_siege test_presets test_battle_scene test_river test_river_ai'
+	for f in $LONG $(basename -s .gd tests/test_*.gd | grep -vxF "$(tr ' ' '\n' <<<"$LONG test_city_layouts test_ladders")"); do
 		echo "job $f $G tests/run.gd -- --only=$f.gd --no-test=step_cost"
 	done
 	for p in defence siege crossing last_stand field skirmish mirror roster starters; do
