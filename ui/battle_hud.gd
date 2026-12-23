@@ -322,7 +322,7 @@ func show_pointed(key: int, at: Vector2) -> void:
 	_pointed.visible = not info.is_empty()
 	if info.is_empty():
 		return
-	UnitCard.write_plate(_pointed, "%s: %d men" % [GameData.UNITS[info.troop].name, info.count])
+	UnitCard.write_plate(_pointed, "%s: %d men" % [GameData.UNITS[info.troop].name, info.count], [[["shape_line", "%d men" % info.count, UiTheme.INK]], CommandBar.class_row(info.troop)])
 	_place_pointed(at)
 
 

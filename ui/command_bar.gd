@@ -275,6 +275,7 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 					card.tooltip_text += "\n" + words[0].to_upper() + words.substr(1)
 		for k: String in d.get("fx", { }): # what a spell or a hero's call has laid on it
 			card.tooltip_text += "\n%s on %d: %s" % [k.capitalize(), d.fx[k], UnitStats.effect_words(k)]
+		card.panel_rows = panel_rows(d)
 		card.position = Vector2(reserved_left + MARGIN + r.position.x, r.position.y)
 		card.size = r.size
 		card.visible = true
@@ -353,6 +354,53 @@ static func shape_effect(k: String) -> String:
 	if sh.get("all_round", false):
 		out.append("no open flank")
 	return ", ".join(out)
+
+
+## A row of write_plate: the class of troop `key`, what it is strong and weak against.
+static func class_row(key: String) -> Array:
+	return UnitStats.class_icons(key).map(func(r: Array) -> Array: return [r[0], r[1], [UiTheme.INK, UnitCard.GOOD, UnitCard.RED][r[2]]])
+
+
+## The name panel of a regiment card as icons (owner 2026-12-23; UnitCard.write_plate): men and morale; what it does and its
+## orders; its spell or use; a row per effect on it, green for a good one, red for a bad one.
+static func panel_rows(d: Dictionary) -> Array:
+	var state: int = d.get("state", 0)
+	var pen := UiTheme.INK
+	var mood: Color = [pen, UnitCard.AMBER.darkened(0.25), UnitCard.RED][clampi(state, 0, 2)]
+	var men: Array = ["shape_line", "%d / %d" % [d.get("men", 0), d.get("full", 0)], pen]
+	if d.get("full", 0) == 1 and d.has("hp"): # a giant: how hurt he is
+		men = ["heart", "%d / %d" % [ceili(d.hp), roundi(d.max_hp)], pen]
+	var rows: Array = [[men, ["flame", "%d%%" % roundi(d.get("morale", 1.0) * 100.0) + ["", " wavers", " flees"][clampi(state, 0, 2)], mood]]]
+	var now: Array = []
+	if state != 2 and d.get("doing", "") != "":
+		var edge: int = d.get("edge", 0)
+		now.append([UnitCard.DOING_ICONS[d.doing], { fight = "fights", shoot = "shoots", march = "marches" }[d.doing], pen])
+		if edge != 0:
+			now.append(["up" if edge > 0 else "down", "wins" if edge > 0 else "loses", UnitCard.GOOD if edge > 0 else UnitCard.RED])
+	for m: String in d.get("marks", []):
+		now.append([m, String(GameData.SHAPES[m.trim_prefix("shape_")].name).to_lower() if m.begins_with("shape_") else { hold = "holds", charge = "charges", follow = "follows", march = "runs" }[m], pen])
+	if not now.is_empty():
+		rows.append(now)
+	var key: String = d.get("key", "")
+	if GameData.UNITS.has(key):
+		var u: Dictionary = GameData.UNITS[key]
+		rows.append(class_row(key))
+		if u.has("spell"):
+			var sp: Dictionary = GameData.SPELLS[u.spell]
+			rows.append([["eye", sp.name, pen], ["clock", "%s s" % String.num(u.attack_time, 1).trim_suffix(".0"), pen]])
+			rows.append([["", sp.short, UiTheme.INK_DIM]])
+			var did := UnitStats.spell_done(key, d.get("spell_sum", []))
+			if did != "":
+				rows.append([[{ heal = "heart", area = "flame", summon = "skull" }.get(sp.kind, "up"), did, pen]])
+		var use := UnitStats.role_icons(key)
+		if not use.is_empty():
+			rows.append(use.map(func(r: Array) -> Array: return [r[0], r[1], pen]))
+	for k: String in d.get("fx", { }):
+		var row: Array = [["war_cry", "%s %d" % [k.capitalize(), d.fx[k]], pen]]
+		for e: Array in UnitStats.effect_icons(k):
+			row.append([e[0], e[1], UnitCard.GOOD if e[2] else UnitCard.RED])
+		rows.append(row)
+	return rows
 
 
 ## The marks on a regiment card in words, for its name panel: what it does, how that goes, and what it was told.
