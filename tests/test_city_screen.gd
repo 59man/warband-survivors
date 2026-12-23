@@ -632,6 +632,7 @@ func test_recruit_cards_show_the_regiment_and_the_price_times_it() -> void:
 	T.ok("%d g" % mage_price in card.tooltip_text, "%d x %d g in the tooltip: %s" % [mage, GameData.UNITS.lamp_sister.cost, card.tooltip_text])
 	T.ok("+%d" % Regiments.size_of("ram") == s.recruit_card("ram").count_label().text, "the ram card says +%d" % Regiments.size_of("ram"))
 	T.ok("+%d" % Regiments.size_of("recruit") == s.recruit_card("recruit").count_label().text, "a troop card +%d" % Regiments.size_of("recruit"))
+	T.ok(s.recruit_card("recruit").count_label().visible, "and it can be seen") # playtest round 3: written, but hidden
 	_click(card)
 	T.eq(_counts(c.state.cities[0].garrison_regiments).get("lamp_sister", 0), mage, "the click hires a whole regiment")
 

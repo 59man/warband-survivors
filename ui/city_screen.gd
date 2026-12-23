@@ -716,13 +716,13 @@ func _refresh_camp() -> void:
 		var reason := _can_recruit(key)
 		var men := _hire_men(key)
 		var price: int = GameData.UNITS[key].cost * men
-		card.count_label().text = "+%d" % men
+		card.set_hire(men)
 		card.set_price(price, _gold() >= price)
 		card.disabled = reason != ""
 		card.modulate = DIM if reason != "" else Color.WHITE
 		card.tooltip_text = "%s: %s\n%s" % [
 			GameData.UNITS[key].name,
-			reason if reason != "" else "hire %s for %d g" % [_hired_words(key, men), price],
+			reason if reason != "" else "hire %s" % _hired_words(key, men, "%d g" % price),
 			UnitStats.facts(key),
 		]
 
@@ -1379,7 +1379,7 @@ func _update_panel() -> void:
 		var card: UnitCard = _recruit[key]
 		var reason := _can_recruit(key)
 		var batch := _hire_men(key)
-		card.count_label().text = "+%d" % batch
+		card.set_hire(batch)
 		var price: int = GameData.UNITS[key].cost * batch
 		var bones: int = c.bone_price(key, batch) if _bones() >= 0 else -1 # the bones a regiment of it costs a bones faction
 		if bones <= 0:
@@ -1391,11 +1391,11 @@ func _update_panel() -> void:
 		if reason != "":
 			card.tooltip_text = "%s: %s" % [nm, reason]
 		elif bones >= 0:
-			card.tooltip_text = "%s: hire %s for %d bones and %d g (no upkeep)" % [nm, _hired_words(key, batch), bones, price]
+			card.tooltip_text = "%s: hire %s (no upkeep)" % [nm, _hired_words(key, batch, "%d bones and %d g" % [bones, price])]
 		else:
 			card.tooltip_text = (
-				"%s: hire %s for %d g (upkeep %.1f g a turn per ten)"
-				% [nm, _hired_words(key, batch), price, GameData.UNITS[key].get("upkeep", 0.0)]
+				"%s: hire %s (upkeep %.1f g a turn per ten)"
+				% [nm, _hired_words(key, batch, "%d g" % price), GameData.UNITS[key].get("upkeep", 0.0)]
 			)
 		card.tooltip_text += "\n" + UnitStats.facts(key)
 	var army_regs: Array = [] if army < 0 else c.state.armies[c.army_index(army)].regiments
@@ -1525,9 +1525,11 @@ func _place_pressed() -> void:
 	refresh()
 
 
-func _hired_words(key: String, men: int) -> String:
+func _hired_words(key: String, men: int, price: String) -> String:
 	var full := Regiments.size_of(key)
-	return "a regiment of %d" % full if men >= full else "%d men of a regiment of %d, the rest join turn by turn for gold" % [men, full]
+	if men >= full:
+		return "a regiment of %d for %s" % [full, price]
+	return "%d men of a regiment of %d for %s, the rest join turn by turn for gold" % [men, full, price]
 
 
 func _recruit_pressed(key: String) -> void:
