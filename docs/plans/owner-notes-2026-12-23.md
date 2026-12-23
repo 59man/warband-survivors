@@ -145,6 +145,10 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   that a choice is found at once. The picture is drawn by lot when the game starts and stays until it is closed, also behind the options and the
   other menu screens (`UiTheme.BACKDROP` is fixed to the street today). Repair the gate first (note 20), look at references for each, show the owner a
   draft of each before the full drawing, and let the looks follow the town redesign (note 12, question 4).
+- [ ] **33. The legs must be animated properly too** ("we should also properly animate the legs on skeleton"). To do with the weapon clips of notes 18, 19 and 24: a blow
+  starts from the feet (step, weight on the front leg, the rear foot stays or follows), and walking and running need knees and feet that meet the ground.
+  Looked up: a man has two leg parts with a knee bend (`GameData.PARTS`, a key's `bend`), arms without elbows. Reference: recordings of Total War: Warhammer III (the Empire
+  and Norsca), outside the repository in `/mnt/nvme_storage/tw_reference`.
 
 ## The owner's answers to the open questions (2026-12-23, evening)
 
