@@ -546,3 +546,13 @@ func test_ribbon_lists_the_battles_in_reach() -> void:
 	m._yes.pressed.emit()
 	T.ok(not c.state.pending_battle.is_empty(), "yes starts the battle")
 	T.eq(c.state.armies[c.army_index(a0.id)].points, 0.0, "and ends his day")
+
+
+## Playtest round 2 (2026-12): the march flag stayed as the pointer on the town screen.
+func test_the_pointer_goes_back_to_plain_when_the_map_is_left() -> void:
+	var m := _map(Campaign.create(1))
+	Cursors.use("march")
+	m.visible = false
+	T.ok(Cursors.now.begins_with("point"), "plain on the town screen: " + Cursors.now)
+	m._show_cursor()
+	T.ok(Cursors.now.begins_with("point"), "and the late timer does not change it")

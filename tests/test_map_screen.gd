@@ -296,7 +296,7 @@ func test_a_new_turn_tells_what_happened() -> void:
 	c._new_round()
 	var m := _map(c)
 	T.ok("Market level 2 built." in m._msg.text, "the market: " + m._msg.text)
-	T.ok("recruits refill your regiments: %d gold." % (before - c.state.factions[0].gold) in m._msg.text, "the refill and its price: " + m._msg.text)
+	T.ok("men join your regiments: %d gold." % (before - c.state.factions[0].gold) in m._msg.text, "the refill and its price: " + m._msg.text)
 	T.eq(c.take_news(0), "", "told once")
 
 

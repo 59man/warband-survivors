@@ -37,7 +37,7 @@ const CURSOR_MS := 50 # at most one look at the pointer per this many ms of mous
 const HOVER_WAIT := 0.1 # s the mouse must be still before the march is planned and shown
 const NO_CELL := Vector2i(-1, -1)
 const CAMERA_PITCH := 60.0 # degrees: steeper than the battle camera, to read the land from above
-const TIP_AT := Rect2(214, 54, 0, 0) # the first-time tips: under the top bar, right of the ribbon, off the panels and questions
+const TIP_AT := Rect2(236, 112, 0, 0) # the first-time tips: under the weather line, right of the ribbon, off the panels and questions
 const CAMERA_MIN := 60.0 # metres
 const CAMERA_START := 200.0 # metres: an army's sight round it fills the view; the wheel zooms out to the whole map
 const BACKDROP := Color("#14160f")
@@ -781,6 +781,7 @@ func _build() -> void:
 	_hover_timer.wait_time = HOVER_WAIT
 	_hover_timer.timeout.connect(func() -> void: hover_at(_hover_local); _show_cursor())
 	mouse_exited.connect(Cursors.use.bind("point")) # onto a panel or a button
+	visibility_changed.connect(Cursors.use.bind("point")) # to the town screen or a battle, and back
 	tree_exiting.connect(Cursors.use.bind("point"))
 	add_child(_hover_timer)
 	_help = CampaignHelp.new(_viewer_kind()) # last: over everything
@@ -919,6 +920,7 @@ func _build_bottom_panels() -> void:
 	_msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_msg.add_theme_color_override("font_outline_color", Color.BLACK)
 	_msg.add_theme_constant_override("outline_size", 6)
+	_msg.add_theme_stylebox_override("normal", UiTheme.box(TopBar.IRON, TopBar.IRON_EDGE, 1)) # over names and numbers on the map
 	_msg.visible = false
 	# the weather under the mouse, a small plate under the top bar (phase 10 Part 3)
 	_weather_tip = PanelContainer.new()
@@ -1363,6 +1365,8 @@ func _gui_input(e: InputEvent) -> void:
 ## The pointer says what a click at the mouse would do (hover_action).
 func _show_cursor() -> void:
 	_cursor_ms = Time.get_ticks_msec()
+	if not is_visible_in_tree(): # the still-mouse timer may end after the town screen opened
+		return
 	var action := hover_action(_hover_local)
 	Cursors.use(action if action != "" else "point")
 

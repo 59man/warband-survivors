@@ -1008,7 +1008,7 @@ func refill(faction: int) -> void:
 			state.factions[faction].bones = bones(faction) - bone * men
 		reg.men += men
 	if joined > 0:
-		_tell(faction, "%d recruits refill your regiments%s." % [joined, ": %d gold" % paid if paid > 0 else ""])
+		_tell(faction, "%d men join your regiments%s." % [joined, ": %d gold" % paid if paid > 0 else ""])
 
 
 ## Notes something for faction `f` to read when it next looks at the map (take_news).
