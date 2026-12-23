@@ -145,3 +145,18 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   that a choice is found at once. The picture is drawn by lot when the game starts and stays until it is closed, also behind the options and the
   other menu screens (`UiTheme.BACKDROP` is fixed to the street today). Repair the gate first (note 20), look at references for each, show the owner a
   draft of each before the full drawing, and let the looks follow the town redesign (note 12, question 4).
+
+## The owner's answers to the open questions (2026-12-23, evening)
+
+- **Order of work:** small tasks 1 to 5, then the town screen, then the other notes.
+- **Town (12):** the town screen first; the siege town after it, with walls on several sides, dense streets and a main square (with the flag of note 25).
+  - Town screen: a painted, animated view with bigger details, over the whole screen; a click on a building opens its panel over the picture. Style like the street
+    of the main menu, not the ink drawings. What moves: fire, smoke and flags; people and animals; buildings going up behind scaffolding; weather and time of day.
+  - Each faction has its own town shape and its own buildings (the Beasts a war camp).
+- **Split by type (16):** remove the button, F11 and the help line.
+- **Tutorial (21):** two short lessons from the main menu, with the Lantern Holds, text only.
+- **Bow or blade (22):** key R, and a button beside the orders.
+- **End of a campaign (31):** a victory and a defeat scene of its own for each faction (eight scenes).
+- **Owner task 46 F, ladders:** more than two men on a ladder and faster climbing, and the defenders get something against it: they can push ladders off the wall. Needs
+  new balancing (with three or four men and no such defence the defender lost every siege).
+- **Owner task 46 O, a calculated battle:** the loser keeps 50 % of his men, not 75 % (`CampaignData.AUTO_ROUT_KEEP`).
