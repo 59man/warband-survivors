@@ -92,6 +92,7 @@ var _playing := false
 var _moved_after_play := false # the `army_moved` of an order waits for the end of its walk (`_moved`)
 var _skip := false
 var _play_queue: Array = []
+var _say_after_play := "" # why one's own march stopped short, told when the figures stand
 var _walking := false
 var _walk_node: Node3D
 var _walk_pts: Array[Vector3] = []
@@ -368,6 +369,9 @@ func attack_arrows() -> Array[PackedVector2Array]:
 func play(moves: Array) -> void:
 	if moves.is_empty() or _view == null:
 		return
+	for m: Dictionary in moves:
+		if m.get("end", "") == "sighted" and int(m.get("faction", -1)) == c.state.current:
+			_say_after_play = "A foe came into sight, so the army stopped. March on goes on."
 	if _playing:
 		_play_queue.append_array(moves)
 		return
@@ -1824,6 +1828,9 @@ func _finish_play() -> void:
 	_walking = false
 	_walk_node = null
 	refresh()
+	if _say_after_play != "": # after the refresh, which clears the line of what was selected before
+		say(_say_after_play)
+		_say_after_play = ""
 	if _moved_after_play:
 		_moved_after_play = false
 		army_moved.emit()
