@@ -175,6 +175,8 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   regiment); `Minimap` has y down, as the 3D view; `Campaign.meat_due`; `no_refill` in a city's block (the refill switch);
   `MapView._build_beyond` (dark land round the map), `PIN_FIGURE` (banners of one size), `army_in_town` / `town_foot` (the plate leaves
   the army's number free); `MapScreen.ZOOM_OUT`.
+- Trees and the Captain (2026-12-23): `view/tree.gdshader` on every tree of a battle; `BattleView.see_through(pos)` thins what stands
+  between the camera and `pos`, and between `pos` and the sun, within `CLEAR_ROUND`; `Battle` calls it each frame in Captain mode.
 - Turn report (2026-12-23): `ui/turn_report.gd` `TurnReport` lists `Campaign.take_news(f)` ({text, cell, icon} each; written with
   `Campaign._tell`): built, refilled, plundered, burnt, raided, besieged, lost, and foes in sight that were not when the
   faction's last turn ended (`seen` in the faction's block). `MapScreen.open` fills it; a click goes to the cell.

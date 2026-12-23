@@ -5,6 +5,7 @@ extends Node3D
 ## stays flat, a hill only lifts what is drawn on it.
 
 # View tuning (not rules data). Colours are muted on purpose: grimdark, overcast, cold.
+const TREE_SHADER := preload("res://view/tree.gdshader") # thins out between the camera and the Captain it follows
 const WATER_SHADER := preload("res://view/water.gdshader") # murky water, muddy banks, shallow ford
 const GROUND_SHADER := preload("res://view/ground.gdshader") # mud, ruts and grass patches from world-space noise
 const NOISE_SIZE := 256 # pixels of the seamless noise the ground shader samples
@@ -20,6 +21,7 @@ const TREE_FOLIAGE_TOP := Color("#24392a") # the upper tiers catch the light
 const LEAF_COLOUR := Color("#3d4527")
 const LEAF_DARK := Color("#2c361e")
 const GRASS_COLOUR := Color("#565a30")
+const CLEAR_ROUND := 10.0 # metres round the followed Captain that no tree hides
 const SURROUND_TREES := 900 # beyond the field's edge
 const SURROUND_GAP := 6.0
 const SURROUND_DEPTH := 110.0
@@ -185,6 +187,7 @@ var _banner_frame: ImageTexture
 var _banner_bars: ImageTexture # see _bars_tex
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
+var _tree_mats: Array[ShaderMaterial] = [] # of the trees, see_through
 var _reed_mesh: ArrayMesh
 var _log_mesh: ArrayMesh
 var _tussock_mesh: ArrayMesh
@@ -1706,8 +1709,17 @@ func _patch_mesh(edge: PackedFloat32Array, h: float) -> ArrayMesh:
 	return st.commit()
 
 
-## One mesh of `parts` ([mesh, Transform3D, colour]), a surface per colour.
-func _join(parts: Array) -> ArrayMesh:
+## Keeps the trees from hiding what stands at `pos` (the Captain the camera follows); INF: every tree is whole.
+func see_through(pos: Vector2) -> void:
+	for m in _tree_mats:
+		m.set_shader_parameter(&"radius", CLEAR_ROUND if pos != Vector2.INF else 0.0)
+		if pos != Vector2.INF:
+			m.set_shader_parameter(&"hero", Vector3(pos.x, ground_height_at(pos) + 1.0, pos.y))
+			m.set_shader_parameter(&"to_sun", _sun.global_basis.z.normalized())
+
+
+## One mesh of `parts` ([mesh, Transform3D, colour]), a surface per colour. `tree`: it may thin out (see_through).
+func _join(parts: Array, tree := false) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	var tools := { }
 	for part: Array in parts:
@@ -1716,9 +1728,16 @@ func _join(parts: Array) -> ArrayMesh:
 			tools[part[2]].begin(Mesh.PRIMITIVE_TRIANGLES)
 		tools[part[2]].append_from(part[0], 0, part[1])
 	for c: Color in tools:
-		var mat := _matte(c)
-		mat.vertex_color_use_as_albedo = true # each copy's own shade (_shade)
-		tools[c].set_material(mat)
+		if tree:
+			var wood := ShaderMaterial.new()
+			wood.shader = TREE_SHADER
+			wood.set_shader_parameter(&"albedo", c)
+			_tree_mats.append(wood)
+			tools[c].set_material(wood)
+		else:
+			var mat := _matte(c)
+			mat.vertex_color_use_as_albedo = true # each copy's own shade (_shade)
+			tools[c].set_material(mat)
 		tools[c].commit(out)
 	return out
 
@@ -1748,7 +1767,7 @@ func _get_leaf_tree_mesh() -> ArrayMesh:
 		for b: Array in [[1.35, 4.9, 0.0, 0.0], [1.05, 4.0, 1.1, 0.4], [1.0, 4.2, -0.9, 0.8], [1.05, 3.8, -0.2, -1.1], [0.8, 5.7, 0.4, -0.3], [0.7, 3.5, 0.9, -0.9]]:
 			parts.append([_lump(b[0], 0.8, 0.3, i), _up(b[1], b[2], b[3]), LEAF_COLOUR if i % 2 == 0 else LEAF_DARK])
 			i += 1
-		_leaf_tree_mesh = _join(parts)
+		_leaf_tree_mesh = _join(parts, true)
 	return _leaf_tree_mesh
 
 
@@ -1759,7 +1778,7 @@ func _get_dead_tree_mesh() -> ArrayMesh:
 		for b: Array in [[1.8, 0.2, 0.9], [2.3, 2.4, 0.8], [2.7, 4.4, 1.0]]: # height, turn, lean
 			var turn := Basis(Vector3.UP, b[1]) * Basis(Vector3.RIGHT, b[2])
 			parts.append([_cone(0.07, 0.02, 1.3, 4), Transform3D(turn, Vector3(0.0, b[0], 0.0) + turn.y * 0.6), DEAD_WOOD])
-		_dead_tree_mesh = _join(parts)
+		_dead_tree_mesh = _join(parts, true)
 	return _dead_tree_mesh
 
 
@@ -1814,7 +1833,7 @@ func _get_tree_mesh() -> ArrayMesh:
 		for i in 7:
 			var k := i / 6.0
 			parts.append([_boughs(lerpf(1.55, 0.35, k), lerpf(1.35, 1.0, k), i), _up(lerpf(1.7, 6.5, k), 0.0, 0.0, Basis(Vector3.UP, i * 0.9)), TREE_FOLIAGE if i % 2 == 0 else TREE_FOLIAGE_TOP])
-		_tree_mesh = _join(parts)
+		_tree_mesh = _join(parts, true)
 	return _tree_mesh
 
 

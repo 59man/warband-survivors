@@ -1250,7 +1250,9 @@ func _start_yaw() -> float:
 
 
 func _move_camera(move: Vector2, dt: float) -> void:
-	if mode == "captain" and _hero() != null:
+	var riding := mode == "captain" and _hero() != null
+	view.see_through(_hero().pos if riding else Vector2.INF)
+	if riding:
 		camera.follow(_hero().pos, dt)
 	else:
 		camera.pan((move + _edge_push()).limit_length(1.0), dt)

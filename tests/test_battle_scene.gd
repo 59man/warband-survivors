@@ -1621,3 +1621,19 @@ func test_who_loses_faster_is_losing_his_melee() -> void:
 	for i in 200:
 		b._watch_bands([d.call(1, 0.8, 2), d.call(2, 0.2, 1)] as Array[Dictionary], 0.2)
 	T.eq(b._loss_rate[2] < 0.001, true, "with no more losses the rate fades")
+
+
+## Trees thin out round the Captain while the camera follows him, and are whole again in Command mode.
+func test_trees_do_not_hide_the_captain():
+	var b := start("skirmish")
+	b.view._get_tree_mesh()
+	b._deploy_done()
+	press(KEY_TAB)
+	b._process(BattleSim.STEP)
+	var wood: ShaderMaterial = b.view._tree_mats[0]
+	T.ok(wood.get_shader_parameter(&"radius") > 0.0, "clear round him")
+	var at: Vector3 = wood.get_shader_parameter(&"hero")
+	T.ok(Vector2(at.x, at.z).distance_to(b._hero().pos) < 2.0, "where he is")
+	press(KEY_TAB)
+	b._process(BattleSim.STEP)
+	T.eq(wood.get_shader_parameter(&"radius"), 0.0, "whole in Command mode")
