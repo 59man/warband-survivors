@@ -14,6 +14,20 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 48. Look at the new main menu and the oak buttons (2026-12-23)
+
+- [ ] Looked at it
+
+Run `tools/play.sh`. The menu is now a street with a sign for each choice, and every button in the game is an oak board (your picks A and 2).
+
+- **Menu:** identical houses, sign arms bolted to the posts, an open road as wide as the gate. Say if anything still looks wrong or bland.
+- **Buttons:** campaign map, town, hiring, battle, options. Say if one is hard to read or does not fit.
+- **Pointing at a regiment in battle:** the panel beside it now has one item to a line.
+- **Your autosave:** the game's own tests wrote over it each time they ran, so "Continue" may open a turn 1 campaign you never started. The
+  tests now use their own folder. Your three save slots were never touched. An autosave that was already lost cannot be brought back.
+
+**Your comments:**
+
 ## 47. Play your notes of 2026-12-23
 
 - [ ] Played
