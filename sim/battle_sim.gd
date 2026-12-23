@@ -206,7 +206,8 @@ var _ladder_of := { } # climbing unit id to its ladder
 var _open_hold := 0.0 # seconds the attacker's climbers have stood unopposed at the inner gate point (_gate_phase)
 var _top_only := false # set while a wall-top melee unit searches: _scan skips units on the ground
 var _plain := false # set by _nearest_foe: _nearest does not prefer ranged foes for cavalry
-var _band_men := { } # band_key to the ids of its living men, filed by _aim each think cycle while a band charges
+var _band_men := { } # band_key to the ids of its living men, filed by _aim each think cycle while a band charges or one is `_marked`
+var _marked := { } # id of a shooter on its own wall to the band_key it was sent at (attack)
 
 
 func _init(setup: BattleSetup) -> void:
@@ -524,6 +525,7 @@ func order_units(
 			_leave_ladder_place(u)
 			u.column = -1
 		u.wall_post = false
+		_marked.erase(id)
 		u.up_to = Vector2.INF # a new order ends a way up the stairs (wall_order sets it again)
 		if u.stair <= 0.0: # one already on the stairs finishes them (_stair_end)
 			u.door = -1
@@ -580,7 +582,8 @@ func _band_members(side: int, own: Array[int]) -> Array[int]:
 ## Phase E Task 3: the whole bands of the units `ids` of `side` attack the foe band `foe_band_key` (a band_key): they
 ## CHARGE (order_units) with it as their `target`, march to CONTACT_GAP short of it (a shooting band to STOP_AT x its
 ## reach) and face it, following it as it moves (_aim); when it routs or dies they attack the nearest band, as a Charge
-## does. False, and nothing changes, when that band has no living, unrouted man left (or no id of `ids` takes orders).
+## does. Shooters posted on their own wall stay there and shoot it before any other (`_marked`): down in the yard none could.
+## False, and nothing changes, when that band has no living, unrouted man left (or no id of `ids` takes orders).
 func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	@warning_ignore("integer_division")
 	var fs := foe_band_key / BAND_KEY
@@ -590,11 +593,30 @@ func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	var own := _band_members(side, _own_ids(side, ids))
 	if not _band_stands(fs, fb) or own.is_empty():
 		return false
+	var posted := own.filter(func(id: int) -> bool: return units[id].on_wall and units[id].ranged and _wants_wall(units[id]))
+	if not posted.is_empty():
+		own = own.filter(func(id: int) -> bool: return not id in posted)
+		for id: int in posted:
+			_marked[id] = foe_band_key
+		if own.is_empty():
+			return true
 	order_units(side, own, Order.CHARGE)
 	for id in own:
 		sides[side].bands[units[id].band].target = foe_band_key
 	_orders_dirty = true
 	return true
+
+
+## The band_key the shooter `id` on its own wall was sent at (attack); -1 for none.
+func mark_of(id: int) -> int:
+	return _marked.get(id, -1)
+
+
+## The shooters of `ids` on their own wall shoot the nearest foe again: a person's Halt. (halt_units itself keeps the marks: with
+## the hero dead it runs every think cycle for the bands that followed him.)
+func unmark(ids: Array[int]) -> void:
+	for id in ids:
+		_marked.erase(id)
 
 
 ## A person's order on ladder `k` (playtest 2026-12): the climbers of the whole bands of `ids` all wait at that ladder and
@@ -1277,7 +1299,7 @@ func _orders_phase() -> void:
 ## (`mark`): its goal is CONTACT_GAP short of him (_close_in). Also files every band's living men (`_band_men`) for the shooters'
 ## search (_band_man).
 func _aim() -> void:
-	var any := false
+	var any := not _marked.is_empty()
 	for s in sides:
 		for b: int in s.bands:
 			any = any or s.bands[b].order == Order.CHARGE
@@ -2689,6 +2711,7 @@ func wall_order(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 	var up: Array[int] = []
 	var rest: Array[int] = []
 	for id in own:
+		_marked.erase(id)
 		(up if units[id].cls in GameData.STAIR_GROUPS and not units[id].no_climb else rest).append(id)
 	var places := _free_places(up.size() + (1 if hero_up else 0), a, b, up)
 	if hero_up and places.size() > up.size():
@@ -3320,8 +3343,10 @@ func _think(u: SimUnit) -> void:
 			u.target = null
 			_to_door(u)
 			return
-		if u.ranged: # the nearest enemy, looked for only as far as it can shoot
-			u.target = _nearest(u, u.pos, _reach[u.id] + CELL)
+		if u.ranged: # the regiment it was sent at, else the nearest enemy, looked for only as far as it can shoot
+			u.target = _band_man(_marked[u.id], u.pos, _reach[u.id]) if _marked.has(u.id) else null
+			if u.target == null:
+				u.target = _nearest(u, u.pos, _reach[u.id] + CELL)
 			return
 		# melee: the nearest enemy on the wall-top or a ladder within WALL_FIGHT_R of its post (a defender) or of
 		# itself (a besieger, which goes down into the town when there is none)

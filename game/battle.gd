@@ -397,6 +397,7 @@ func run_order(action: StringName, at_centre := false) -> void:
 		&"halt":
 			if not deploying:
 				sim.halt_units(human, selection)
+				sim.unmark(selection)
 				audio.order_given("halt")
 				_slow_tick()
 		&"run": # phase E Task 8: the selected regiments walk if the first one runs, else they run
@@ -1398,6 +1399,11 @@ func _show_route() -> void:
 			if u.dead or seen.has(u.band):
 				continue
 			seen[u.band] = true
+			var mark: Dictionary = band_info.get(sim.mark_of(id), { })
+			var own: Dictionary = band_info.get(BattleSim.band_key(u), { })
+			if not mark.is_empty() and not own.is_empty(): # from up on the wall
+				attacks.append(PackedVector2Array([own.pos, mark.pos]))
+				continue
 			var ladder := sim.ladder_of(human, u.band) if sim.kind == "siege" and u.band >= 0 else -1
 			if ladder != -1: # up the wall, not at the gate its charge has for a target
 				if ladder >= 0:

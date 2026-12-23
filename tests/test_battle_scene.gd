@@ -1382,6 +1382,15 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 	b.select_group("rng")
 	var wall := b.selection.filter(func(id: int) -> bool: return s.units[id].on_wall)
 	T.ok(wall.size() > 0, "the wall archers are in the selection")
+	var foe := -1
+	for u in s.units:
+		if u.side != b.human and u.band >= 0 and not u.dead:
+			foe = BattleSim.band_key(u)
+			break
+	T.ok(s.attack(b.human, b.selection, foe), "sent at a foe")
+	T.ok(wall.all(func(id: int) -> bool: return s._wants_wall(s.units[id])), "they stay up")
+	b._slow_tick()
+	T.ok(b.view._route_line != null, "and a line shows their mark")
 	right_click(screen_at(b, s.keep.pos))
 	T.ok(not s._wants_wall(s.units[wall[0]]), "a ground order: they come down")
 

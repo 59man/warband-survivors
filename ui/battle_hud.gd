@@ -977,7 +977,7 @@ static func help_tables() -> Array[Dictionary]:
 				["Add a waypoint", "Shift + right click (the selection walks the points in order, a line on the ground shows them)", [], "banner", "Waypoint", ["Shift", "right"]],
 				["Walk a drawn route", "Ctrl + right drag (the line you draw; Alt too keeps the formation)", [], "march", "Draw a route", ["Ctrl", "right_drag"]],
 				["Face a foe regiment, no charge", "Ctrl + right click on it (they stand up to it and wait)", [], "shield", "Face a foe", ["Ctrl", "right"]],
-				["Attack a foe regiment", "right click on it (shooters shoot it)", [], "sword", "Attack", ["right"]],
+				["Attack a foe regiment", "right click on it (shooters shoot it, those on your wall from up there)", [], "sword", "Attack", ["right"]],
 				["Aim engines at a tower, wall section or gate", "right click on it with engines selected", [], "ram", "Aim engines", ["right"]],
 				[
 					"Hold along a line",
