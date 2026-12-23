@@ -142,3 +142,4 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
 - [x] In a fought town the Cult's own buildings and the Dead's graveyard were missing: a bare plot nobody could walk on. The Cult's use
   the models of their role (`piece` in `FACTION_BUILDINGS`), the graveyard has its own (`tools/blender/city.py --style dead`).
 - [x] The cards of an army without a hero said "Follows the Captain". They say "Holds its place", and "Follows the hero" with one.
+- [x] A defender's pointer on his own wall was a ladder, which reads as the besieger's. It shows steps now (`Cursors.ART.stairs`).

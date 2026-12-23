@@ -1358,7 +1358,7 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 	T.ok(b._point_at(px).distance_to(p) < 0.1, "picked on the wall-top: %s" % b._point_at(px))
 	T.ok(not s._on_wall_block(b.camera.ground_point(px)), "the ground plane under the click is off the wall")
 	b.select_units(s.group_ids(b.human, "inf"))
-	T.eq(b.cursor_at(px), "climb", "the pointer says they would go up")
+	T.eq(b.cursor_at(px), "stairs", "the pointer says they would go up")
 	b._pointer = px
 	b._point()
 	T.ok(b.view._lit != null and b.view._lit.visible, "and that piece of the wall is lit")

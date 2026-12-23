@@ -714,7 +714,7 @@ func cursor_at(px: Vector2, key := band_at(px)) -> String:
 		if _selection_has_engine() and structure_at(px) != null:
 			return "siege"
 		if sim.town_shut() and human == sim.defender and _selection_mans_walls() and sim._on_wall_block(_point_at(px)):
-			return "climb"
+			return "stairs"
 		if key >= 0 and _side_of(key) != human:
 			return "shoot" if selection.all(func(id: int) -> bool: return sim.units[id].ranged and sim.units[id].ammo != 0) else "attack"
 	return "select" if key >= 0 and _side_of(key) == human else "point"
@@ -747,8 +747,8 @@ func _point() -> void:
 		key = human * BattleSim.BAND_KEY + int(on.get_meta(&"band"))
 	var pointer := cursor_at(_pointer, key) if on == null else "point"
 	Cursors.use(pointer)
-	view.light_ladder(ladder_at(_pointer) if pointer == "climb" and human != sim.defender else -1)
-	if pointer == "climb" and human == sim.defender: # up the stairs to this piece of one's own wall
+	view.light_ladder(ladder_at(_pointer) if pointer == "climb" else -1)
+	if pointer == "stairs": # up the stairs to this piece of one's own wall
 		view.light_block(sim.wall_block_at(_point_at(_pointer)))
 	else:
 		view.light_block(sim.block_of(structure_at(_pointer)) if pointer == "siege" else Rect2())
