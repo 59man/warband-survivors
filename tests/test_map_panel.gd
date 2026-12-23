@@ -147,7 +147,7 @@ func test_top_bar_is_an_iron_plate_with_words_and_help() -> void:
 	T.ok(bar != null and bar.find_child("Plate", true, false) is Panel, "an iron plate")
 	T.ok(SCREEN.encloses(bar.get_global_rect()), "inside the screen: %s" % bar.get_global_rect())
 	var text := m.bar_text()
-	for w in ["Lantern", "Turn 1", "9999", "+%d" % c.income(0)]:
+	for w in ["Lantern", "Turn 1", "9999", "+%d" % (c.income(0) - c.upkeep(0))]:
 		T.ok(text.contains(w), "'%s' in '%s'" % [w, text])
 	var help := bar.find_child("Help", true, false) as Button
 	T.ok(help != null and help.text == "Help", "Help is a plate in the bar")

@@ -40,7 +40,6 @@ const CAMERA_PITCH := 60.0 # degrees: steeper than the battle camera, to read th
 const TIP_AT := Rect2(214, 54, 0, 0) # the first-time tips: under the top bar, right of the ribbon, off the panels and questions
 const CAMERA_MIN := 60.0 # metres
 const CAMERA_START := 200.0 # metres: an army's sight round it fills the view; the wheel zooms out to the whole map
-const ROUND := 100 # other factions' armies are shown rounded to this
 const BACKDROP := Color("#14160f")
 const DRAG_PX := 6.0 # a left drag past this many pixels pans instead of clicking
 const WHEEL_STEP := 1.18 # one wheel notch's zoom factor
@@ -160,6 +159,8 @@ func open(camp: Campaign) -> void:
 		_centred_on = camp
 		_rig.focus = c.grid.centre(_focus_cell)
 	refresh()
+	if c.is_human(c.state.current):
+		say(c.take_news(c.state.current))
 	_show_events()
 
 
@@ -212,17 +213,17 @@ func refresh() -> void:
 	_marks_layer.queue_redraw()
 
 
-## The income line beside the gold slot: green when the faction can pay its upkeep, blood red when it cannot.
+## The income line beside the gold slot, what is left of it after the upkeep: green when the faction can pay its upkeep, blood red when it cannot.
 func _var_income(cur: int, f: Dictionary) -> void:
 	var up := c.upkeep(cur)
 	var inc := c.income(cur)
-	_bar_income.text = "%+d" % inc # the upkeep and what it is made of are in the tooltip
+	_bar_income.text = "%+d" % (inc - up) # what it is made of is in the tooltip
 	_bar_income.visible = true
 	_bar_income.add_theme_color_override(
 		"font_color",
 		UiTheme.INCOME if f.gold + inc >= up else UiTheme.BLOOD,
 	)
-	_bar_income.tooltip_text = "%+d income, -%d upkeep a turn.\n%s" % [inc, up, UiTheme.upkeep_tip(c, cur)]
+	_bar_income.tooltip_text = "%+d income, -%d upkeep a turn. Refilling regiments in your towns costs extra.\n%s" % [inc, up, UiTheme.upkeep_tip(c, cur)]
 
 
 ## The faction whose fog is shown: the current faction if a person plays it, else the last person's.
@@ -1999,4 +2000,4 @@ func _faction_name(faction: int) -> String:
 
 
 func _rough(n: int) -> int:
-	return maxi(ROUND, roundi(n / float(ROUND)) * ROUND)
+	return ArmyPanel.rough(n)

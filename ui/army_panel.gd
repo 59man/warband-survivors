@@ -13,7 +13,6 @@ signal exchange_card(from_army: int, rid: int, to_army: int, all: bool)
 
 var _base_top := NAN # the top offset the screen gave the panel (see _fit_up)
 const EXCHANGE_H := 300.0 # the panel grows up to this tall while the two strips are up
-const ROUND := 100 # a foe town's garrison is shown rounded to this
 
 var _c: Campaign
 var _id := -1 # selected army, -1 when a town is shown
@@ -185,7 +184,7 @@ func show_town(camp: Campaign, city: int, viewer := -1) -> void:
 			_c.faction_name(known.owner),
 			"" if int(known.get("turn", _c.state.turn)) >= _c.state.turn else " (seen on turn %d)" % int(known.turn),
 		]
-		_chip(_cards, "helm", "about %d" % _rough(g), "Garrison, about %d troops" % _rough(g), "Troops")
+		_chip(_cards, "helm", "about %d" % rough(g), "Garrison, about %d troops" % rough(g), "Troops")
 	_open_town.visible = own
 	_siege(city, v)
 
@@ -225,11 +224,11 @@ func _siege(city: int, v: int) -> void:
 		return
 	var me := _c.state.current
 	_chips.visible = true
-	_chip(_chips, "hourglass", str(s.turns), "Besieged by %s. The siege has lasted %d turns" % [_c.faction_name(s.faction), s.turns], "Turns")
+	_chip(_chips, "hourglass", str(s.turns), "Besieged by %s. The siege has lasted %s" % [_c.faction_name(s.faction), UiTheme.turns(s.turns)], "Turns")
 	var hungry: bool = ct.food <= 0
 	_chip(
 		_chips, "food", str(ct.food),
-		"Starving: the garrison loses men every turn" if hungry else "Food: %d turns left" % ct.food,
+		"Starving: the garrison loses men every turn" if hungry else "Food: %s left" % UiTheme.turns(ct.food),
 		"Food", UiTheme.BAR_WARN if hungry else UiTheme.TEXT,
 	)
 	var built := _c.ladders(city)
@@ -280,8 +279,10 @@ func _chip(parent: Node, kind: String, count: String, tip: String, node_name: St
 	return h
 
 
-func _rough(n: int) -> int:
-	return maxi(ROUND, roundi(n / float(ROUND)) * ROUND)
+## Another faction's men as one sees them from afar: to the nearest ten below 200, to the nearest hundred above.
+static func rough(n: int) -> int:
+	var step := 10 if n < 200 else 100
+	return maxi(step, roundi(n / float(step)) * step)
 
 
 func _fill_cards(regs: Array, col: Color) -> void:

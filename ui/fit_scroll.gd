@@ -5,6 +5,8 @@ extends ScrollContainer
 ## ScrollContainer's own minimum size cannot be overridden from a script, so this sets `custom_minimum_size`.)
 
 @export var max_share := 0.92
+@export var fixed := false # always `max_share` tall, whatever the content: pages that must not move the buttons around them
+const EDGE := 6.0 # a focused button draws its frame this far outside itself
 
 
 func _init() -> void:
@@ -31,6 +33,7 @@ func _fit() -> void:
 	if get_child_count() == 0 or not is_inside_tree():
 		return
 	var inner := (get_child(0) as Control).get_combined_minimum_size()
-	var want := minf(inner.y, get_viewport_rect().size.y * max_share)
+	var most := get_viewport_rect().size.y * max_share
+	var want := most if fixed else minf(inner.y + EDGE, most)
 	if not is_equal_approx(custom_minimum_size.y, want):
 		custom_minimum_size.y = want

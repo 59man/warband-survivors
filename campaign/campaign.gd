@@ -964,6 +964,8 @@ func refill(faction: int) -> void:
 				if _own_troop(faction, reg.key):
 					homes.append({ reg = reg, city = city })
 	homes.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.reg.id < y.reg.id)
+	var joined := 0
+	var paid := 0
 	for home: Dictionary in homes:
 		var reg: Dictionary = home.reg
 		var full := Regiments.size_of(reg.key)
@@ -980,9 +982,25 @@ func refill(faction: int) -> void:
 		if men <= 0:
 			continue
 		state.factions[faction].gold -= men * price
+		joined += men
+		paid += men * price
 		if CampaignData.economy(faction_kind(faction)).get("bones", false):
 			state.factions[faction].bones = bones(faction) - bone * men
 		reg.men += men
+	if joined > 0:
+		_tell(faction, "%d recruits refill your regiments%s." % [joined, ": %d gold" % paid if paid > 0 else ""])
+
+
+## Notes something for faction `f` to read when it next looks at the map (take_news).
+func _tell(f: int, text: String) -> void:
+	state.factions[f].get_or_add("news", []).append(text)
+
+
+## What has happened to faction `f` since it last asked: built, refilled, plundered. Asking empties the list.
+func take_news(f: int) -> String:
+	var news: Array = state.factions[f].get("news", [])
+	state.factions[f].erase("news")
+	return "  ".join(news)
 
 
 ## The index of regiment `rid` in `regs`, -1 if it is not there.
@@ -2343,6 +2361,8 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		for key: String in lost[1 - r.winner]:
 			value += lost[1 - r.winner][key] * unit_value(key)
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
+		if value * CampaignData.LOOT_SHARE >= 1.0:
+			_tell(winner_faction, "Plunder: %d gold." % floori(value * CampaignData.LOOT_SHARE))
 	var beaten_men := 0 # the beaten side's men lost: the winners' experience (Task 8: linear, not the squared strength)
 	if r.winner >= 0:
 		for key: String in lost[1 - r.winner]:
@@ -3299,6 +3319,8 @@ func _new_round() -> void:
 		c.building.turns_left -= 1
 		if c.building.turns_left <= 0:
 			c.buildings[c.building.key] = c.buildings.get(c.building.key, 0) + 1
+			if c.owner >= 0:
+				_tell(c.owner, "%s: %s level %d built." % [map().nodes[c.node].city, CampaignData.building(kind, c.building.key).name, c.buildings[c.building.key]])
 			if c.building.key == "wall": # a new gate at the new level's full strength
 				c.gate_hp = CampaignData.building(kind, "wall").gate_hp[c.buildings.wall]
 			c.building = { }

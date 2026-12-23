@@ -282,6 +282,22 @@ func test_rough_strength_of_other_factions() -> void:
 	var m := _map(c)
 	T.eq(m.marker_text(dead), "about 700", "a Dead army of 663 reads about 700")
 	T.eq(m.marker_text(c.state.armies[0].id), "230", "own army is exact")
+	T.eq([ArmyPanel.rough(60), ArmyPanel.rough(3), ArmyPanel.rough(196), ArmyPanel.rough(260)], [60, 10, 200, 300], "tens for a small troop, hundreds above")
+
+
+## A new turn says what was built, who joined and what it cost, once (playtest 2026-12: gold went without a word).
+func test_a_new_turn_tells_what_happened() -> void:
+	var c := Campaign.create(1)
+	var home: Dictionary = c.state.cities[c.state.city_at_cell(c.node_cell(c.state.factions[0].home))]
+	home.building = { key = "market", turns_left = 1 }
+	home.garrison_regiments[0].men -= 10
+	c.state.factions[0].gold = 5000
+	var before: int = 5000 + c.income(0) - c.upkeep(0)
+	c._new_round()
+	var m := _map(c)
+	T.ok("Market level 2 built." in m._msg.text, "the market: " + m._msg.text)
+	T.ok("recruits refill your regiments: %d gold." % (before - c.state.factions[0].gold) in m._msg.text, "the refill and its price: " + m._msg.text)
+	T.eq(c.take_news(0), "", "told once")
 
 
 func test_top_bar_and_income() -> void:
@@ -290,7 +306,7 @@ func test_top_bar_and_income() -> void:
 	var m := _map(c)
 	T.ok("Lantern" in m.bar_text(), "names the faction whose turn it is: " + m.bar_text())
 	T.ok(
-		"Turn 1" in m.bar_text() and "400" in m.bar_text() and "+90" in m.bar_text(),
+		"Turn 1" in m.bar_text() and "400" in m.bar_text() and "%+d" % (90 - c.upkeep(0)) in m.bar_text(),
 		"turn, gold, income: " + m.bar_text(),
 	)
 	T.ok("-%d upkeep" % c.upkeep(0) in m._bar_income.tooltip_text, "and the upkeep in its tooltip: " + m._bar_income.tooltip_text)

@@ -409,3 +409,32 @@ func test_wheel_passes_the_bar_right_click_does_not() -> void:
 		r.pressed = down
 		vp.push_input(r, true)
 	T.eq(b.selection.map(func(i: int) -> int: return b.sim.units[i].band), bands, "no order from a right click on a card")
+
+
+## A card's marks and a formation's effect in words (playtest 2026-12), for every mark and formation there is.
+func test_marks_and_formations_have_words() -> void:
+	T.eq(CommandBar.marks_text({ doing = "fight", edge = -1, marks = ["hold"] }), "\nFighting, losing; holds its place", "what the red sword and the hand mean")
+	T.eq(CommandBar.marks_text({ state = 2, doing = "march", marks = [] }), "\nFleeing", "a broken regiment flees, whatever else it did")
+	T.eq(CommandBar.marks_text({ }), "", "nothing to say")
+	for doing: String in UnitCard.DOING_ICONS:
+		T.ok(CommandBar.marks_text({ doing = doing }) != "", doing)
+	for k: String in GameData.SHAPES:
+		T.ok(CommandBar.marks_text({ marks = ["shape_" + k] }) != "", k)
+		if k != "line":
+			T.ok(CommandBar.shape_effect(k) != "", k + " says what it changes")
+	T.eq(CommandBar.shape_effect("line"), "", "the line is the plain case")
+
+
+## The Captain's death is said large, once (playtest 2026-12: it was one small word in the top bar).
+func test_the_captains_death_is_said_large() -> void:
+	var b := start("skirmish")
+	await settle()
+	T.ok(not b.hud._notice.visible, "alive: nothing said")
+	b.sim.sides[b.human].hero.dead = true
+	b.hud._since = BattleHud.REFRESH
+	b.hud.refresh()
+	T.ok(b.hud._notice.visible and "has fallen" in b.hud._notice.text, "said: " + b.hud._notice.text)
+	b.hud._notice.hide()
+	b.hud._since = BattleHud.REFRESH
+	b.hud.refresh()
+	T.ok(not b.hud._notice.visible, "once")

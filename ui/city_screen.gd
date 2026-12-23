@@ -616,9 +616,7 @@ func _build_camp() -> void:
 ## under them and the Back plate. `_make_row` and `_build_detail` are the town screen's, read through `_can_build`.
 func _add_camp_buildings() -> void:
 	var p := PanelContainer.new()
-	p.position = SIDE_RECT.position
-	p.custom_minimum_size = SIDE_RECT.size
-	p.size = SIDE_RECT.size
+	_fill_right(p)
 	add_child(p)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -895,12 +893,20 @@ func _layer(painter: Callable) -> Control:
 	return l
 
 
+## Lays panel `p` on SIDE_RECT, its right edge as far from the screen's as SIDE_RECT's is at 1280: a wider window gives it the room.
+func _fill_right(p: Control) -> void:
+	p.custom_minimum_size = SIDE_RECT.size
+	p.anchor_right = 1.0
+	p.offset_left = SIDE_RECT.position.x
+	p.offset_right = SIDE_RECT.end.x - 1280.0
+	p.offset_top = SIDE_RECT.position.y
+	p.offset_bottom = SIDE_RECT.end.y
+
+
 func _build_side() -> void:
 	var p := PanelContainer.new()
 	_side = p
-	p.position = SIDE_RECT.position
-	p.custom_minimum_size = SIDE_RECT.size
-	p.size = SIDE_RECT.size
+	_fill_right(p)
 	var frame: StyleBox = theme.get_stylebox(&"panel", &"PanelContainer").duplicate() # less paper above and below: eight rows (farm since phase 4) and the detail need the room
 	frame.content_margin_top = 14.0
 	frame.content_margin_bottom = 10.0
@@ -1723,7 +1729,7 @@ static func _first_regiment(regs: Array, key: String) -> Dictionary:
 
 
 func _turns(n: int) -> String:
-	return "%d turn%s" % [n, "" if n == 1 else "s"]
+	return UiTheme.turns(n)
 
 # ---- drawing ----
 

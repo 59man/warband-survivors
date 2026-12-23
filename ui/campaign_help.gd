@@ -7,6 +7,7 @@ var _close: Button
 var _body: Label
 var _page := 0
 var _page_line: Label
+var _scroll: FitScroll
 var kind := "" # the building set the town pages describe (Campaign.kind_of; "" the base set). Phase 8 Part 1.
 
 
@@ -29,7 +30,11 @@ func _init(k := "") -> void:
 	p.add_child(v)
 	UiTheme.heading(v, "Help: the map and the towns")
 	_page_line = UiTheme.label(v, "", UiTheme.FONT, UiTheme.INK_DIM)
-	_body = UiTheme.label(v, "", UiTheme.FONT)
+	_scroll = FitScroll.new()
+	_scroll.max_share = 0.62
+	_scroll.fixed = true # the buttons stay under the mouse from page to page
+	v.add_child(_scroll)
+	_body = UiTheme.label(_scroll, "", UiTheme.FONT)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size.x = 1100
 	UiTheme.label(v, footer(), UiTheme.FONT, UiTheme.INK_DIM)
@@ -53,6 +58,7 @@ func page() -> int:
 func show_page(i: int, step := false) -> void:
 	_page = posmod(_page + i if step else i, pages(kind).size())
 	_body.text = pages(kind)[_page]
+	_scroll.scroll_vertical = 0
 	_page_line.text = "Page %d / %d" % [_page + 1, pages(kind).size()]
 
 
@@ -102,7 +108,7 @@ static func pages(kind := "") -> Array[String]:
 	t += "Fog of war: land you have never seen is dark; land you have seen before is grey, and a town there shows the owner and size it had when you last saw it; land in sight now is clear. Foe armies show only in sight. Hills see farther, forests less.\n"
 	t += "The strip on the left lists the battles you can start this turn (your men, theirs, and your share of the strength; a click asks before the attack goes out, and an attack ends that army's day), then your heroes and towns: a click selects and shows one, a double click opens the town. %s and the arrow keys move the camera. Range (%s) shows how far the selected army can go this turn.\n" % ["".join([&"move_up", &"move_left", &"move_down", &"move_right"].map(func(a: StringName) -> String: return k.call(a))), k.call(&"map_range")]
 	t += "Several of your armies on one cell: click it again to step to the next. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
-	t += "The side panel tells about the place you click: Next step, the ground, then headings Siege, Garrison, Army and Buildings. The top bar shows the turn, gold, income and upkeep (red when they cannot pay it) and Help.\n"
+	t += "The bottom panel tells about the place you click: its army or garrison, and a siege. The top bar shows the turn, your gold and beside it what a turn adds after the upkeep (red when you cannot pay). Regiments below full refill in your towns for gold.\n"
 	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"
 	t += "With two people on one machine a plain \"Pass to <faction>\" screen comes between turns, so neither sees the other's fog.\n"
 	t += "Before any battle, siege or field, the panel offers Auto-resolve: the game calculates the result instead of fighting it (even odds included).\n"
@@ -127,9 +133,12 @@ static func pages(kind := "") -> Array[String]:
 		CityLayouts.CITY.places.size(),
 	]
 	var light := ""
+	var weights := { } # how many troops one man of a type counts as, to the names of this faction's types that do
 	for u: String in GameData.UNITS:
-		if GameData.UNITS[u].has("food") and _in_campaign(GameData.UNITS[u]):
-			light += " (a %s counts as %d %% of a troop)" % [GameData.UNITS[u].name, roundi(GameData.UNITS[u].food * 100)]
+		if GameData.UNITS[u].has("food") and GameData.UNITS[u].get("faction", "") == kind:
+			weights.get_or_add(GameData.UNITS[u].food, []).append(GameData.UNITS[u].name)
+	for w: float in weights:
+		light += " Counts as %s troops: %s." % [String.num(w), ", ".join(weights[w])]
 	var gives := ""
 	for key: String in CampaignData.buildings_of(kind):
 		var b: Dictionary = CampaignData.buildings_of(kind)[key]
@@ -137,12 +146,12 @@ static func pages(kind := "") -> Array[String]:
 			var levels: Array = b.support.slice(1)
 			gives += " A %s adds %s troops at its levels." % [b.name, " / ".join(levels.map(str))]
 	var rule := (
-		"Upkeep: every troop costs gold each turn (ten troops of a type cost the amount in the unit's data, rounded up per ten; the hero costs none). Each city supports %d troops%s.%s Troops above that number cost %d times as much. When the gold and income cannot pay the upkeep, gold falls to 0 and every army and garrison loses %d %% of each troop type (at least one troop of a type) each turn. The computer faction is under the same rule."
+		"Upkeep: every troop costs gold each turn, the hero none. Each city supports %d troops.%s Troops above that cost %d times as much.%s If you cannot pay, your gold falls to 0 and every army and garrison loses %d %% of each troop type a turn."
 		% [
 			CampaignData.SUPPORT_BASE,
-			light,
 			gives,
 			CampaignData.OVER_SUPPORT_UPKEEP,
+			light,
 			roundi(CampaignData.DESERT_SHARE * 100),
 		]
 	)

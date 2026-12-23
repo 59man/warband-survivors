@@ -150,7 +150,7 @@ func show_hero(camp: Campaign, id: int) -> void:
 	_star.visible = int(rec.get("pending", 0)) > 0
 	var hurt := int(rec.get("wounded", 0))
 	_wound.text = "Wounded %d" % hurt
-	_wound.tooltip_text = "Cannot march for %d turns, and gives no regiments" % hurt
+	_wound.tooltip_text = "Cannot march for %s, and gives no regiments" % UiTheme.turns(hurt)
 	_wound.visible = hurt > 0
 	var a: Dictionary = _c.state.armies[_c.army_index(id)]
 	var max_pts := _c.army_points(a)

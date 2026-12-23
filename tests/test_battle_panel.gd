@@ -262,3 +262,17 @@ func test_the_panel_names_the_battle_weather() -> void:
 	T.eq(s._weather_icon.kind, "storm", "with the storm glyph")
 	T.ok(InkIcons.has("storm"), "an icon InkIcons draws")
 	T.eq(s._flow_weather.tooltip_text, GameData.weather("storm").desc, "and the weather's desc as its tooltip")
+
+
+## A focused button draws its frame outside itself: the scroll box round a panel leaves room for it at the lower edge.
+func test_a_fitted_scroll_box_leaves_room_for_the_last_buttons_frame() -> void:
+	var s := FitScroll.new()
+	vp.add_child(s)
+	var box := VBoxContainer.new()
+	s.add_child(box)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(200, 48)
+	box.add_child(b)
+	await tree.process_frame
+	await tree.process_frame
+	T.ok(s.size.y >= b.get_rect().end.y + 4.0, "box %s, button ends at %s" % [s.size.y, b.get_rect().end.y])

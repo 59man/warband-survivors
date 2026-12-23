@@ -188,3 +188,17 @@ func test_the_first_turns_tips_follow_the_player() -> void:
 	Tips.done(m, "march")
 	m.refresh()
 	T.eq(key.call(), "town", "marched: the town")
+
+
+func test_a_tip_hides_under_the_pause_panel_and_comes_back() -> void:
+	Settings.tips = true
+	Settings.seen_tips = []
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(Presets.make("skirmish", 1))
+	await tree.process_frame
+	Tips.show(b.hud, "deploy", Rect2())
+	b.set_paused(true)
+	T.ok(not b.hud.get_node("Tip").visible, "paused: hidden")
+	b.set_paused(false)
+	T.ok(b.hud.get_node("Tip").visible, "and back")

@@ -167,7 +167,7 @@ func _init() -> void:
 		[], # a gap: the shapes and the war cry each stand in their own group
 	]
 	for k: String in GameData.SHAPES:
-		orders.append([Controls.shape_action(k), "shape_" + k, GameData.SHAPES[k].name, ""])
+		orders.append([Controls.shape_action(k), "shape_" + k, GameData.SHAPES[k].name, "", shape_effect(k)])
 	var first := GameData.hero_abilities()[0] # until a Captain's own is known (set_orders)
 	orders.append_array([
 		[],
@@ -187,6 +187,8 @@ func _init() -> void:
 			key,
 			" " + o[3] if o[3] != "" else "",
 		]
+		if o.size() > 4 and o[4] != "":
+			p.tooltip_text += "\n" + o[4]
 		p.pressed.connect(order_pressed.emit.bind(o[0]))
 		_plate_row.add_child(p)
 		_plates[o[0]] = p
@@ -266,7 +268,7 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 			d.get("men", 0),
 			d.get("full", 0),
 			roundi(d.get("morale", 1.0) * 100.0),
-		]
+		] + marks_text(d)
 		card.position = Vector2(reserved_left + MARGIN + r.position.x, r.position.y)
 		card.size = r.size
 		card.visible = true
@@ -327,6 +329,48 @@ func drop_waiting(from: int, to: int) -> void:
 ## Orders on or off: `orders` (anything selected), `shapes` (held troops selected, as the shape keys), `cry` the war
 ## cry's seconds left (0 ready, -1 no Captain to cry); `ability` the Captain's ability block (GameData.ABILITIES). `cry2` and
 ## `ability2` are the second ability's wait and block: its plate is shown only when the side has two (`ability2` not empty).
+## What formation `k` changes, in numbers from its GameData.SHAPES block: "arrows -50 %, charges against it -50 %, speed -40 %".
+static func shape_effect(k: String) -> String:
+	var sh: Dictionary = GameData.SHAPES[k]
+	var out: Array[String] = []
+	for e: Array in [
+		["ranged_in", "arrows"],
+		["charge_taken", "charges against it"],
+		["charge_out", "its charge"],
+		["dmg_out", "damage"],
+		["flank_taken", "hits on its flanks"],
+		["speed", "speed"],
+	]:
+		var by := roundi((float(sh.get(e[0], 1.0)) - 1.0) * 100.0)
+		if by != 0:
+			out.append("%s %+d %%" % [e[1], by])
+	if sh.get("all_round", false):
+		out.append("no open flank")
+	return ", ".join(out)
+
+
+## The marks on a regiment card in words, for its name panel: what it does, how that goes, and what it was told.
+static func marks_text(d: Dictionary) -> String:
+	var out: Array[String] = []
+	if d.get("state", 0) == 2:
+		out.append("fleeing")
+	elif d.get("doing", "") != "":
+		out.append({ fight = "fighting", shoot = "shooting", march = "marching" }[d.doing])
+		if d.get("edge", 0) != 0:
+			out[0] += ", winning" if d.edge > 0 else ", losing"
+	if d.get("state", 0) == 1:
+		out.append("wavering")
+	for m: String in d.get("marks", []):
+		if m.begins_with("shape_"):
+			out.append(String(GameData.SHAPES[m.trim_prefix("shape_")].name).to_lower())
+		else:
+			out.append({ hold = "holds its place", charge = "charges", follow = "follows the Captain", march = "runs" }[m])
+	if out.is_empty():
+		return ""
+	var text := "; ".join(out)
+	return "\n" + text[0].to_upper() + text.substr(1)
+
+
 ## `deploying` shows only the formation plates (the other orders wait for Start).
 func set_orders(
 	orders: bool,
@@ -338,12 +382,10 @@ func set_orders(
 	ability2 := { },
 ) -> void:
 	for c in _plate_row.get_children(): # the gaps too: in deployment the formation plates stand as one group
-		c.visible = not deploying
-	_plate_pad.visible = true
-	for a: StringName in _plates:
-		if String(a).begins_with("shape_"):
-			_plates[a].visible = true
-	_plates[&"ability_2"].visible = _plates[&"ability_2"].visible and not ability2.is_empty()
+		# set once: a plate hidden and shown again on every tick never gets to show its tooltip
+		c.visible = not deploying or c == _plate_pad or (c is Plate and c.kind.begins_with("shape_"))
+	if ability2.is_empty():
+		_plates[&"ability_2"].visible = false
 	for a: StringName in _plates:
 		var p: Plate = _plates[a]
 		var on := orders

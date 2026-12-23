@@ -455,5 +455,7 @@ func _draw_regiment() -> void:
 	var pen := RED if state >= 2 else (AMBER if state == 1 else GOOD)
 	draw_rect(Rect2(mor_bar.position, Vector2(mor_bar.size.x * morale, mor_bar.size.y)), pen)
 	draw_rect(r.grow(-BORDER / 2.0), border_colour(), false, BORDER)
+	if group_number > 0:
+		draw_rect(Rect2(BORDER, BORDER, TAB.x, TAB.y), Ink.INK)
 	if selected:
 		draw_rect(r.grow(BORDER / 2.0 + 1.0), outline_colour(), false, BORDER)

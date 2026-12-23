@@ -137,6 +137,10 @@ static func heading(parent: Node, text: String, size := TITLE) -> Label:
 	return label(parent, text, size, BLOOD)
 
 
+static func turns(n: int) -> String:
+	return "%d turn%s" % [n, "" if n == 1 else "s"]
+
+
 ## The tooltip of the label that follows the gold on the top bars: what the faction's troops weigh against what its cities
 ## support and what that costs, or for a faction whose economy runs on bones (the Dead, phase 8 Part 2) what its bones
 ## are and how many men its buildings bind.
@@ -161,6 +165,8 @@ static func top_bar(parent: Control, rect: Rect2) -> HBoxContainer:
 	bar.name = "TopBar"
 	bar.position = rect.position
 	bar.size = rect.size
+	bar.anchor_right = 1.0 # as far from the right edge as `rect` is at 1280, on any wider window
+	bar.offset_right = rect.end.x - 1280.0
 	parent.add_child(bar)
 	var plate := Panel.new()
 	plate.name = "Plate"

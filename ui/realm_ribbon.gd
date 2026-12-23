@@ -53,7 +53,7 @@ func show_realm(c: Campaign, selected: int) -> void:
 		var ct: Dictionary = c.state.cities[i]
 		if ct.owner != me:
 			continue
-		var state := "building, %d turns" % ct.building.turns_left if not ct.building.is_empty() else "builds nothing"
+		var state := "building, %s" % UiTheme.turns(ct.building.turns_left) if not ct.building.is_empty() else "builds nothing"
 		var b := _row("City%d" % i, null, "town", c.map().nodes[ct.node].city, state, false)
 		b.gui_input.connect(
 			func(e: InputEvent) -> void:

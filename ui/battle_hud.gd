@@ -35,6 +35,8 @@ var _captain_shown := false # show_captain runs once, at the first refresh
 var _minimap: Minimap # the field: both sides' bands and the camera's view
 var _deploy_up := 0.0 # how far the deployment panel is lifted over the bar
 var _cross: Label
+var _notice: Label # a few large words across the field that fade after some seconds: the Captain has fallen
+var _fallen := false
 var _theme: Theme
 var _help: Control
 var _help_page := 0
@@ -106,6 +108,12 @@ func setup(battle: Battle) -> void:
 	sb.set_border_width_all(2)
 	_box.add_theme_stylebox_override("panel", sb)
 	add_child(_box)
+	_notice = _label(self, 44)
+	_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_notice.offset_top = 130.0
+	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice.visible = false
 	_cross = _label(self, 32)
 	_cross.text = "+"
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) # the "+" centred on the screen, not its corner
@@ -130,6 +138,13 @@ func refresh(dt := 0.0) -> void:
 	_since = 0.0
 	top_bar.update(top_info())
 	var h := _battle.human
+	if h >= 0 and not _fallen and _battle.sim.sides[h].hero != null and _battle.sim.sides[h].hero.dead:
+		_fallen = true
+		_notice.text = "Your %s has fallen" % GameData.UNITS[_battle.sim.sides[h].hero.key].name
+		_notice.visible = true
+		var fade := create_tween()
+		fade.tween_property(_notice, "modulate:a", 0.0, 1.5).set_delay(5.0)
+		fade.tween_callback(_notice.hide)
 	bar.visible = h >= 0 and not _battle.paused and not _battle.over
 	_minimap.visible = bar.visible
 	_captain.visible = bar.visible and _captain.has_captain()
@@ -469,6 +484,9 @@ func show_help(on: bool) -> void:
 	if on:
 		show_help_page(0)
 	_help.visible = on
+	var tip := get_node_or_null("Tip") as Control
+	if tip != null: # not over the help; back after it
+		tip.visible = not on
 	_since = REFRESH
 	refresh()
 	if on and not _battle.over:
@@ -928,8 +946,7 @@ static func help_tables() -> Array[Dictionary]:
 			rows = [
 				[
 					"Hold position at the pointer",
-					"%s · right click on the ground · %s at the crosshair"
-					% [k.call(&"hold"), UiTheme.pad_name(&"hold")],
+					"%s · right click on the ground" % k.call(&"hold"),
 					[&"hold"], "hold", "Go and hold", ["right"]],
 				["Run there", "right click twice quickly · %s walks or runs" % k.call(&"run"), [&"run"], "boots", "Run there", ["right_twice"]],
 				["Keep the formation", "Alt + right click (the regiments keep their places to each other and move together)", [], "shape_line", "Keep formation", ["Alt", "right"]],
@@ -1448,6 +1465,7 @@ func _build_help() -> void:
 	_help.set_meta("title", page)
 	var scroll := FitScroll.new() # a long page scrolls on a small screen; the buttons below stay in view
 	scroll.max_share = 0.6
+	scroll.fixed = true # the tabs and the buttons stay under the mouse from page to page
 	v.add_child(scroll)
 	var pagebox := VBoxContainer.new()
 	pagebox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
