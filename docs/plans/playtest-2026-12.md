@@ -128,3 +128,8 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
 - [x] An army stopped by a foe in sight, or too short of moves for its order, said nothing.
 - [x] The hero's name was cut in his panel; the round buttons at the right named a town and not what goes on there; Place converts
   did not say how many are missing ("Converts 49 / 60" now); the ribbon cut its lines and did not warn of a battle likely lost.
+- [x] A building said "Hire basic infantry" and not which troop. The line names them now, from the troops' own `recruit` blocks
+  (`CampaignData.effect_text`, `{troops}`).
+- [x] Found by that: the Beasts' Stone Pit had a second level for 400 gold that gave nothing, the Rock Thrower comes with the first.
+  The level is gone; a save that holds it still loads.
+- [x] March on was offered with 0 of 8 moves, when less than a step was left (`Campaign.can_march_on`).

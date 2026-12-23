@@ -987,7 +987,7 @@ func _make_row(parent: Node, key: String) -> void:
 	var effect := UiTheme.label(low, "", 18, UiTheme.INK_DIM)
 	effect.name = "Effect"
 	effect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	effect.clip_text = true
+	effect.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # the detail below has the whole line
 	_rows[key] = row
 
 

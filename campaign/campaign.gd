@@ -3492,6 +3492,22 @@ func has_order(id: int) -> bool:
 	return a.target != NO_CELL or a.target_army != -1
 
 
+## Whether army `id` has such an order and can go on with it now: the points left pay for the next step, or its foe stands
+## beside it. Less than a whole step can be left over, which the screens show as 0 moves.
+func can_march_on(id: int) -> bool:
+	var a: Dictionary = state.armies[army_index(id)]
+	if not has_order(id) or a.points <= 0.0:
+		return false
+	var fi := army_index(a.target_army) if a.target_army != -1 else -1
+	var to: Vector2i = state.armies[fi].cell if fi >= 0 and sees_army(a.faction, a.target_army) else a.target
+	if to == NO_CELL:
+		return false
+	if _contact(a, to, a.target_army, fi >= 0) >= 0:
+		return true
+	var ends: Array[int] = plan(id, to).ends
+	return not ends.is_empty() and ends[0] > 0
+
+
 ## The person confirms army `id`'s standing order: it goes on with this turn's points.
 func march_on(id: int) -> void:
 	state.march_queue.assign([id])

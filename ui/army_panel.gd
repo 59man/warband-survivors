@@ -127,7 +127,7 @@ func show_army(camp: Campaign, id: int, city := -1) -> void:
 	_hide_orders()
 	_exchange_update(a)
 	var order: bool = a.faction == me and _c.has_order(id)
-	_march_on.visible = order and a.points > 0.0
+	_march_on.visible = order and _c.can_march_on(id)
 	_cancel_march.visible = order
 	_range.visible = a.faction == me
 	_range.set_pressed_no_signal(Settings.map_range)

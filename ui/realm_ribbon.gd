@@ -45,7 +45,7 @@ func show_realm(c: Campaign, selected: int) -> void:
 		var state := "%d moves" % moves if moves > 0 else "no moves left"
 		if hurt > 0:
 			state = "wounded %d" % hurt
-		elif c.has_order(id) and a.points > 0.0:
+		elif c.can_march_on(id):
 			state = "waits to march on"
 		elif (a.get("camp", { }) as Dictionary).get("encamped", false):
 			state = "encamped"

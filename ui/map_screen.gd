@@ -626,7 +626,7 @@ func _show_events() -> void:
 		_event_buttons.append(b)
 	# marches ordered before, waiting for the person's word: the first such army
 	for a: Dictionary in c.state.armies:
-		if a.faction == me and c.has_order(a.id) and a.points > 0.0:
+		if a.faction == me and c.can_march_on(a.id):
 			var b := _event_button("banner", "orders", "%s waits to march on" % c.army_name(a.id))
 			b.pressed.connect(_ribbon_army.bind(int(a.id)))
 			_event_buttons.append(b)

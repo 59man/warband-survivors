@@ -132,6 +132,13 @@ func test_every_building_level_has_a_picture_and_an_effect() -> void:
 		for level in range(1, info.levels.size() + 1):
 			var text := CampaignData.effect_text(key, level)
 			T.ok(text != "" and not text.contains("{"), "effect %s level %d: %s" % [key, level, text])
+	for kind: String in GameData.campaign_factions(): # playtest round 3: a building names its troops, and no level gives nothing
+		for key: String in CampaignData.buildings_of(kind):
+			for level in range(1, CampaignData.building(kind, key).levels.size() + 1):
+				var text := CampaignData.effect_text(key, level, kind)
+				T.ok(text != "" and not text.contains("{") and not text.ends_with(" "), "%s %s level %d: %s" % [kind, key, level, text])
+	T.eq(CampaignData.effect_text("pyre_yard", 1, "cult"), "Hires %s" % GameData.UNITS.zealot.name, "the troop by its name")
+	T.eq(CampaignData.effect_text("stone_pit", 2, "beasts"), CampaignData.effect_text("stone_pit", 1, "beasts"), "a level an old save holds")
 	for kind: String in GameData.campaign_factions(): # a faction's own buildings too (phase 8: the Dead's, the Cult's)
 		if CampaignData.economy(kind).get("horde", false):
 			continue # a horde's camp has no town pictures
