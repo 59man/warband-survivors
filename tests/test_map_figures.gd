@@ -95,6 +95,19 @@ func test_the_reach_follows_the_land() -> void:
 	for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 		worst = maxf(worst, absf(v.y - MapView.REACH_LIFT - m._view.ground_height_at(Vector2(v.x, v.z))))
 	T.ok(worst < 0.01, "at most %f m off the land" % worst)
+	# each cell is cut along the same diagonal as the land, or the land shows through its middle
+	var cuts := func(mesh: Mesh) -> Dictionary:
+		var arr := mesh.surface_get_arrays(0)
+		var out := { }
+		for i in range(0, arr[Mesh.ARRAY_INDEX].size(), 3):
+			var mid := Vector2.ZERO
+			for k in 3:
+				var v: Vector3 = arr[Mesh.ARRAY_VERTEX][arr[Mesh.ARRAY_INDEX][i + k]]
+				mid += Vector2(v.x, v.z)
+			out[(mid / 3.0).snapped(Vector2(0.1, 0.1))] = true
+		return out
+	var land: Dictionary = cuts.call(m._view.terrain.mesh)
+	T.eq(cuts.call(mi.mesh).keys().filter(func(at: Vector2) -> bool: return not land.has(at)).size(), 0, "the wash's triangles are the land's")
 
 
 func test_every_seen_town_has_a_plate() -> void:

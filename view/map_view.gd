@@ -523,7 +523,7 @@ func show_reach(cells: Array[Vector2i]) -> void:
 		for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]: # each corner on the land's own corner
 			verts.append(Vector3(x0 + o.x * s, _corner(c.x + o.x, c.y + o.y) + REACH_LIFT, z0 + o.y * s))
 			cols.append(REACH_COLOUR)
-		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+		idx.append_array([base, base + 1, base + 3, base + 1, base + 2, base + 3]) # cut as _build_terrain cuts the land
 	_reach_root.add_child(_flat_mesh(verts, cols, idx))
 
 
