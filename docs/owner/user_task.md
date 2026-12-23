@@ -83,6 +83,7 @@ Two are yours to decide:
   more than the loser. Keep 75 %, or 50 % (recommended)?
 
 Your answer:
+(Given in chat, 2026-12-23) F: more men on a ladder, and the defenders can push ladders off. O: 50 %.
 
 ## 45. Play the evening's notes and the new heroes (2026-12-22)
 
