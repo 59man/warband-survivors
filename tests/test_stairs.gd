@@ -98,7 +98,8 @@ func test_order_up_stairs() -> void:
 				T.ok(u.pos.distance_to(s.doors[k]) <= GameData.STAIR_R, "unit %d at the door: %s" % [id, u.pos])
 			if not up.has(id) and u.on_wall:
 				up[id] = s.time
-				var top := Vector2(s.gate_rect.get_center().x, s.doors[k].y)
+				var town := signf(s.keep.pos.x - s.gate_rect.get_center().x)
+				var top := Vector2(s.gate_rect.get_center().x + town * GameData.WALL_RANK_GAP, s.doors[k].y) # behind the ranks
 				T.ok(u.pos.distance_to(top) < 0.5, "unit %d comes out at the door's top: %s" % [id, u.pos])
 	T.eq(up.size(), ids.size(), "all up within 60 s")
 	for id in ids:

@@ -2293,7 +2293,7 @@ const RIVER := {
 ## wall stand there with these modifiers (same keys as TERRAIN): ranged ones only walk to a new place (or a stair door),
 ## melee ones walk along the wall-top to fight wall-top enemies and climbers. Ground melee never reaches them. WALL_HEIGHT: the walkway of the
 ## kit's 6 m wall (tools/blender/city.py), where the view stands them. WALL_SPACING: metres between wall places along a
-## wall's length. WALL_RANKS: lines of places side by side across the wall's thickness (WALL_T, 8 m: two ranks).
+## wall's length. WALL_RANKS: lines of places, the first at the outer parapet and the next behind it (WALL_T, 8 m: two ranks).
 const WALL_TOP := {
 	name = "Wall-top",
 	range = 1.3,
@@ -2311,6 +2311,7 @@ const GATE_HEIGHT := 6.46
 const HEIGHT_EASE := 8.0
 const WALL_SPACING := 1.2
 const WALL_RANKS := 2
+const WALL_RANK_GAP := 2.0 # metres from the rank at the outer parapet back to the next one
 ## Phase 7 Task 14b: a wall stretch is cut into breakable sections about WALL_SECTION metres long (CityLayouts.section_rects);
 ## a defender standing on a section when it breaks drops into the rubble and loses BREACH_FALL of its hit points (never dies of it).
 const WALL_SECTION := 12.0

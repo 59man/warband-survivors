@@ -111,7 +111,7 @@ var ladder_down := PackedByteArray()
 ## GameData.CLIMB_TIME for the rules.
 var ladder_spots := PackedVector2Array()
 ## Stair doors (BattleSetup.stair_spots): ground spots just inside the wall, where troops go up to the wall-top and come
-## down (GameData.STAIR_TIME). A door's top is the wall's middle line beside it (_door_top). Empty without walls.
+## down (GameData.STAIR_TIME). A door's top is the town side of the wall-top (_door_top). Empty without walls.
 var doors := PackedVector2Array()
 
 ## Dev aid: with `profile` on, step() adds the microseconds each phase took into `prof_us` (think is part of the
@@ -1705,6 +1705,8 @@ func _update(u: SimUnit) -> void:
 ## A unit on a ladder climbs; a shooter on a wall shoots from its place and walks only to a new one (or a stair door);
 ## a melee unit on the wall-top walks it (_walk_wall).
 func _update_up(u: SimUnit, t: SimUnit) -> void:
+	if t == null and u.side == defender and u.mode != Mode.HERO and _out != Vector2.ZERO:
+		u.facing = _out # no foe: he looks out over the wall (a walk turns him, _walk_wall)
 	if _wall[u.id] == 2:
 		_climb_step(u)
 	elif not u.ranged or u.mode == Mode.HERO: # the Captain's long reach counts as ranged, but the person walks him
@@ -2753,9 +2755,9 @@ func _door_free(k: int, side: int, on_wall := false) -> bool:
 	return true
 
 
-## Where door `k`'s stairs come out on the wall-top: the wall's middle line beside it.
+## Where door `k`'s stairs come out on the wall-top: at its town side, behind the ranks.
 func _door_top(k: int) -> Vector2:
-	return Vector2(gate_rect.get_center().x, doors[k].y)
+	return Vector2(gate_rect.get_center().x, doors[k].y) - _out * GameData.WALL_RANK_GAP
 
 
 ## `u` on the wall-top heads down: it walks to the top of the nearest clear door (_door_for) and, there with the door
@@ -3163,6 +3165,8 @@ func _wall_spots() -> PackedVector2Array:
 		var r: Rect2 = b.rect
 		var along := Vector2.RIGHT if r.size.x >= r.size.y else Vector2.DOWN
 		var across := along.orthogonal()
+		if across.dot(_out) < 0.0: # towards the besiegers
+			across = -across
 		var length := maxf(r.size.x, r.size.y)
 		var thick := minf(r.size.x, r.size.y)
 		var n := maxi(floori(length / GameData.WALL_SPACING), 1)
@@ -3170,7 +3174,7 @@ func _wall_spots() -> PackedVector2Array:
 		for k in n:
 			for rank in GameData.WALL_RANKS:
 				var p := start + along * (k + 0.5) * length / n
-				p += across * ((rank + 0.5) / GameData.WALL_RANKS - 0.5) * thick
+				p += across * (thick * 0.25 - rank * GameData.WALL_RANK_GAP)
 				var free := not tower_rects.any(
 					func(tr: Rect2) -> bool:
 						return tr.has_point(p),

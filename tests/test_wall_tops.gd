@@ -96,6 +96,27 @@ func test_wall_top_holds_two_ranks() -> void:
 	T.eq(close, 0, "pairs closer than 1 m")
 
 
+## Playtest choice L (2026-12): the first rank at the outer parapet, the next right behind it, and who has no foe looks out,
+## also after a walk along the wall.
+func test_wall_men_stand_at_the_outer_parapet_and_look_out() -> void:
+	var s := siege({ spearman = 10 }, { archer = 60 })
+	var mid := s.gate_rect.get_center().x
+	var out := signf(mid - s.keep.pos.x)
+	var first := 0
+	for u in on_wall(s):
+		var d := (u.slot.x - mid) * out
+		T.ok(d > -0.5, "nobody at the town side: %.1f" % d)
+		first += 1 if d > 1.5 else 0
+	T.ok(first >= 25, "half of them at the outer parapet: %d" % first)
+	for u in s.units:
+		if u.side == 0:
+			u.dead = true
+	for u in on_wall(s):
+		u.facing = Vector2(-out, 0)
+		s._update_up(u, null)
+		T.eq(u.facing, Vector2(out, 0), "he looks out")
+
+
 func test_wall_fills_nearest_gate_first() -> void:
 	var s := siege({ spearman = 10 }, { archer = 10 })
 	var w := on_wall(s)

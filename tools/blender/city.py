@@ -668,8 +668,9 @@ def _building_posts(key):
 
 def _crest(m, col, z=5.22, h=0.75):
     """Spikes along the wall walk, between the merlons."""
-    for y in (-1.5, -0.5, 0.5, 1.5):
-        cone(m, (0, y, z), 0.14, h, col, n=4)
+    for x in (-2.8, 2.8):  # never on the walkway itself: the defenders stand there
+        for y in (0, 2):
+            cone(m, (x, y, z), 0.14, h, col, n=4)
 
 
 # ---- the Dead
