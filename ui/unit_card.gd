@@ -136,26 +136,42 @@ func _init() -> void:
 func _show_name() -> void:
 	if tooltip_text == "" or _name_panel != null:
 		return
-	_name_panel = PanelContainer.new()
-	_name_panel.name = "NamePanel"
-	_name_panel.top_level = true
-	_name_panel.z_index = 100
-	_name_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_panel = name_plate()
+	add_child(_name_panel)
+	set_process(true)
+	_process(0.0)
+
+
+## An empty name panel: write_plate fills it. The battle uses one beside the pointer too (BattleHud.show_pointed).
+static func name_plate() -> PanelContainer:
+	var plate := PanelContainer.new()
+	plate.name = "NamePanel"
+	plate.top_level = true
+	plate.z_index = 100
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("#f3e6c4")
 	box.border_color = UiTheme.INK
 	box.set_border_width_all(2)
 	box.set_corner_radius_all(4)
 	box.set_content_margin_all(8)
-	_name_panel.add_theme_stylebox_override("panel", box)
+	plate.add_theme_stylebox_override("panel", box)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
-	_name_panel.add_child(v)
+	plate.add_child(v)
 	UiTheme.label(v, "", 22, UiTheme.INK).add_theme_font_override("font", UiTheme.font("bold"))
 	UiTheme.label(v, "", 18, UiTheme.INK_DIM)
-	add_child(_name_panel)
-	set_process(true)
-	_process(0.0)
+	return plate
+
+
+## Writes `text` on a name panel: what stands before the first ": " on top in bold, the rest under it.
+static func write_plate(plate: PanelContainer, text: String) -> void:
+	var parts := text.split(": ", true, 1)
+	var lines := plate.get_child(0)
+	lines.get_child(0).text = parts[0]
+	lines.get_child(1).text = parts[1] if parts.size() > 1 else ""
+	lines.get_child(1).visible = parts.size() > 1
+	plate.reset_size()
 
 
 func _hide_name() -> void:
@@ -168,12 +184,7 @@ func _hide_name() -> void:
 func _process(_dt: float) -> void:
 	if _name_panel == null:
 		return
-	var parts := tooltip_text.split(": ", true, 1)
-	var lines := _name_panel.get_child(0)
-	lines.get_child(0).text = parts[0]
-	lines.get_child(1).text = parts[1] if parts.size() > 1 else ""
-	lines.get_child(1).visible = parts.size() > 1
-	_name_panel.reset_size()
+	write_plate(_name_panel, tooltip_text)
 	var at := get_global_rect()
 	var up := at.position.y - _name_panel.size.y - 6.0
 	_name_panel.position = Vector2(

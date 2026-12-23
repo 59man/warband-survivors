@@ -1392,6 +1392,7 @@ func _update_panel() -> void:
 				"%s: hire %s for %d g (upkeep %.1f g a turn per ten)"
 				% [nm, _hired_words(key, batch), price, GameData.UNITS[key].get("upkeep", 0.0)]
 			)
+		card.tooltip_text += "\n" + UnitStats.facts(key)
 	var army_regs: Array = [] if army < 0 else c.state.armies[c.army_index(army)].regiments
 	_army_head.text = "Army here" if army >= 0 else "Army: none of yours stands here"
 	var reason := c.can_raise_army(city)

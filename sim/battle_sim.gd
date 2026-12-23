@@ -1010,6 +1010,7 @@ func band_banners(viewer: int) -> Array[Dictionary]:
 				troop = top,
 				state = state,
 				men = b[0] / full,
+				count = int(b[0]),
 				morale = clampf(band.morale / band.max_morale, 0.0, 1.0) if morale_on and b[3] == viewer and band.max_morale > 0.0 else -1.0,
 				hp = b[7] / full,
 				doing = "fight" if b[8] >= few else ("shoot" if b[9] >= few else ("march" if b[10] * 2 > b[0] else "")),

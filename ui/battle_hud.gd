@@ -28,6 +28,7 @@ var _battle: Battle
 var top_bar: TopBar
 var _box: Panel
 var _stats: UnitStats
+var _pointed: PanelContainer # show_pointed
 var _result_rows: VBoxContainer
 var _result_side_cards: Array[Array] = []
 var _captain: HeroCard # battle mode: the Captain card
@@ -99,6 +100,9 @@ func setup(battle: Battle) -> void:
 	add_child(_minimap)
 	_stats = UnitStats.new()
 	add_child(_stats)
+	_pointed = UnitCard.name_plate()
+	_pointed.visible = false
+	add_child(_pointed)
 	_box = Panel.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.visible = false
@@ -130,6 +134,8 @@ func setup(battle: Battle) -> void:
 ## Call every frame; texts are rebuilt a few times a second.
 func refresh(dt := 0.0) -> void:
 	_since += dt
+	if _pointed.visible:
+		_place_pointed(_battle._pointer) # each frame, or it lags behind the mouse
 	if _battle.camera != null and _battle.camera.camera.global_transform != _minimap_cam:
 		_minimap_cam = _battle.camera.camera.global_transform # the view box follows the camera every frame (PLAY-15)
 		_minimap.set_view(_battle.camera.view_corners())
@@ -297,6 +303,22 @@ func status_text() -> String:
 func show_stats(troop: String, side: int, picked: int, captain_side: int, hp := -1.0) -> void:
 	_stats.offset_bottom = -(bar_height() + 8.0) # clear of the bar, whatever the army made it
 	_stats.show_cards(troop, side, picked, captain_side, _battle.sim, _battle.view.side_colour(side if troop != "" else captain_side), hp)
+
+
+## The name panel beside the pointer at screen point `at`: the troop of the regiment with band_key `key` and its men left
+## (-1: none). A strange foe's flag and shape say little by themselves.
+func show_pointed(key: int, at: Vector2) -> void:
+	var info: Dictionary = _battle.band_info.get(key, { })
+	_pointed.visible = not info.is_empty()
+	if info.is_empty():
+		return
+	UnitCard.write_plate(_pointed, "%s: %d men" % [GameData.UNITS[info.troop].name, info.count])
+	_place_pointed(at)
+
+
+func _place_pointed(at: Vector2) -> void:
+	var room := get_viewport().get_visible_rect().size - _pointed.size - Vector2(4, 4)
+	_pointed.position = (at + Vector2(28, 20)).clamp(Vector2(4, 4), room.max(Vector2(4, 4)))
 
 
 func hide_stats() -> void:

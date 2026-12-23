@@ -180,6 +180,31 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 	return out
 
 
+## What troop `key` does in a few numbers, before any battle: "125 health, 9 damage, 3 armour, 1.2 m reach, 7 m/s, strong
+## against Cavalry, weak against Archers" (the counters of BEATS and the unit's own `vs`; not for a mage or an engine).
+static func facts(key: String) -> String:
+	var u := SimUnit.from_data(key, 0, Vector2.ZERO, 0)
+	var d: Dictionary = GameData.UNITS[key]
+	var out: Array[String] = [
+		"%s health" % _n(roundf(u.max_hp)), "%s damage" % _n(u.dmg), "%d armour" % u.armour,
+		"%s m %s" % [_n(u.reach), "range" if u.ranged else "reach"], "%s m/s" % _n(u.speed),
+	]
+	if d.has("spell"):
+		out.append("casts " + String(GameData.SPELLS[d.spell].name))
+	elif not u.engine:
+		for word: String in ["strong", "weak"]:
+			var foes: Array[String] = []
+			for c: String in GameData.BEATS:
+				var m: float = GameData.ADV if c in GameData.BEATS.get(u.cls, []) else (GameData.DISADV if u.cls in GameData.BEATS[c] else 1.0)
+				m *= u.vs.get(c, 1.0)
+				if (m > 1.0) if word == "strong" else (m < 1.0):
+					foes.append(GameData.GROUP_NAMES[c])
+			if not foes.is_empty():
+				var last: String = foes.pop_back()
+				out.append("%s against %s" % [word, last if foes.is_empty() else ", ".join(foes) + " and " + last])
+	return _short(", ".join(out))
+
+
 ## "+5.0 dmg vs Cavalry": the "Dmg vs" row of `key` for class name `cls_name` as a sentence ("" when it has none).
 static func vs_text(key: String, sim: BattleSim, cls_name: String) -> String:
 	for r: Array in rows(key, 0, sim):

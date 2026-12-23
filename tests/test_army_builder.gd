@@ -399,3 +399,12 @@ func test_the_weather_row_reaches_the_setup_and_last() -> void:
 	ArmyBuilder.last = { }
 	again.free()
 	b.free()
+
+
+## Playtest round 2 (2026-12): the cards said what a troop costs, not what it does.
+func test_every_troop_says_what_it_does() -> void:
+	for f in ArmyBuilder.factions():
+		for k in ArmyBuilder.buyable(f):
+			T.ok("health" in UnitStats.facts(k) and "damage" in UnitStats.facts(k), "%s: %s" % [k, UnitStats.facts(k)])
+	T.ok("strong against Cavalry" in UnitStats.facts("spearman"), UnitStats.facts("spearman"))
+	T.ok("strong against Ranged, Mages and Siege" in UnitStats.facts("war_hound"), UnitStats.facts("war_hound"))

@@ -1595,6 +1595,13 @@ func test_the_regiment_under_the_pointer_lights_up_and_an_attack_shows_its_line(
 				lit += 1
 				T.eq(g.side, 1, "only the foe's men")
 	T.eq(lit, b.sim.alive(1).filter(func(u: SimUnit) -> bool: return BattleSim.band_key(u) == key).size(), "every man of it")
+	b._slow_tick()
+	b.hud.show_pointed(key, Vector2(300, 300))
+	T.ok(b.hud._pointed.visible, "its name beside the pointer")
+	T.eq(b.hud._pointed.get_child(0).get_child(0).text, GameData.UNITS[foe.key].name, "the troop's name")
+	T.eq(b.hud._pointed.get_child(0).get_child(1).text, "%d men" % lit, "and its men")
+	b.hud.show_pointed(-1, Vector2.ZERO)
+	T.ok(not b.hud._pointed.visible, "nothing there, no name")
 	press(KEY_1)
 	b._slow_tick()
 	T.ok(b.view._route_line == null, "no order, no line")

@@ -65,7 +65,7 @@ var paused := false # the Esc menu and its help pages: nothing moves, no orders
 var tactical := false # the clock stands still (P, the top bar's Pause) but orders, selection and the camera work
 var over := false
 ## Where battle tips show: top left under the top bar, off the field's middle where clicks go.
-const TIP_AT := Rect2(8, 64, 0, 0)
+const TIP_AT := Rect2(8, 108, 0, 0)
 var deploying := false # a person is still placing the army: the sim does not step
 var left := false # leave() was called
 var human := -1 # side index of the person playing, -1 = watching
@@ -745,6 +745,7 @@ func _point() -> void:
 		key = human * BattleSim.BAND_KEY + int(on.get_meta(&"band"))
 	Cursors.use(cursor_at(_pointer, key) if on == null else "point")
 	view.renderer.set_pointed(key if not paused and not over else -1, human)
+	hud.show_pointed(key if on == null and not over else -1, _pointer) # a card has its own name panel
 
 
 ## Keeps `band_info` and the losses behind its `edge`: `dt` seconds since the last call.

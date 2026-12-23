@@ -344,7 +344,7 @@ func build_ui() -> void:
 	scroll.add_child(row)
 	for i in sides.size():
 		_build_side(row, i)
-	_info = UiTheme.label(col, "Click a troop to hire a regiment, right click to sell one.", UiTheme.FONT, UiTheme.TEXT)
+	_info = UiTheme.label(col, "Click a troop to hire a regiment, right click to sell one.\nPoint at one to read what it does.", UiTheme.FONT, UiTheme.TEXT)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_msg = UiTheme.label(col, " ", UiTheme.FONT, UiTheme.BAR_WARN)
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -530,9 +530,9 @@ func _say(text: String) -> void:
 func _describe(side: int, key: String) -> void:
 	_pointed = [side, key]
 	var u: Dictionary = GameData.UNITS[key]
-	_info.text = "%s, %s tier %d: one regiment of %d for %d g (%d g each), %d bought. Right click sells one regiment." % [
+	_info.text = "%s, %s tier %d: one regiment of %d for %d g (%d g each), %d bought. Right click sells one regiment.\n%s." % [
 		u.name, GameData.CLASSES[u.cls].name.to_lower(), u.get("tier", 1), Regiments.size_of(key), regiment_price(key),
-		Campaign.unit_value(key), sides[side].units.get(key, 0),
+		Campaign.unit_value(key), sides[side].units.get(key, 0), UnitStats.facts(key),
 	]
 
 
