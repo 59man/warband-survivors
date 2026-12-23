@@ -58,3 +58,10 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   walls, and the gateway is a square hole without an arch or a beam that would carry the wall above. Recommendation: an arched gateway of
   cut stones with depth, side grooves, and a heavy grille of wood and iron (several crossbars, thick points) whose lower end shows out of a slot
   under the arch; the two wooden gate leaves stand open against the walls. Look at photographs of real castle gates first.
+- [ ] **21. A proper tutorial for the battle and for the campaign:** how to move and so on. Looked up: today there are only eleven small first-time tip
+  boxes (`ui/tips.gd`) and the help pages; both are read, nothing is practised. A real tutorial was put off as "later" in the design of 2026-11-16.
+  Recommendation: two short playable lessons, started from the main menu and offered at the first start. Each step names one action, lights up
+  where to do it and goes on only when the player has done it. Battle: camera, select, move, draw a line, attack, formation, charge, a
+  shooter's range, win a small fight. Campaign: pick the army, march, take a town, build, hire, end the turn, fight or calculate, a siege.
+  Little text (owner's answer in phase 9: long help text annoys him); skippable at any time.
+  To ask before the plan: separate lessons or guided first turns of a real campaign; which faction; with a spoken voice or text only.
