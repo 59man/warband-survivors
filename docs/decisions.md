@@ -1501,3 +1501,24 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
 - **`tests/siege_balance.gd` names its result files by ladders, rams and mangonels** too: two measurements at once in one checkout wrote over
   each other's results.
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.
+
+## Owner notes of 2026-12-23 (branch `melee-2`)
+
+The list with pictures: `docs/plans/owner-notes-2026-12-23.md`.
+
+- **More of a regiment fights:** a man leaves his rank for a foe within 6 m of his place (`MELEE_ENGAGE_R`), 9 m for a giant
+  (`GIANT_ENGAGE_R`). Halberdiers striking a Colossus went from 15 % to 78 %; regiment against regiment 90 to 99 %. 9 m for everybody let
+  men walk through the foe's block, so only giants have it.
+- **A cavalry charge that lands breaks ranks:** the riders spread over the whole foe regiment (`CAV_BURST_R`) until they get another
+  target. Riders striking at the end of a line went from 27 % to 85 %.
+- **A selection box takes whole regiments** in deployment too.
+- **Woods, marshes and ridges** are few and large, longer than wide, with bays, and may run off the edge of the field; the ground's own
+  kind lies between the armies (`CampaignData.GROUND`, `TerrainShape`). The open lanes for the battle lines stay.
+- **Shooters fight with a short sword or an axe**, eleven troops; the Hexer keeps the staff and the sickle. Looks only: their melee
+  damage is the same as before.
+- **Sounds by weapon, timed to the stroke that is drawn,** 50 clips in 14 pools, 16 voices; a clip is never cut off by a newer one, and
+  farther fights are softer. About 40 % of the blows at a man with a shield sound like wood, 40 % of the blades at a man in little
+  armour like a cut. Nobody has listened to them in a battle yet.
+- **Key bindings** (Options, Controls): a key that is taken swaps with the other action. Esc, Enter, the arrows, Shift, Ctrl, Alt, the mouse and the group numbers are fixed.
+- **Campaign map:** ground by kind with soft edges, roads as thin lines, six trees to a forest cell (was fewer), rock on steep land.
+  Building it takes 106 ms instead of 64 on a medium map.
