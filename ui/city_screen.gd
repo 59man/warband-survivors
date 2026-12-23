@@ -1504,6 +1504,7 @@ func _update_place() -> void:
 	var size := Regiments.size_of(String(eco.convert_unit))
 	var besieged: bool = not c.state.cities[city].siege.is_empty()
 	_place.disabled = pool < size or besieged
+	_place.text = "Place converts" if pool >= size else "Converts %d / %d" % [pool, size]
 	_place.tooltip_text = (
 		"Converts cannot join a town under siege"
 		if besieged

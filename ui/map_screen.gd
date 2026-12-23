@@ -617,7 +617,7 @@ func _show_events() -> void:
 		var m: Dictionary = marks[0]
 		var city := c.state.city_at_cell(m.target)
 		var tip: String = c.map().nodes[c.state.cities[city].node].city if city >= 0 else "the road"
-		var b := _event_button("march", "foe", tip)
+		var b := _event_button("march", "foe", "A foe marches on %s" % tip)
 		b.pressed.connect(func() -> void: _jump_event(m.target))
 		_event_buttons.append(b)
 	# marches ordered before, waiting for the person's word: the first such army
@@ -633,7 +633,7 @@ func _show_events() -> void:
 			continue
 		var rec: Dictionary = a.get("champion", { }) as Dictionary
 		if not rec.is_empty() and int(rec.get("pending", 0)) > 0:
-			var b := _event_button("war_cry", "skill", c.army_name(a.id))
+			var b := _event_button("war_cry", "skill", "%s may choose a skill" % c.army_name(a.id))
 			b.pressed.connect(func() -> void: level_up.emit(int(a.id)))
 			_event_buttons.append(b)
 			break
@@ -642,7 +642,7 @@ func _show_events() -> void:
 		var ct: Dictionary = c.state.cities[i]
 		if ct.owner != me or ct.building.is_empty():
 			continue
-		var b := _event_button("hourglass", "build", c.map().nodes[ct.node].city)
+		var b := _event_button("hourglass", "build", "%s: building, %s" % [c.map().nodes[ct.node].city, UiTheme.turns(ct.building.turns_left)])
 		b.pressed.connect(func() -> void: focus_node(_city_node(i)))
 		_event_buttons.append(b)
 		break

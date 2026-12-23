@@ -315,6 +315,7 @@ func _place_update(a: Dictionary) -> void:
 	if not on:
 		return
 	_place.disabled = converts < size or room <= 0
+	_place.text = "Place converts" if converts >= size else "Converts %d / %d" % [converts, size]
 	_place.tooltip_text = (
 		"Place %d converts as zealots here (own land only)" % (converts / size * size)
 		if converts >= size and room > 0

@@ -128,12 +128,16 @@ func _init() -> void:
 	head.add_child(_icon)
 	_name = UiTheme.heading(head, "")
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # a long name ends in "..." before the level
-	_level = UiTheme.label(head, "", 20, UiTheme.BLOOD)
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var rank := HBoxContainer.new() # under the name, which needs the whole line
+	rank.add_theme_constant_override("separation", 6)
+	add_child(rank)
+	_type = UiTheme.label(rank, "", 18, UiTheme.INK_DIM)
+	_type.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_level = UiTheme.label(rank, "", 20, UiTheme.BLOOD)
 	_level.add_theme_font_override("font", UiTheme.font("bold"))
 	_dot = LevelDot.new()
-	head.add_child(_dot)
-	_type = UiTheme.label(self, "", 18, UiTheme.INK_DIM)
+	rank.add_child(_dot)
 	_bar = XpBar.new()
 	add_child(_bar)
 	_xp = UiTheme.label(self, "", 18, UiTheme.INK_DIM)
