@@ -364,10 +364,14 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	_last_sim_time = _sim.time
 	var evs: Array = []
 	_blood_frame = 0
+	noises.clear()
 	if step_events != null or new_step:
 		evs = _sim.events if step_events == null else step_events
 		_launch_shots(evs) # before the renderer syncs: a unit a missile kills is held standing
 	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
+	for b: Dictionary in renderer.struck:
+		if b.on >= 0:
+			noises.append({ by = b.by, on = b.on, at = _sim.units[b.on].pos })
 	_follow_banners(dt)
 	_band_dust()
 	_grow_spell_rings(dt)
@@ -554,6 +558,9 @@ const FX_BURSTS := {
 	charge = { amount = 14, speed = 3.2, size = 0.6, life = 0.9, colour = ROCK_DUST_COLOUR, cap = CHARGE_POOL, lift = 0.5 },
 }
 
+## What is to be heard of the last sync, for BattleAudio.play_noises: a blow { by, on, at } as the drawn weapon lands, a shot as it
+## leaves the bow and as it strikes { clip, at }.
+var noises: Array[Dictionary] = []
 var _flown := { } # indexes in this frame's events of the hits whose shot flies a missile
 var _blood_frame := 0 # sprays started this frame
 var _fx_pools := { blood = [], charge = [] } # finished bursts waiting for reuse
@@ -1291,12 +1298,16 @@ func _show_shot(from: SimUnit, to: SimUnit) -> bool:
 	var a := Vector3(from.pos.x, shot_height(from), from.pos.y)
 	var b := Vector3(to.pos.x, ground_height_at(to.pos) + SHOT_HEIGHT, to.pos.y)
 	missiles.launch(kind, a, b, to.id, _wall_lift(from, to, a, b))
-	return missiles.in_flight() > flying # not when MAX_FLYING is reached
+	if missiles.in_flight() == flying: # MAX_FLYING is reached
+		return false
+	noises.append({ clip = GameData.MISSILES[kind].loose, at = from.pos })
+	return true
 
 
 func _on_missile_landed(info: Dictionary) -> void:
 	renderer.play({ kind = "hit", attacker = -1, target = info.target_id, ranged = true }) # the target flashes as it lands
 	var at := Vector2(info.at.x, info.at.z)
+	noises.append({ clip = GameData.MISSILES[info.kind].lands, at = at })
 	if info.target_id < _sim.units.size() and _sim.units[info.target_id].structure:
 		_debris(at, info.at.y) # a shot on a wall, gate or tower: chunks and dust
 		if info.kind == "rock":

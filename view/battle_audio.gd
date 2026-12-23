@@ -1,24 +1,34 @@
 class_name BattleAudio
 extends Node
-## Battle sounds. Sim events become clips near the camera focus: melee clashes, arrows, gate hits and the gate
-## break, plus a distant-battle loop that never drops below LOOP_FLOOR_DB while the battle runs (silent in deployment
+## Battle sounds. What BattleView draws becomes clips near the camera focus (play_noises: each blow by its weapon as it lands,
+## shots loosed and landing), sim events the gate hits, the gate break and the calls (play_events), plus a distant-battle loop that never drops below LOOP_FLOOR_DB while the battle runs (silent in deployment
 ## and pause) and swells with the hits per second heard, an order horn and the result
 ## stings. Players are pooled (MAX_VOICES one-shots, PRIORITY_VOICES for the crashes of a gate, tower or wall, one loop, one
 ## sting, the horn and a cue player); none is created while playing. Every battle sound plays on the SFX bus (owner 2026-12-22); only the tracks (UiSound) are Music.
 ## Sounds are not positional: a hit is heard or not by its distance to the camera focus (HEAR_RADIUS).
 
-const MAX_VOICES := 8
+const MAX_VOICES := 16
 const PRIORITY_VOICES := 2 # their own players: a melee clash can never cut a gate_break off
 const HEAR_RADIUS := 60.0 # metres from the camera focus
 const DIR := "res://assets/sounds/"
-const CLASH := ["clash_1", "clash_2", "clash_3"]
+## The one-shot pools and how many takes each has (<pool>_1.ogg ...): what a weapon sounds like (GameData.blow_of), what it
+## strikes, what looses a missile and what it lands with (GameData.MISSILES). A blow lands UnitRenderer.SOUND_LEAD into its clip.
+const CLIPS := {
+	sword = 6, cut = 4, axe = 3, club = 6, spear = 3, claw = 3, smash = 3, shield = 4,
+	bow = 4, crossbow = 3, throw = 3, catapult = 2, arrow_hit = 4, boulder = 2,
+}
+const SHIELD_SHARE := 0.4 # of the blows at a man with a shield are taken on it
+const CUT_SHARE := 0.4 # of the blades at a man in little armour go into flesh
+const POOL_GAP := 0.05 # seconds between two clips of one pool
+const FAR_DB := 14.0 # softer at HEAR_RADIUS than at the camera
+const ZOOM_FAR := 0.35 # metres farther per metre the camera is up
 const LOOP_FULL_HPS := 30.0 # hits per second heard at which the loop is at full volume
 const LOOP_SILENT_DB := -60.0
 const LOOP_FLOOR_DB := -26.0 # the quiet battle bed under everything while the battle runs
 const LOOP_FULL_DB := -8.0
 const LOOP_SMOOTH := 1.5 # seconds the heard hit rate is averaged over
 const LOOP_FADE := 0.4 # seconds the bed takes to cover its whole range: no jump (a click) on pause or at the end
-const HIT_DB := -6.0
+const HIT_DB := -8.0
 ## The crowd beds (phase 10 Part 6): loops that swell with the men fighting hand to hand and the horses riding near the
 ## camera. `full` = the men (weighted by their distance, crowd()) at which the bed is at its `db`.
 const BEDS := {
@@ -61,41 +71,29 @@ var _heard := 0 # hits heard since the last _process
 var _rng := RandomNumberGenerator.new()
 
 
-## Hits (and gate events) the person hears: within HEAR_RADIUS of `focus`, nearest first, at most MAX_VOICES.
-## A gate_break (and a tower_break or wall_break, the same crash) is always heard and comes first, then at most one gate_hit (also always heard: the battering is
-## the siege's sound). The distance of a hit is its target's.
-static func pick(events: Array[Dictionary], sim: BattleSim, focus: Vector2) -> Array[Dictionary]:
-	var breaks: Array[Dictionary] = []
-	var has_gate_hit := false
-	var heard: Array[Dictionary] = []
-	var dist := { } # the event dictionary to its distance
-	for e in events:
-		match e.get("kind", ""):
-			"gate_break", "tower_break", "wall_break":
-				breaks.append(e)
-			"gate_hit":
-				if not has_gate_hit:
-					has_gate_hit = true
-					breaks.append(e)
-			"hit":
-				var at: Variant = e.get("pos", null)
-				if at == null:
-					var id: int = e.get("target", -1)
-					if id < 0 or id >= sim.units.size():
-						continue
-					at = sim.units[id].pos
-				var d: float = (at as Vector2).distance_to(focus)
-				if d <= HEAR_RADIUS:
-					dist[e] = d
-					heard.append(e)
-	heard.sort_custom(
+## The noises the person hears: within HEAR_RADIUS of `focus`, nearest first, at most MAX_VOICES.
+static func pick(noises: Array[Dictionary], focus: Vector2) -> Array[Dictionary]:
+	var out := noises.filter(func(n: Dictionary) -> bool: return n.at.distance_to(focus) <= HEAR_RADIUS)
+	out.sort_custom(
 		func(a: Dictionary, b: Dictionary) -> bool:
-			return dist[a] < dist[b],
+			return a.at.distance_squared_to(focus) < b.at.distance_squared_to(focus),
 	)
-	var out := breaks
-	out.append_array(heard)
 	out.resize(mini(out.size(), MAX_VOICES))
 	return out
+
+
+## The CLIPS pool of a blow of `by` on `on`: the weapon's own, but wood when a shield (or a wall) takes it, and a cut
+## when a blade finds a man in little armour. `roll` (0 to 1) picks between them.
+static func blow_pool(by: String, on: String, roll: float) -> String:
+	var kind := GameData.blow_of(by)
+	var foe: Dictionary = GameData.UNITS[on]
+	if kind == "smash":
+		return kind
+	if foe.get("structure", false) or (foe.get("shield", false) and roll < SHIELD_SHARE):
+		return "shield"
+	if kind in ["sword", "axe"] and foe.get("armour", 0) <= 1 and roll > 1.0 - CUT_SHARE:
+		return "cut"
+	return kind
 
 
 func setup(camera: CameraRig) -> void:
@@ -162,7 +160,7 @@ func weather_loops() -> Array[String]:
 	return out
 
 
-## Plays what pick() chose; call after each sim step with `sim.events`.
+## Counts the hits for the loop and plays the gate and the calls; call after each sim step with `sim.events`.
 func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 	if _camera == null:
 		return
@@ -171,14 +169,34 @@ func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 			_heard += 1
 		else:
 			_event_sound(e, sim)
-	for e in pick(events, sim, _camera.focus):
-		var key := "gate_hit"
-		match e.kind:
-			"hit":
-				key = "arrow" if e.get("ranged", false) else CLASH[_rng.randi() % CLASH.size()]
-			"gate_break", "tower_break", "wall_break":
-				key = "gate_break"
-		_play(key, key == "gate_break")
+	var struck := false
+	for e in events: # heard wherever the camera is: the battering is the siege's sound
+		if e.get("kind", "") in ["gate_break", "tower_break", "wall_break"]:
+			_play("gate_break", true)
+		elif e.get("kind", "") == "gate_hit" and not struck:
+			struck = true
+			_play("gate_hit")
+
+
+## Plays what pick() chose of BattleView.noises; call after each view sync. Farther is softer. A clip of a pool waits POOL_GAP
+## for the last one of it (many men strike in one frame), and no playing voice is cut off: with all busy a noise is lost.
+func play_noises(noises: Array[Dictionary], sim: BattleSim) -> void:
+	if _camera == null or noises.is_empty():
+		return
+	for n in pick(noises, _camera.focus):
+		var pool: String = n.clip if n.has("clip") else blow_pool(sim.units[n.by].key, sim.units[n.on].key, _rng.randf())
+		if _clock - _last.get(pool, -99.0) < POOL_GAP:
+			continue
+		var free := _voices.filter(func(p: AudioStreamPlayer) -> bool: return not p.playing)
+		if free.is_empty():
+			return
+		_last[pool] = _clock
+		var far := Vector2(n.at.distance_to(_camera.focus), _camera.distance * ZOOM_FAR).length()
+		var p: AudioStreamPlayer = free[0]
+		p.stream = _stream("%s_%d" % [pool, _rng.randi_range(1, CLIPS[pool])])
+		p.pitch_scale = _rng.randf_range(0.92, 1.08)
+		p.volume_db = HIT_DB - FAR_DB * clampf(far / HEAR_RADIUS, 0.0, 1.0)
+		p.play()
 
 
 ## The clips of the other sim events, heard like a hit (near the camera focus) and not too often (CALL_GAP): a rout or a
@@ -341,6 +359,7 @@ func _play(key: String, priority := false) -> void:
 	else:
 		p = _voices[_next]
 		_next = (_next + 1) % _voices.size()
+		p.volume_db = HIT_DB
 	p.stream = _stream(key)
 	p.pitch_scale = _rng.randf_range(0.92, 1.08)
 	p.play()

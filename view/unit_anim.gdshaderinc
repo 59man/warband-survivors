@@ -40,6 +40,12 @@ float flame_flicker(inout vec3 p, float flag, float seed) {
 	return 1.0;
 }
 
+// The two sets of arms of a shooter (UV.y .25 = bow or crossbow, .4 = side arm; tools/blender/units.py Model.gear): true for a
+// vertex of the set he does not use now, which the caller folds into one point.
+bool gear_hidden(float flag, bool armed) {
+	return flag > 0.2 && flag < 0.5 && (flag > 0.32) != armed;
+}
+
 // Turns p and n about the vertical axis at depth pz; a > 0 brings the model's right side forward.
 void turn_y(inout vec3 p, inout vec3 n, float pz, float a) {
 	float c = cos(a);

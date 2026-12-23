@@ -2,7 +2,7 @@ extends SceneTree
 ## Film strips of animation clips: one row per "troop:clip", eight moments of it from left to right, drawn by the game's own
 ## shader. Look at them after changing GameData.ANIM or view/unit_anim.gdshaderinc:
 ##   xvfb-run -a -s "-screen 0 1600x1200x24" godot --path . --resolution 1600x1200 -s tests/render_clip_strip.gd -- \
-##     --out=build/shots/clips.png --rows=swordsman:strike,spearman:thrust [--turn=-50 (degrees the camera goes round)]
+##     --out=build/shots/clips.png --rows=swordsman:strike,archer:strike:armed [--turn=-50 (degrees the camera goes round)]
 
 const COLS := 8
 
@@ -44,7 +44,7 @@ func _initialize() -> void:
 			mm.set_instance_transform(i, Transform3D(Basis(), view * Vector3((i - (COLS - 1) / 2.0) * step, -at, 0)))
 			mm.set_instance_color(i, Color.WHITE)
 			var t: float = a.length * i / (COLS if a.loop else COLS - 1.0)
-			mm.set_instance_custom_data(i, Color(0, 2, a.id, t))
+			mm.set_instance_custom_data(i, Color(0, 2, -a.id if rows[r].get_slice(":", 2) == "armed" else a.id, t))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = mat

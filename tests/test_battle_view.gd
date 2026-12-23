@@ -6,6 +6,7 @@ const STEP := 1.0 / 30.0
 
 ## Stands in for UnitRenderer and counts what reaches it.
 class StubRenderer extends Node3D:
+	var struck: Array[Dictionary] = []
 	var syncs := 0
 	var plays := 0
 	var deaths: Array[int] = [] # ids of the death events it was given

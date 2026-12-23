@@ -138,6 +138,9 @@ def ik(sh, hand, l1, l2, hint):
     return sh + dn * a + p * h, hand
 
 
+FAR, NEAR = -1.0, -2.0  # Model.gear: values of the flame layer (a flame's are over 1), exported as UV.y .25 and .4
+
+
 class Model:
     """One model under construction: all parts are written into a single bmesh, material index per face."""
 
@@ -152,6 +155,7 @@ class Model:
         self.pivot = V((0, 0, 0))
         self.hands = []  # (hand point with offset, part id, pivot) of every arm built: a weapon takes the nearest one
         self.flame_base = None  # a flame being built: its base height (offset included)
+        self.gear_tag = 0.0  # see gear()
         self.pl = (self.bm.verts.layers.int.new("part"), self.bm.verts.layers.float.new("piv_y"), self.bm.verts.layers.float.new("piv_z"),
                    self.bm.verts.layers.float.new("flame"))
 
@@ -223,10 +227,21 @@ class Model:
         finally:
             self.flame_base = old
 
+    @contextmanager
+    def gear(self, kind):
+        """What is built inside is drawn only while the man shoots ("far": the bow and the arms that draw it) or only while
+        he fights hand to hand ("near": the same arms on guard with a short weapon). The shader shows one of the two."""
+        old = self.gear_tag
+        self.gear_tag = {"far": FAR, "near": NEAR}[kind]
+        try:
+            yield
+        finally:
+            self.gear_tag = old
+
     def _vert(self, p):
         v = self.bm.verts.new(p + self.off)
         v[self.pl[0]], v[self.pl[1]], v[self.pl[2]] = self.part_id, self.pivot.y, self.pivot.z
-        v[self.pl[3]] = 0.0 if self.flame_base is None else 1.0 + self.flame_base
+        v[self.pl[3]] = self.gear_tag if self.flame_base is None else 1.0 + self.flame_base
         return v
 
     def _mi(self, name):
@@ -604,6 +619,25 @@ def sword(m, grip, d, blade=.75, mat_="steel"):
     m.limb(g + d * (.11 + blade), g + d * (.11 + blade + .12), .75, 0, mat_, wide=(.032, .010))
 
 
+def side_arm(m, weapon, sleeve, forearm, glove, r=.05, right=(-.27, -.32, 1.20), left=(.24, -.34, 1.12), hip=(.24, .02, .82), sw=.25):
+    """A shooter's own short weapon: on his hip while he shoots, in his fist when a foe reaches him (Model.gear), with his
+    arms on guard. weapon(m, grip, drawn) builds it."""
+    if hip is not None:
+        with m.gear("far"):
+            weapon(m, V(hip), False)
+    with m.gear("near"):
+        arm(m, L, left, sleeve, forearm, glove, r=r, sw=sw)
+        weapon(m, arm(m, R, right, sleeve, forearm, glove, r=r, sw=sw), True)
+
+
+def short_sword(mat_="steel", blade=.55):
+    return lambda m, g, drawn: sword(m, g, V((0, -.5, .87)) if drawn else V((.15, -.25, -.95)), blade=blade if drawn else blade * .8, mat_=mat_)
+
+
+def short_axe(m, g, drawn):
+    hatchet(m, g if drawn else g + V((.02, 0, -.12)))
+
+
 # ---------------------------------------------------------------- shared sub-builders: horse and rider seat
 BARREL = [  # y, centre z, half width, half height; negative y is the chest (the horse faces -Y)
     (-.72, 1.20, .18, .26), (-.40, 1.15, .27, .33), (0.0, 1.13, .27, .32), (.55, 1.16, .27, .31), (.98, 1.19, .22, .27)]
@@ -823,10 +857,12 @@ def hunter(m):
     head(m, 1.60)
     hood(m, "cloth_dark", 1.62)
     quiver(m, (-.04, .17, .90), (-.14, .20, 1.50), r=.055, arrows=4)
-    arm(m, L, (.27, -.46, 1.16), "leather", "cloth_dark", "leather", r=.048, hint=(0, .2, -1))
-    bow(m, (.27, -.46, 1.16), h=1.25, bulge=.20)
-    arm(m, R, (-.12, .17, 1.56), "leather", "bone", "skin", r=.048, hint=(-1, .4, 0))
+    with m.gear("far"):
+        arm(m, L, (.27, -.46, 1.16), "leather", "cloth_dark", "leather", r=.048, hint=(0, .2, -1))
+        bow(m, (.27, -.46, 1.16), h=1.25, bulge=.20)
+        arm(m, R, (-.12, .17, 1.56), "leather", "bone", "skin", r=.048, hint=(-1, .4, 0))
     m.blob((.14, -.13, .98), (.05, .045, .06), "bone", n=5)  # trophy skull on the belt
+    side_arm(m, short_axe, "leather", "cloth_dark", "leather", r=.048)
 
 
 @unit("archer", "Archer", "player")
@@ -842,11 +878,12 @@ def archer(m):
     kettle(m, 1.71, .78)
     quiver(m, (.12, .18, .78), (-.12, .19, 1.40), r=.06, arrows=4)  # on the back, arrows over the right shoulder
     # longbow in the left hand, right hand drawing
-    arm(m, L, (.33, -.48, 1.20), "padded", "leather", "leather", r=.05, hint=(.5, .2, -1))
-    bow(m, (.33, -.48, 1.20), h=1.70, bulge=.26)
-    arm(m, R, (.02, -.24, 1.32), "padded", "leather", "skin", r=.05)
-    sword(m, (.24, .02, .82), V((.15, -.25, -.95)), blade=.45)  # sidearm on the left hip
+    with m.gear("far"):
+        arm(m, L, (.33, -.48, 1.20), "padded", "leather", "leather", r=.05, hint=(.5, .2, -1))
+        bow(m, (.33, -.48, 1.20), h=1.70, bulge=.26)
+        arm(m, R, (.02, -.24, 1.32), "padded", "leather", "skin", r=.05)
     m.blob((.30, -.02, 1.46), (.12, .11, .07), "steel", n=6)  # one pauldron
+    side_arm(m, short_sword(), "padded", "leather", "leather")
 
 
 @unit("hero", "Captain", "player")
@@ -1120,9 +1157,11 @@ def crossbowman(m):
     kettle(m, 1.69, .86)
     quiver(m, (.20, .14, .78), (.14, .10, 1.10), r=.065, arrows=3)  # bolt case on the hip
     m.blob((.30, -.02, 1.46), (.12, .11, .07), "steel", n=6)
-    crossbow(m, (-.12, .06, 1.37), V((0, -1, -.02)))
-    arm(m, R, (-.12, -.16, 1.31), "leather", "leather", "leather", r=.05)
-    arm(m, L, (.10, -.52, 1.30), "leather", "cloth_dark", "leather", r=.05, hint=(0, .3, -1))
+    with m.gear("far"):
+        crossbow(m, (-.12, .06, 1.37), V((0, -1, -.02)))
+        arm(m, R, (-.12, -.16, 1.31), "leather", "leather", "leather", r=.05)
+        arm(m, L, (.10, -.52, 1.30), "leather", "cloth_dark", "leather", r=.05, hint=(0, .3, -1))
+    side_arm(m, short_axe, "leather", "cloth_dark", "leather")
 
 
 @unit("longbowman", "Longbowman", "player")
@@ -1139,9 +1178,11 @@ def longbowman(m):
     m.limb((.06, -.01, 1.68), (.12, .10, 1.93), .016, 0, "bone", n=3)  # feather
     quiver(m, (-.02, .18, .84), (-.12, .22, 1.56), r=.06, arrows=6)
     m.limb((.20, -.10, .93), (.22, -.14, .66), .03, .02, "leather")  # arrows sheaf on the hip
-    arm(m, L, (.33, -.50, 1.22), "leather", "cloth_dark", "leather", r=.048, hint=(.5, .2, -1))
-    bow(m, (.33, -.50, 1.22), h=1.95, bulge=.30)
-    arm(m, R, (.02, -.26, 1.34), "leather", "bone", "skin", r=.048)
+    with m.gear("far"):
+        arm(m, L, (.33, -.50, 1.22), "leather", "cloth_dark", "leather", r=.048, hint=(.5, .2, -1))
+        bow(m, (.33, -.50, 1.22), h=1.95, bulge=.30)
+        arm(m, R, (.02, -.26, 1.34), "leather", "bone", "skin", r=.048)
+    side_arm(m, short_sword(), "leather", "cloth_dark", "leather", r=.048)
 
 
 @unit("outrider", "Outrider", "player")
@@ -1303,6 +1344,16 @@ def ram(m):
 
 
 # ================================================================ export and preview
+def without_near(ob):
+    """Takes the hand to hand gear out of a model that no unit shader draws (<key>.glb: portraits, previews)."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    tag = bm.verts.layers.float["flame"]
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v[tag] == NEAR], context="VERTS")
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
 def export_glb(ob, side):
     """Exports one object; the side's team material is called 'team' for the file."""
     bpy.ops.object.select_all(action="DESELECT")
@@ -1377,7 +1428,7 @@ def export_single_surface(ob):
     for p in me.polygons:
         for li, vi in zip(p.loop_indices, p.vertices):
             fl = at["flame"].data[vi].value
-            uv0.data[li].uv = (at["part"].data[vi].value, 1.0 if fl <= 0 else 1.0 - fl)
+            uv0.data[li].uv = (at["part"].data[vi].value, 1.0 - {FAR: .25, NEAR: .4}.get(fl, fl))
             uv1.data[li].uv = (at["piv_z"].data[vi].value, 1.0 + at["piv_y"].data[vi].value)
     me.materials.clear()
     flat = bpy.data.materials.new("surface")
@@ -1564,10 +1615,12 @@ def gravebow(m):
     m.box((0, -.095, 1.59), (.10, .02, .03), "mud")
     cap(m, 1.69, "mail", .95)
     quiver(m, (.12, .18, .78), (-.12, .19, 1.42), r=.06, arrows=5)
-    arm(m, L, (.30, -.50, 1.20), "leather", "bone", "bone", r=.046, hint=(.5, .2, -1))
-    bow(m, (.30, -.50, 1.20), h=1.80, bulge=.28, mat_="bone")
-    arm(m, R, (.02, -.26, 1.32), "leather", "bone", "bone", r=.046)
+    with m.gear("far"):
+        arm(m, L, (.30, -.50, 1.20), "leather", "bone", "bone", r=.046, hint=(.5, .2, -1))
+        bow(m, (.30, -.50, 1.20), h=1.80, bulge=.28, mat_="bone")
+        arm(m, R, (.02, -.26, 1.32), "leather", "bone", "bone", r=.046)
     m.blob((.14, -.15, .98), (.05, .045, .06), "bone", n=5)  # trophy skull on the belt
+    side_arm(m, short_sword("rust"), "leather", "bone", "bone", r=.046)
 
 
 @unit("barrow_rider", "Barrow Rider", "enemy")
@@ -1763,10 +1816,12 @@ def bone_crossbow(m):
     m.box((0, -.095, 1.59), (.10, .02, .03), "mud")
     cap(m, 1.69, "rot", .95)
     quiver(m, (.20, .14, .78), (.14, .10, 1.12), r=.065, arrows=3, mat_="bone")  # bolt case on the hip
-    crossbow(m, (-.10, .04, 1.36), V((0, -1, -.02)))
-    arm(m, R, (-.10, -.16, 1.30), "rot", "bone", "bone", r=.05)
-    arm(m, L, (.24, -.26, 1.10), "rot", "bone", "bone", r=.05)
+    with m.gear("far"):
+        crossbow(m, (-.10, .04, 1.36), V((0, -1, -.02)))
+        arm(m, R, (-.10, -.16, 1.30), "rot", "bone", "bone", r=.05)
+        arm(m, L, (.24, -.26, 1.10), "rot", "bone", "bone", r=.05)
     m.blob((.14, -.15, .98), (.05, .045, .06), "bone", n=5)  # trophy skull on the belt
+    side_arm(m, short_axe, "rot", "bone", "bone")
 
 
 @unit("wight_archer", "Wight Archer", "enemy")
@@ -1783,10 +1838,12 @@ def wight_archer(m):
     m.box((0, -.095, 1.59), (.10, .02, .03), "mud")
     hood(m, "cloth_dark", 1.62)
     quiver(m, (.14, .24, .78), (-.14, .27, 1.46), r=.065, arrows=6)
-    arm(m, L, (.32, -.52, 1.22), "leather", "bone", "bone", r=.048, hint=(.5, .2, -1))
-    bow(m, (.32, -.52, 1.22), h=1.9, bulge=.30, mat_="bone")
-    arm(m, R, (.02, -.28, 1.34), "leather", "bone", "bone", r=.048)
+    with m.gear("far"):
+        arm(m, L, (.32, -.52, 1.22), "leather", "bone", "bone", r=.048, hint=(.5, .2, -1))
+        bow(m, (.32, -.52, 1.22), h=1.9, bulge=.30, mat_="bone")
+        arm(m, R, (.02, -.28, 1.34), "leather", "bone", "bone", r=.048)
     m.blob((.14, -.15, .98), (.05, .045, .06), "bone", n=5)
+    side_arm(m, short_sword("rust", .62), "leather", "bone", "bone", r=.048)
 
 
 @unit("ghoul_hound", "Ghoul Hound", "enemy")
@@ -2112,17 +2169,19 @@ def slinger(m):
     m.blob((.20, -.12, .86), (.09, .07, .10), "leather", n=5)  # pouch of ash-pots
     for k in range(3):
         m.blob((.20 + (k - 1) * .04, -.14, .98 + (k % 2) * .02), .03, "char", n=4)
-    hand = arm(m, R, (-.22, -.10, 1.94), "sallow", "bone", "skin", r=.046, hint=(-.3, .2, 1))
-    top = hand + V((.0, -.02, .02))
-    pouch = V((.30, -.18, 2.14))
-    with m.carry(hand):
-        cult_chain(m, top, pouch, sag=.0, n=3, r=.008, mat_="leather")
-        cult_chain(m, top + V((-.02, 0, .03)), pouch + V((.02, .02, .0)), sag=.06, n=3, r=.008, mat_="leather")
-        m.blob(pouch, (.05, .045, .035), "leather", n=5)
-        m.blob(pouch + V((0, -.02, .0)), .03, "char", n=4)
-    arm(m, L, (.20, -.30, 1.16), "sallow", "cloth_dark", "skin", r=.046, hint=(.5, .2, -1))
-    with m.carry(V((.20, -.30, 1.16))):
-        m.blob((.20, -.32, 1.18), .035, "char", n=4)  # a stone ready in the left hand
+    with m.gear("far"):
+        hand = arm(m, R, (-.22, -.10, 1.94), "sallow", "bone", "skin", r=.046, hint=(-.3, .2, 1))
+        top = hand + V((.0, -.02, .02))
+        pouch = V((.30, -.18, 2.14))
+        with m.carry(hand):
+            cult_chain(m, top, pouch, sag=.0, n=3, r=.008, mat_="leather")
+            cult_chain(m, top + V((-.02, 0, .03)), pouch + V((.02, .02, .0)), sag=.06, n=3, r=.008, mat_="leather")
+            m.blob(pouch, (.05, .045, .035), "leather", n=5)
+            m.blob(pouch + V((0, -.02, .0)), .03, "char", n=4)
+        arm(m, L, (.20, -.30, 1.16), "sallow", "cloth_dark", "skin", r=.046, hint=(.5, .2, -1))
+        with m.carry(V((.20, -.30, 1.16))):
+            m.blob((.20, -.32, 1.18), .035, "char", n=4)  # a stone ready in the left hand
+    side_arm(m, short_axe, "sallow", "bone", "skin", r=.046)
 
 
 @unit("penitent_xbow", "Penitent Crossbow", "enemy")
@@ -2142,9 +2201,11 @@ def penitent_xbow(m):
     m.box((0, -.115, 1.63), (.13, .02, .03), "mud")
     m.limb((0, -.01, 1.43), (0, -.01, 1.60), .15, .12, "team", n=6)
     quiver(m, (.20, .14, .78), (.14, .10, 1.10), r=.065, arrows=3)
-    crossbow(m, (-.12, .06, 1.37), V((0, -1, -.02)))
-    arm(m, R, (-.12, -.16, 1.31), "sallow", "padded", "leather", r=.05)
-    arm(m, L, (.10, -.52, 1.30), "sallow", "padded", "leather", r=.05, hint=(0, .3, -1))
+    with m.gear("far"):
+        crossbow(m, (-.12, .06, 1.37), V((0, -1, -.02)))
+        arm(m, R, (-.12, -.16, 1.31), "sallow", "padded", "leather", r=.05)
+        arm(m, L, (.10, -.52, 1.30), "sallow", "padded", "leather", r=.05, hint=(0, .3, -1))
+    side_arm(m, short_axe, "sallow", "padded", "leather")
 
 
 # ---------------------------------------------------------------- the priests
@@ -2474,6 +2535,7 @@ def main():
         if args.single_surface:
             export_single_surface(ob)
             continue
+        without_near(ob)
         export_glb(ob, UNITS[k][1])
         tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
         print("MODEL %-9s tris=%4d materials=%d height=%.2f m" % (k, tris, len(ob.data.materials), ob.dimensions.z))
@@ -2740,9 +2802,11 @@ def centaur(m):
         m.limb((.20, -.10, 1.44), (-.14, -.06, .98), .05, .05, "team", wide=(1, .4))  # sash
         skirt(m, "team", 1.52, 1.30, .17, .12, flare=1.5, mud=None, jit=(0, .06, .02, .09))
         beast_head(m, 1.62, s=1.12, mat_="skin", snout=.10, horns=(.10, .16, .20))
-        arm(m, L, (.28, -.46, 1.30), "skin", "hide", "horn", r=.055, hint=(0, .3, -1), sw=.28)
-        hand = arm(m, R, (-.24, .06, 1.66), "skin", "hide", "horn", r=.055, hint=(.4, .6, -.2), sw=.28)
-        bone_spear(m, hand, V((0, -1, .10)), back=.55, front=1.15, head=.26)
+        with m.gear("far"):
+            arm(m, L, (.28, -.46, 1.30), "skin", "hide", "horn", r=.055, hint=(0, .3, -1), sw=.28)
+            hand = arm(m, R, (-.24, .06, 1.66), "skin", "hide", "horn", r=.055, hint=(.4, .6, -.2), sw=.28)
+            bone_spear(m, hand, V((0, -1, .10)), back=.55, front=1.15, head=.26)
+        side_arm(m, short_axe, "skin", "hide", "horn", r=.055, right=(-.28, -.30, 1.30), left=(.28, -.40, 1.24), hip=None, sw=.28)
 
 
 @unit("centaur_lancer", "Centaur Lancer", "enemy")
@@ -2780,9 +2844,11 @@ def centaur_bow(m):
             m.plate([(0, 0), (.45, -.04), (.95, -.20), (1.10, -.42), (.80, -.52), (.30, -.34), (0, -.20)], .03, "team",
                     X((sx * .13, .10, 1.47)) @ Matrix.Rotation(sx * .55, 4, "Y") @ RZ)
         quiver(m, (.02, .20, 1.00), (-.10, .24, 1.66), r=.06, arrows=6)
-        arm(m, L, (.30, -.58, 1.50), "skin", "hide", "horn", r=.048, hint=(.3, .3, -1))
-        bow(m, (.30, -.58, 1.50), h=1.55, bulge=.30)
-        arm(m, R, (.02, -.30, 1.50), "skin", "hide", "horn", r=.048, hint=(-.3, .8, -.5))
+        with m.gear("far"):
+            arm(m, L, (.30, -.58, 1.50), "skin", "hide", "horn", r=.048, hint=(.3, .3, -1))
+            bow(m, (.30, -.58, 1.50), h=1.55, bulge=.30)
+            arm(m, R, (.02, -.30, 1.50), "skin", "hide", "horn", r=.048, hint=(-.3, .8, -.5))
+        side_arm(m, short_axe, "skin", "hide", "horn", r=.048, right=(-.28, -.30, 1.30), left=(.28, -.40, 1.24), hip=None)
 
 
 @unit("stampede_lord", "Stampede Lord", "enemy")

@@ -36,6 +36,8 @@ const MOVE_EPS := 0.0005 # metres per step that count as moving
 ## (the battle is over or paused) stands everyone still.
 const MAX_RATE := 2.5
 const STALL := 0.1
+const SOUND_LEAD := 0.1 # seconds a blow's sound starts before it lands: the swing is heard first (the clips are cut for it)
+const CLOSE_TIME := 2.5 # seconds after his last blow a shooter keeps his side arm in hand
 
 
 ## One look of one troop key drawn as a MultiMesh: its buffer holds MM_STRIDE floats per instance (transform, custom data).
@@ -80,6 +82,11 @@ class Slot extends RefCounted:
 	var clip_t := 0.0 # seconds into the looping clip
 	var once := "" # a one-shot clip playing (strike, flinch ...) and its seconds so far
 	var once_t := 0.0
+	var id := -1
+	var foe := -1 # whom its last blow went at
+	var side_arm := false # a shooter with a second weapon (GameData side_arm)
+	var close := -1.0 # the _clock until which it fights hand to hand
+	var armed := false # the side arm is drawn
 	var seen := -1 # sync stamp
 	var lunge := 0.0 # seconds left
 	var lunge_dir := Vector2.ZERO
@@ -96,6 +103,7 @@ var _colours: Array[Color] = []
 var _materials: Array[ShaderMaterial] = [] # side * TINTS + tint
 var _flash_material: StandardMaterial3D # shared white overlay for every hit unit
 var multimesh := false # set before setup(): draw by MultiMesh (the view takes Settings.multimesh_units)
+var struck: Array[Dictionary] = [] # blows about to land, of the last sync: { by, on } unit ids, for the sounds
 var held := { } # ids of dead units that stay standing until a `death` event plays (BattleView holds them while their killing missile flies)
 var _groups := { } # key, look index and side -> Group
 var _mm_shader: Shader
@@ -149,6 +157,7 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 	_clock += dt
 	_stamp += 1
 	var drawn := 0
+	struck.clear()
 	for g: Group in _groups.values():
 		g.n = 0
 	for u in units:
@@ -176,6 +185,8 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 				s.cur_pos = u.pos.lerp(u.ride_to, k)
 				s.climb_y = lerpf(_height(u.pos, u.on_wall), _height(u.ride_to, not u.on_wall), k)
 		s.seen = _stamp
+		if s.side_arm and u.brawl and u.ranged:
+			s.close = _clock + 0.5
 		if u.dead and s.dying < 0.0 and not held.has(u.id): # held: a missile in flight still kills it (BattleView)
 			_start_dying(s)
 		if _pose(s, u.id, blend, dt):
@@ -231,6 +242,10 @@ func play(event: Dictionary) -> void:
 				if (t.once.is_empty() or GameData.ANIM[t.once].get("rest", false)) and t.dying < 0.0: # not in the middle of its own blow
 					_play_once(t, GameData.clip_for(t.rig, "block" if t.shield and t.rig == "man" else "flinch"))
 			if a != null and a.dying < 0.0:
+				a.foe = event.target
+				if a.side_arm:
+					a.armed = not event.get("ranged", false) # too late for the change of weapons: it is in hand
+					a.close = _clock + CLOSE_TIME if a.armed else -1.0
 				_play_once(a, _blow_of(a, event.get("ranged", false)))
 			if a != null and t != null and not event.get("ranged", false): # an archer shooting does not lunge
 				a.lunge = LUNGE_TIME
@@ -422,9 +437,15 @@ func _fall_of(s: Slot) -> float:
 ## Moves a man's clip on by dt: a one-shot ends after its length, a new clip starts at 0, a walk or run keeps pace with the
 ## ground it covers (ANIM stride), the others run in real time.
 func _advance(s: Slot, dt: float) -> void:
+	if s.side_arm and s.dying < 0.0:
+		_arm(s)
 	if not s.once.is_empty():
-		s.once_t += dt
 		var o: Dictionary = GameData.ANIM[s.once]
+		if o.has("land"):
+			var at: float = maxf(o.land * o.length - SOUND_LEAD, 0.0)
+			if s.once_t <= at and s.once_t + dt > at:
+				struck.append({ by = s.id, on = s.foe })
+		s.once_t += dt
 		if o.get("rest", false) and s.speed > 0.05 * s.base_speed and _since_step <= STALL:
 			s.once = "" # a stance is for standing
 		elif s.once_t >= o.length and not o.get("hold", false):
@@ -455,6 +476,20 @@ func _advance(s: Slot, dt: float) -> void:
 		s.clip_t = fposmod(s.clip_t + dt * minf(s.speed / a.stride, MAX_RATE / a.length) * a.length, a.length)
 	else:
 		s.clip_t = fposmod(s.clip_t + dt, a.length)
+
+
+## A shooter changes weapons: the switch clip starts when he comes to close quarters or leaves them, and half way through it,
+## the hand at the belt, the other pair of arms is drawn.
+func _arm(s: Slot) -> void:
+	var want := s.close > _clock
+	if s.armed == want:
+		return
+	var clip := GameData.clip_for(s.rig, "switch")
+	if s.once == clip:
+		if s.once_t >= 0.5 * GameData.ANIM[clip].length:
+			s.armed = want
+	elif s.once.is_empty() or GameData.ANIM[s.once].get("rest", false):
+		_play_once(s, clip)
 
 
 ## How far along its clip a slot is, 0 to 1.
@@ -503,6 +538,8 @@ func _new_slot(u: SimUnit) -> Slot:
 	if meshes.is_empty():
 		return null
 	var s := Slot.new()
+	s.id = u.id
+	s.side_arm = GameData.UNITS[u.key].get("side_arm", false)
 	s.side = u.side
 	s.band = BattleSim.band_key(u) if u.band != -1 else -2
 	s.prev_pos = u.pos
@@ -613,7 +650,7 @@ func _write(s: Slot, b: Basis) -> void:
 	buf[at + 15] = 1.0
 	buf[at + 16] = _blend_code(s) + (POINTED if s.band == _pointed else 0)
 	buf[at + 17] = s.tint + (8 if s.flash_on else 0) + 16 * (int(s.roll * ROLL_STEPS) % ROLL_STEPS)
-	buf[at + 18] = _clip_code(s)
+	buf[at + 18] = -_clip_code(s) if s.armed else _clip_code(s)
 	buf[at + 19] = s.clip_t + _clip_offset(s)
 	g.buf = buf
 	g.n += 1

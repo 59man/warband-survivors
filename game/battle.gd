@@ -255,6 +255,7 @@ func _process(delta: float) -> void:
 				_set_box(_pad_corner(), get_viewport().get_visible_rect().size / 2.0)
 	# no steps run: the view takes the sim's own events (the spawn events before the first step)
 	view.sync(blend, delta, _frame_events if not _frame_events.is_empty() else null)
+	audio.play_noises(view.noises, sim)
 	_frame_events = []
 	_tick += delta
 	if _tick >= TICK:
