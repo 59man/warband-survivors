@@ -249,7 +249,8 @@ const AUTO_RAISE_SHARE := 0.3 # phase 8 Part 2: a calculated battle estimates th
 ## smithy (added to every troop's armour, AutoResolve._totals). Task 8 tunes them.
 const AUTO_HERO_DMG := 1.0
 const AUTO_HERO_MORALE := 0.5
-const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
+const BATTLE_TERRAIN := 7 # terrain features around a siege, BATTLE_TERRAIN_GROW times the small ones of a preset (a field battle takes its node's GROUND instead)
+const BATTLE_TERRAIN_GROW := 2.2
 # What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller
 # copses beside them, never on a deploy strip, at most GROUND_MAX_FEATURES in all. `cover` is the share of the arena the features
 # cover, `weights` how likely each GameData.TERRAIN kind is for a large feature (the first is always the heaviest kind),
@@ -259,38 +260,38 @@ const GROUND_MAX_FEATURES := 30
 const GROUND := {
 	"plain": {
 		name = "Plain",
-		cover = 0.08,
+		cover = 0.16,
 		weights = { hill = 2, forest = 2, marsh = 1 },
-		clumps = 5,
-		main_share = 0.7,
+		clumps = 3,
+		main_share = 0.85,
 		copses = 1,
 		copse_reach = 6.0,
 	},
 	"hills": {
 		name = "Hills",
-		cover = 0.20,
+		cover = 0.28,
 		weights = { hill = 6, forest = 2, marsh = 1 },
-		clumps = 4,
-		main_share = 0.7,
-		copses = 3,
+		clumps = 3,
+		main_share = 0.85,
+		copses = 2,
 		copse_reach = 8.0,
 	},
 	"forest": {
 		name = "Forest",
-		cover = 0.25,
+		cover = 0.32,
 		weights = { hill = 2, forest = 6, marsh = 1 },
-		clumps = 4,
-		main_share = 0.7,
-		copses = 3,
+		clumps = 3,
+		main_share = 0.85,
+		copses = 2,
 		copse_reach = 8.0,
 	},
 	"marsh": {
 		name = "Marsh",
-		cover = 0.20,
+		cover = 0.28,
 		weights = { hill = 1, forest = 2, marsh = 6 },
-		clumps = 4,
-		main_share = 0.7,
-		copses = 3,
+		clumps = 3,
+		main_share = 0.85,
+		copses = 2,
 		copse_reach = 8.0,
 	},
 	# The plain's cover, fought across a river (BattleSetup.add_river): a road that crosses a river means a battle over
@@ -298,10 +299,10 @@ const GROUND := {
 	"river": {
 		name = "River",
 		river = true,
-		cover = 0.08,
+		cover = 0.16,
 		weights = { hill = 2, forest = 2, marsh = 1 },
-		clumps = 5,
-		main_share = 0.7,
+		clumps = 3,
+		main_share = 0.85,
 		copses = 1,
 		copse_reach = 6.0,
 	},

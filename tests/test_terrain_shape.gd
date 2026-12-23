@@ -5,19 +5,30 @@ extends RefCounted
 const F := { kind = "forest", pos = Vector2(60, 40), r = 20.0 }
 
 
-func test_the_outline_is_uneven_and_inside_r() -> void:
-	var share := 0.0
+func test_the_outline_is_long_uneven_and_inside_r() -> void:
+	var longest := 0.0
+	var roundest := INF
 	for k in 40:
-		var e := TerrainShape.outline({ kind = "hill", pos = Vector2(10 + k * 7, 30 + k * 3), r = 20.0 })
-		var lo := INF
+		var f := { kind = "hill", pos = Vector2(10 + k * 7, 30 + k * 3), r = 20.0 }
+		var e := TerrainShape.outline(f)
 		var hi := 0.0
 		for v in e:
-			lo = minf(lo, v)
 			hi = maxf(hi, v)
-			share += v * v / 400.0 / e.size() / 40.0
 		T.near(hi, 20.0, 0.001, "its farthest point is r")
-		T.near(lo, 20.0 * (1.0 - TerrainShape.DEPTH), 0.001, "its deepest bay")
-	T.near(share, TerrainShape.AREA, 0.05, "AREA is the share of the circle it covers")
+		var wide := INF # across the narrowest direction
+		for i in TerrainShape.STEPS / 2:
+			wide = minf(wide, e[i] + e[i + TerrainShape.STEPS / 2])
+		longest = maxf(longest, 40.0 / wide)
+		roundest = minf(roundest, 40.0 / wide)
+		T.ok(TerrainShape.area(f) < PI * 400.0 * 0.8, "no disc")
+	T.ok(longest > 2.5, "some are belts and ridges (%.1f)" % longest)
+	T.ok(roundest < 2.0, "others broad (%.1f)" % roundest)
+
+
+func test_the_area_counts_only_the_field() -> void:
+	var f := { kind = "ford", pos = Vector2(0, 50), r = 10.0 }
+	T.near(TerrainShape.area(f), PI * 100.0, 2.0, "a circle's")
+	T.near(TerrainShape.area(f, Rect2(0, 0, 100, 100)), PI * 50.0, 1.0, "the half on the field")
 
 
 func test_a_ford_stays_round() -> void:

@@ -335,7 +335,7 @@ func _field_on(node: int) -> Campaign:
 func _cover_of(st: BattleSetup) -> float:
 	var area := 0.0
 	for f in st.terrain:
-		area += PI * TerrainShape.AREA * f.r * f.r
+		area += TerrainShape.area(f, st.arena)
 	return area / (st.arena.size.x * st.arena.size.y)
 
 
@@ -352,7 +352,7 @@ func test_a_field_battle_takes_the_ground_of_its_node() -> void:
 	T.ok(plain >= 0 and forest >= 0, "the map has a plain and a forest road stop")
 	var p := _field_on(plain)
 	T.eq(p.state.pending_battle.kind, "field", "a field battle on the plain stop")
-	T.ok(_cover_of(p.battle_setup(1.0)) < 0.12, "a plain field leaves open ground")
+	T.ok(_cover_of(p.battle_setup(1.0)) < 0.21, "a plain field leaves open ground")
 	var f := _field_on(forest)
 	T.ok(_cover_of(f.battle_setup(1.0)) > 0.18, "a forest field is crowded")
 

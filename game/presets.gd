@@ -223,7 +223,7 @@ static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, s
 		if not st.gate.is_empty():
 			st.gate.max_hp = gate_hp
 		st.ladders = siege.get("ladders", 0)
-		st.terrain = BattleSetup.random_terrain(rng, st.arena, CampaignData.BATTLE_TERRAIN, st.sides[0].at)
+		st.terrain = BattleSetup.random_terrain(rng, st.arena, CampaignData.BATTLE_TERRAIN, st.sides[0].at, [] as Array[Rect2], CampaignData.BATTLE_TERRAIN_GROW)
 		st.drop_terrain_near_city()
 		return st
 	st.arena = BattleSetup.arena_for(st.total_units(), true)

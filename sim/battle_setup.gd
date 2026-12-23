@@ -290,7 +290,7 @@ func drop_terrain_near_city() -> void:
 	var near := _city_rect.grow(TERRAIN_FROM_CITY)
 	terrain = terrain.filter(
 		func(f: Dictionary) -> bool:
-			return not near.grow(f.r).has_point(f.pos),
+			return not near.has_point(f.pos) and not Array(TerrainShape.polygon(f)).any(near.has_point),
 	)
 
 
@@ -299,20 +299,21 @@ func _block(r: Rect2, offset: Vector2, piece: String) -> void:
 
 
 ## Round features that neither overlap each other nor cover `keep_clear` (or touch a rect of `clear`), until there are `count`
-## of them. The kinds cycle through GameData.TERRAIN (not the `placed` ones, a ford). A field battle's ground uses `ground_terrain` instead.
+## of them. The kinds cycle through GameData.TERRAIN (not the `placed` ones, a ford); `grow` makes them that many times as large. A field battle's ground uses `ground_terrain` instead.
 static func random_terrain(
 	rng: RandomNumberGenerator,
 	arena: Rect2,
 	count: int,
 	keep_clear: Vector2,
 	clear: Array[Rect2] = [],
+	grow := 1.0,
 ) -> Array[Dictionary]:
 	var kinds: Array = GameData.TERRAIN.keys().filter(func(k: String) -> bool: return not GameData.TERRAIN[k].has("placed"))
 	var out: Array[Dictionary] = []
 	var tries := 0
 	while out.size() < count and tries < 3000:
 		tries += 1
-		var r := rng.randf_range(TERRAIN_R_MIN, TERRAIN_R_MAX)
+		var r := rng.randf_range(TERRAIN_R_MIN, TERRAIN_R_MAX) * grow
 		var p := Vector2(
 			rng.randf_range(arena.position.x + r, arena.end.x - r),
 			rng.randf_range(arena.position.y + r, arena.end.y - r),
@@ -341,8 +342,6 @@ static func _fits(p: Vector2, r: float, placed: Array[Dictionary], clear: Array[
 		var d: float = o.pos.distance_to(p)
 		if d >= o.r + r + TERRAIN_GAP:
 			continue
-		if d < maxf(o.r, r):
-			return false
 		if edge.is_empty():
 			edge = TerrainShape.outline(f)
 		if _touch(p, edge, o.pos, TerrainShape.outline(o)) or _touch(o.pos, TerrainShape.outline(o), p, edge):
@@ -360,10 +359,10 @@ static func _touch(pa: Vector2, a: PackedFloat32Array, pb: Vector2, b: PackedFlo
 
 
 ## A field battle's ground (CampaignData.GROUND): `g.clumps` large features, the first of the ground's own kind (its
-## heaviest weight), the rest of a kind drawn by `g.weights`, which together cover about `g.main_share` of the
+## heaviest weight) between the armies where there is room, the rest of a kind drawn by `g.weights`, which together cover about `g.main_share` of the
 ## `g.cover` share of the arena; then smaller copses of the same kind beside them (up to `g.copses` each) fill the rest of the share, in all
 ## at most CampaignData.GROUND_MAX_FEATURES. Nothing touches a rect of `clear` (the deploy strips), so both armies
-## start on open ground and the strips are lanes for the battle lines. Deterministic from `rng`.
+## start on open ground and the strips are lanes for the battle lines; the large ones may run off the field's edge. Deterministic from `rng`.
 static func ground_terrain(
 	rng: RandomNumberGenerator,
 	arena: Rect2,
@@ -381,7 +380,6 @@ static func ground_terrain(
 			own = k
 	var out: Array[Dictionary] = []
 	var mains: Array[Dictionary] = []
-	var mean_r := sqrt(goal * g.main_share / g.clumps / (PI * TerrainShape.AREA))
 	for i in g.clumps:
 		var kind := own
 		if i > 0:
@@ -391,39 +389,44 @@ static func ground_terrain(
 				pick -= g.weights[k]
 				if pick < 0.0:
 					break
-		var r := mean_r * rng.randf_range(0.75, 1.25)
-		for attempt in 60: # a main that finds no room shrinks (a small arena, a narrow lane)
-			var p := Vector2(
-				rng.randf_range(arena.position.x + r, arena.end.x - r),
-				rng.randf_range(arena.position.y + r, arena.end.y - r),
-			)
-			if _fits(p, r, out, clear):
-				var f := { kind = kind, pos = p, r = r }
+		var want: float = goal * g.main_share / g.clumps * rng.randf_range(0.7, 1.4)
+		for attempt in 240: # its shape comes with its place: many tries before a main that finds no room shrinks
+			var f := _feature(kind, rng, arena, want)
+			if i == 0 and attempt < 160: # the ground's own kind lies where the armies meet
+				f.pos.x = arena.position.x + arena.size.x * rng.randf_range(0.4, 0.6)
+				f.r = sqrt(want / TerrainShape.area({ kind = kind, pos = f.pos, r = 1.0 })) # its shape comes with its place
+			if _fits(f.pos, f.r, out, clear):
 				out.append(f)
 				mains.append(f)
 				break
-			if attempt % 10 == 9:
-				r *= 0.85
-	# copses beside the mains, radius from the area left over, until the share is reached or the cap
+			if attempt % 40 == 39:
+				want *= 0.75
+	# copses beside the mains, sized from the area left over, until the share is reached or the cap
 	var covered := 0.0
 	for f in out:
-		covered += PI * TerrainShape.AREA * f.r * f.r
-	var copse_r := sqrt(maxf(goal - covered, 0.0) / maxf(mains.size() * g.copses, 1.0) / (PI * TerrainShape.AREA))
+		covered += TerrainShape.area(f, arena)
+	var copse := maxf(goal - covered, 0.0) / maxf(mains.size() * g.copses, 1.0)
 	var tries := 0
 	while (
 		covered < goal
 		and out.size() < CampaignData.GROUND_MAX_FEATURES
 		and not mains.is_empty()
-		and tries < 600
+		and tries < 900
 	):
 		tries += 1
 		var m: Dictionary = mains[tries % mains.size()]
-		var r := copse_r * rng.randf_range(0.7, 1.3) * (1.0 if tries <= 200 else (0.6 if tries <= 400 else 0.4)) # no room: smaller ones
-		var gap: float = r + TERRAIN_GAP + rng.randf() * g.copse_reach
+		var f := _feature(m.kind, rng, arena, copse * rng.randf_range(0.5, 1.6) * (1.0 if tries <= 400 else (0.4 if tries <= 700 else 0.16))) # no room: smaller ones
 		var dir := Vector2.from_angle(rng.randf() * TAU)
-		var p: Vector2 = m.pos + dir * (TerrainShape.radius(TerrainShape.outline(m), dir) + gap)
-		if not arena.grow(-r).has_point(p) or not _fits(p, r, out, clear):
+		f.pos = m.pos + dir * (TerrainShape.radius(TerrainShape.outline(m), dir) + f.r + TERRAIN_GAP + rng.randf() * g.copse_reach)
+		if not arena.has_point(f.pos) or not _fits(f.pos, f.r, out, clear):
 			continue
-		out.append({ kind = m.kind, pos = p, r = r })
-		covered += PI * TerrainShape.AREA * r * r
+		out.append(f)
+		covered += TerrainShape.area(f, arena)
 	return out
+
+
+## A feature of `kind` somewhere on `arena`, `want` square metres large. It may run off the field's edge.
+static func _feature(kind: String, rng: RandomNumberGenerator, arena: Rect2, want: float) -> Dictionary:
+	var f := { kind = kind, pos = arena.position + Vector2(rng.randf(), rng.randf()) * arena.size, r = 1.0 }
+	f.r = sqrt(want / TerrainShape.area(f))
+	return f

@@ -160,15 +160,16 @@ func _touches(f: Dictionary, zone: Rect2) -> bool:
 func _cover(terrain: Array[Dictionary], arena: Rect2) -> float:
 	var area := 0.0
 	for f in terrain:
-		area += PI * TerrainShape.AREA * f.r * f.r
+		area += TerrainShape.area(f, arena)
 	return area / (arena.size.x * arena.size.y)
 
 
 func _area_of(terrain: Array[Dictionary], kind: String) -> float:
+	var arena := BattleSetup.arena_for(1000, true)
 	var area := 0.0
 	for f in terrain:
 		if f.kind == kind:
-			area += PI * TerrainShape.AREA * f.r * f.r
+			area += TerrainShape.area(f, arena)
 	return area
 
 
@@ -187,8 +188,8 @@ func test_plain_ground_is_open_and_forest_ground_is_crowded() -> void:
 	var arena := BattleSetup.arena_for(1000, true)
 	for seed in range(1, 6):
 		T.ok(
-			_cover(_ground_terrain("plain", seed), arena) < 0.12,
-			"plain under 12 %% (seed %d)" % seed,
+			_cover(_ground_terrain("plain", seed), arena) < 0.2,
+			"plain under 20 %% (seed %d)" % seed,
 		)
 		var forest := _ground_terrain("forest", seed)
 		T.ok(_cover(forest, arena) > 0.18, "forest over 18 %% (seed %d)" % seed)
@@ -238,7 +239,7 @@ func test_the_cover_share_is_still_reached() -> void:
 			for seed in range(1, 4):
 				var got := _cover(_ground_terrain(ground, seed, units), arena)
 				T.ok(
-					got > want * 0.7 and got < want * 1.15,
+					got > want * 0.5 and got < want * 1.15,
 					"%s, %d units, seed %d: cover %.3f for a share of %.2f" % [ground, units, seed, got, want],
 				)
 
@@ -249,7 +250,7 @@ func test_a_forest_field_has_a_large_wood() -> void:
 		for f in _ground_terrain("forest", seed):
 			if f.kind == "forest":
 				big = maxf(big, f.r)
-		T.ok(big >= 20.0, "forest ground, seed %d: the largest wood is %.0f m across the middle" % [seed, big])
+		T.ok(big >= 70.0, "forest ground, seed %d: the largest wood is %.0f m across the middle" % [seed, big])
 
 
 func test_features_of_a_kind_clump() -> void:
