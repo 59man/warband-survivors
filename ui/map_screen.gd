@@ -598,7 +598,9 @@ func _panel_city() -> int:
 func _next_tip() -> void:
 	if _hero_overlay != null and _hero_overlay.visible:
 		return
-	for k: String in ["select_army", "march", "town", "end_turn"]:
+	for k: String in ["select_army", "march", "town", "end_turn", "converts"]:
+		if k == "converts" and c.converts_of(c.state.current) <= 0:
+			continue
 		if k == "town" and c.is_horde(c.state.current):
 			k = "camp" # a horde has no town
 		if not Settings.seen_tips.has(k):
@@ -1864,6 +1866,7 @@ func _place_pressed() -> void:
 	if where.is_empty():
 		return
 	var n := c.place_converts(where, c.converts_of(c.state.current))
+	Tips.done(self, "converts")
 	say("%d converts join as zealots." % n if n > 0 else "No place here takes them: stand in your own land with room for a regiment.")
 	refresh()
 	army_moved.emit()

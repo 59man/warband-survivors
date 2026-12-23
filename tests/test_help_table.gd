@@ -133,7 +133,8 @@ func test_the_first_help_page_shows_the_first_turns_with_pictures() -> void:
 		h.open()
 		T.ok(CampaignHelp.pages(kind)[0].begins_with("YOUR FIRST TURNS"), "page 1 of " + kind)
 		var pics := h._first.find_children("*", "TextureRect", true, false)
-		T.eq(pics.size(), 3, "three pictures and the hourglass, " + kind)
+		var converts: bool = CampaignData.economy(kind).get("converts", false)
+		T.eq(pics.size(), 4 if converts else 3, "a picture a step beside the hourglass, " + kind)
 		for p: TextureRect in pics:
 			T.ok(p.texture != null, "a picture is there, " + kind)
 		T.ok(h._first.visible and not h._body.visible, "the steps show on page 1")

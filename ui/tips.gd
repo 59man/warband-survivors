@@ -26,6 +26,10 @@ const TIPS := {
 		title = "End turn",
 		lines = ["Nothing left to do? End turn, bottom right. Then the other factions move."],
 	},
+	"converts": { # the Cult's (economy `converts`), once the pool holds some
+		title = "Converts",
+		lines = ["Beaten men and taken towns bring converts. Enough for a regiment? Place converts: it is free."],
+	},
 	"battle_camera": {
 		title = "Camera",
 		lines = ["The wheel zooms. Drag with the middle button to turn the camera."],

@@ -233,3 +233,22 @@ func test_a_tip_hides_under_the_pause_panel_and_comes_back() -> void:
 	T.ok(not b.hud.get_node("Tip").visible, "paused: hidden")
 	b.set_paused(false)
 	T.ok(b.hud.get_node("Tip").visible, "and back")
+
+
+## Playtest round 3 (2026-12): nothing told a new Cult player what the converts in the bar are for.
+func test_the_cult_is_told_of_converts_once_it_has_some() -> void:
+	Settings.tips = true
+	Settings.seen_tips = PackedStringArray(["select_army", "march", "town", "end_turn"])
+	var plan: Array[Dictionary] = [{ key = "cult", controller = "human", hero = "" }, { key = "dead", controller = "ai", hero = "" }]
+	var c := Campaign.from_state(Campaign.setup(5, "small", plan, "normal"))
+	var m := MapScreen.new()
+	vp.add_child(m)
+	m.size = Vector2(1280, 800)
+	m.open(c)
+	m.select_army(c.state.armies[0].id)
+	T.ok(m.get_node_or_null("Tip") == null, "none yet: no tip")
+	c.state.factions[0].converts = 60
+	m.refresh()
+	T.eq(m.get_node("Tip").get_meta(&"key"), "converts", "the tip comes with the first converts")
+	m._army_action("place_converts")
+	T.ok(Settings.seen_tips.has("converts"), "and is done when they are placed")
