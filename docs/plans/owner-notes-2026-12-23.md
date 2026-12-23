@@ -12,3 +12,5 @@ One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner no
   `docs/refs/owner/2026-12-23_card_panel_words_to_icons.png` ("41 of 60 men, morale 40%; Fighting, winning; wavering; charges;
   Steadfast on 25: +2 armour, x0.5 morale lost").
 - [ ] **5. Nobody can tell what a Horned Colossus counts as** (cavalry? a beast?), so nobody knows which bonuses apply to it.
+- [ ] **6. A selection takes whole regiments.** A box over a part of a regiment selected only the men inside it; it should
+  select all of them. Picture: `docs/refs/owner/2026-12-23_box_selects_part_of_a_regiment.png`.
