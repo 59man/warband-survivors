@@ -264,15 +264,14 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 		card.selected = d.get("selected", false)
 		card.group_number = d.get("group", 0) # the badge: 0 shows none
 		card.set_meta(&"band", d.get("band", -1))
-		card.tooltip_text = "%s: %d of %d men, morale %d%%" % [
-			d.get("name", ""),
-			d.get("men", 0),
-			d.get("full", 0),
-			roundi(d.get("morale", 1.0) * 100.0),
-		] + marks_text(d)
-		var spell := UnitStats.spell_words(d.get("key", "")) if GameData.UNITS.has(d.get("key", "")) else ""
-		if spell != "":
-			card.tooltip_text += "\n" + spell[0].to_upper() + spell.substr(1)
+		var men := "%d of %d men" % [d.get("men", 0), d.get("full", 0)]
+		if d.get("full", 0) == 1 and d.has("hp"): # a giant: one man, so how hurt he is
+			men = "%d of %d health" % [ceili(d.hp), roundi(d.max_hp)]
+		card.tooltip_text = "%s: %s, morale %d%%" % [d.get("name", ""), men, roundi(d.get("morale", 1.0) * 100.0)] + marks_text(d)
+		if GameData.UNITS.has(d.get("key", "")):
+			for words: String in [UnitStats.spell_words(d.key), UnitStats.role_words(d.key)]:
+				if words != "":
+					card.tooltip_text += "\n" + words[0].to_upper() + words.substr(1)
 		card.position = Vector2(reserved_left + MARGIN + r.position.x, r.position.y)
 		card.size = r.size
 		card.visible = true

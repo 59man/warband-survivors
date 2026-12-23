@@ -268,6 +268,23 @@ func test_cards_carry_order_marks() -> void:
 	T.eq(mark.call(), "hold", "with nobody to follow it holds") # playtest round 3: "Follows the Captain" in an army without a hero
 
 
+## Playtest round 3 (2026-12): a giant's card said "1 of 1 men" and not how hurt he was, nor what he is for.
+func test_a_giants_card_tells_his_health_and_his_use() -> void:
+	var bar := CommandBar.new()
+	vp.add_child(bar)
+	bar.set_deferred(&"size", Vector2(1280, 200))
+	await tree.process_frame
+	var cards: Array[Dictionary] = [
+		{ key = "colossus", name = "Horned Colossus", men = 1, full = 1, hp = 1179.5, max_hp = 1800.0 },
+		{ key = "brute", name = "Tusk Brute", men = 40, full = 60, hp = 900.0, max_hp = 1000.0 },
+	]
+	bar.refresh(cards)
+	var tip: String = bar._regs[0].tooltip_text
+	T.ok("1180 of 1800 health" in tip and "Hits 3 men at a blow, batters gates, too big for ladders" in tip, tip)
+	T.ok("40 of 60 men" in bar._regs[1].tooltip_text, bar._regs[1].tooltip_text)
+	bar.free()
+
+
 ## Owner 2026-12-22 (as in Total War): a card shows what its regiment is at, and whether it wins its melee.
 func test_a_card_takes_the_state_of_its_regiment() -> void:
 	var c := UnitCard.new()

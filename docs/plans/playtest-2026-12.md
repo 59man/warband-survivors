@@ -143,3 +143,4 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
   the models of their role (`piece` in `FACTION_BUILDINGS`), the graveyard has its own (`tools/blender/city.py --style dead`).
 - [x] The cards of an army without a hero said "Follows the Captain". They say "Holds its place", and "Follows the hero" with one.
 - [x] A defender's pointer on his own wall was a ladder, which reads as the besieger's. It shows steps now (`Cursors.ART.stairs`).
+- [x] A giant's card said "1 of 1 men": it tells his health, and what he is for, as the hiring cards do (`UnitStats.role_words`).
