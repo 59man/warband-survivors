@@ -94,6 +94,7 @@ Asked by the owner: how correct is every animation, and how sure is that judgeme
 | `gallop` | 75 % | medium | Good gather and stretch |
 | `engine_push`, `engine_wind`, `engine_ram` | 75 % | medium | Machines right; the crew hardly works |
 | `flinch_2`, `trot`, `rider_rear` | 80 % | medium | Good |
+| `giant_idle` | 75 % | medium | Slow sway, good |
 | `mount_idle`, `engine_fire` | 85 % | medium | Good |
 
 `engine_idle` was not drawn (almost no movement: arms by 2 degrees).
