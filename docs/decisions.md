@@ -1477,4 +1477,6 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   only: the troops still find their own way, and one regiment may take the other crossing.
 - **Turn report** (choice D of the playtest, built under the standing approval): a list at the top right when the map opens, only
   when there is something to tell; it never stops the game. It replaces the one gold line above the army panel.
+- **Forecast before a battle** (choice E): "If calculated: win 97 %, lose 10 to 20 men". It says what Auto-resolve would bring, not
+  what a fought battle brings; that depends on the player.
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.

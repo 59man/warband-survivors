@@ -366,6 +366,15 @@ func test_battle_options() -> void:
 	T.eq([list[0].kind, list[0].army, list[0].men], ["army", me, [60, 40]], "who fights whom")
 	T.ok(not c.start_option(list[0]).is_empty(), "the order starts the battle")
 	T.ok(is_equal_approx(c.odds(), list[0].odds), "the odds shown are the odds of the battle")
+	T.eq(c.forecast(), list[0].forecast, "and so is the forecast")
+	var f := c.forecast()
+	var inside := 0
+	for i in 40:
+		c.rng.seed = i
+		var r := AutoResolve.resolve(c._base_setup(1.0, Campaign.NO_CAP), c.rng)
+		var lost: int = r.losses[0].get("recruit", 0) + r.losses[0].get("spearman", 0) + r.losses[0].get("swordsman", 0)
+		inside += int(lost >= f.lost[0] and lost <= f.lost[1])
+	T.ok(inside >= 26, "most calculated battles land in the range told: %d of 40, %s" % [inside, f])
 	T.eq(c.battle_options(), [] as Array[Dictionary], "no list while a battle waits")
 	c.state.pending_battle = { }
 	T.eq(c.battle_options(), [] as Array[Dictionary], "an army that attacked is spent")

@@ -5,6 +5,7 @@ extends RefCounted
 ## Cities, armies and factions are addressed by index (cities, factions) or id (armies: armies_at returns ids).
 
 const NO_CELL := Vector2i(-1, -1) # no target
+const FORECASTS := 50 # throws of the dice behind forecast()
 
 var state: CampaignState
 var grid: MapGrid # the land cells built from state.map (never saved)
@@ -2791,11 +2792,34 @@ static func unit_value(key: String) -> int:
 ## with two human factions (or none) it is the attacker's. INF when the other side has no strength.
 func odds() -> float:
 	var st := _base_setup(1.0, NO_CAP)
-	var pb := state.pending_battle
-	var attacker := attacker_faction()
-	var mine := 1 if is_human(pb.defender_faction) and not is_human(attacker) else 0
+	var mine := _my_side()
 	var other := AutoResolve.side_strength(st, 1 - mine)
 	return INF if other <= 0.0 else AutoResolve.side_strength(st, mine) / other
+
+
+## The person's side of the pending battle (0 attacks): see odds.
+func _my_side() -> int:
+	return 1 if is_human(state.pending_battle.defender_faction) and not is_human(attacker_faction()) else 0
+
+
+## What calculating the pending battle would bring the person's side: {win (0 to 1), lost ([few, many] men, the middle 80 %)},
+## from FORECASTS throws of dice of its own, so asking changes nothing.
+func forecast() -> Dictionary:
+	var st := _base_setup(1.0, NO_CAP)
+	var mine := _my_side()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 1
+	var won := 0
+	var lost: Array[int] = []
+	for i in FORECASTS:
+		var r := AutoResolve.resolve(st, dice)
+		won += int(r.winner == mine)
+		var n := 0
+		for key: String in r.losses[mine]:
+			n += int(r.losses[mine][key]) if GameData.UNITS[key].cls != "hero" else 0
+		lost.append(n)
+	lost.sort()
+	return { win = float(won) / FORECASTS, lost = [lost[FORECASTS / 10], lost[FORECASTS - 1 - FORECASTS / 10]] }
 
 
 ## Calculates the pending battle (AutoResolve at size 1, the campaign's generator) and applies it.
@@ -2896,6 +2920,7 @@ func _try_battle(out: Array[Dictionary], kind: String, army: int, target: int, c
 			n += int(side[k])
 		men.append(n)
 	o.odds = c.odds()
+	o.forecast = c.forecast()
 	o.men = [men[mine], men[1 - mine]]
 	out.append(o)
 

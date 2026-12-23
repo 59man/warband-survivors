@@ -47,7 +47,7 @@ The recommendation comes first in each line.
   *Built 2026-12-23 (standing approval): a Withdraw button on the panel of your own attack. "Lay siege" there is
   not built: a walled town is besieged before the panel opens, an unwalled one is stormed at once.*
 - [x] D. **A turn report**: built, refilled, lost, seen, plundered; a click goes there. (C, N) Built 2026-12-23.
-- [ ] E. **Expected losses before a battle** instead of "51 % of the strength is yours". (C, N)
+- [x] E. **Expected losses before a battle** instead of "51 % of the strength is yours". (C, N) Built 2026-12-23.
 - [ ] F. **More than one man on a ladder**, and more ladders for a big army: 250 men wait under the wall. (B)
 - [ ] G. **Pointers and a light for ladders, gate and stairs**, as foes already have. (B)
 - [ ] H. **Start battles in command mode**; today Start switches to the Captain. (B)

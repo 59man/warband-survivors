@@ -280,6 +280,13 @@ func _chip(parent: Node, kind: String, count: String, tip: String, node_name: St
 	return h
 
 
+## "win 97 %, lose 10 to 20 men": what a calculated battle would bring (Campaign.forecast).
+static func forecast_text(f: Dictionary) -> String:
+	var few: int = f.lost[0]
+	var many: int = f.lost[1]
+	return "win %d%%, lose %s" % [roundi(f.win * 100.0), "%d men" % many if few == many else "%d to %d men" % [few, many]]
+
+
 ## Another faction's men as one sees them from afar: to the nearest ten below 200, to the nearest hundred above.
 static func rough(n: int) -> int:
 	var step := 10 if n < 200 else 100

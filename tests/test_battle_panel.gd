@@ -113,6 +113,7 @@ func test_the_balance_bar_is_the_odds() -> void:
 	T.near(sh[0], o / (1.0 + o), 0.001, "attackers' share of the strength")
 	T.near(sh[0] + sh[1], 1.0, 0.001, "two shares fill the bar")
 	T.ok(s.flow_x.visible and s.flow_a.text == "Fight", "Fight and Auto-resolve both stay")
+	T.ok(s._forecast.is_visible_in_tree() and "win " in s._forecast.text and " men" in s._forecast.text, "what calculating it would bring: " + s._forecast.text)
 
 
 ## The defender is the person: the bar still runs attacker (left) to defender (right).

@@ -55,6 +55,7 @@ var _side_heads: Array[Label] = []
 var _side_swatches: Array[ColorRect] = []
 var _side_cards: Array[HFlowContainer] = []
 var _balance_row: HBoxContainer
+var _forecast: Label # what calculating the battle would bring (Campaign.forecast)
 var _balance: TopBar.Balance
 var _menu: Control
 var _menu_centre: CenterContainer
@@ -405,6 +406,7 @@ func _show_battle_panel() -> void:
 	]
 	_balance.queue_redraw()
 	_balance_row.visible = true
+	_forecast.text = "If calculated: %s" % ArmyPanel.forecast_text(current.forecast())
 
 
 ## The cards of side `i` (0 attacks), in the order of GameData.UNITS.
@@ -762,6 +764,8 @@ func _build_flow() -> void:
 			_balance.custom_minimum_size = Vector2(0, 18)
 			_balance.mouse_filter = Control.MOUSE_FILTER_STOP # for its tooltip
 			_balance_row.add_child(_balance)
+			_forecast = UiTheme.label(_balance_row, "") # beside the bar: a line of its own pushed the buttons off a full panel
+			_forecast.name = "Forecast"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

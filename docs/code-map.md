@@ -178,3 +178,5 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
 - Turn report (2026-12-23): `ui/turn_report.gd` `TurnReport` lists `Campaign.take_news(f)` ({text, cell, icon} each; written with
   `Campaign._tell`): built, refilled, plundered, burnt, raided, besieged, lost, and foes in sight that were not when the
   faction's last turn ended (`seen` in the faction's block). `MapScreen.open` fills it; a click goes to the cell.
+- Forecast (2026-12-23): `Campaign.forecast()` calculates the pending battle 50 times with dice of its own: chance to win and
+  the middle 80 % of the person's losses. `ArmyPanel.forecast_text` words it, beside the strength bar and in the battle list's question.

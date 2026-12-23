@@ -665,7 +665,7 @@ func _ribbon_battle(o: Dictionary) -> void:
 	focus_on_cell(o.cell)
 	ask(
 		"%s?" % c.option_name(o),
-		"%d men against about %d, %d%% of the strength is yours." % [o.men[0], ArmyPanel.rough(o.men[1]), RealmRibbon.share(o.odds)],
+		"%d men against about %d. If calculated: %s." % [o.men[0], ArmyPanel.rough(o.men[1]), ArmyPanel.forecast_text(o.forecast)],
 		"Attack",
 		"Wait",
 		func() -> void:
