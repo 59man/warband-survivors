@@ -27,3 +27,4 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   **Ask him the clarification questions first, before any plan** (owner, 2026-12-23).
 - [ ] **13. New buttons and a new main menu:** "now it just bland standard rectangles"; look at Age of Empires II's menu of the early 2000s and
   at similar games. References: `docs/refs/menus/`. Mockups first, the owner picks one, then the plan.
+  Picked 2026-12-23: menu A (street with hanging signs), buttons 2 (oak board). Plan: `docs/plans/menu-and-buttons.md`.

@@ -7,9 +7,8 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 - **NOW (2026-12-23, late):** the owner's eleven notes of the day (`docs/plans/owner-notes-2026-12-23.md`) DONE and MERGED to main from
   `melee-2` + `--import`, owner task 47, numbers in `docs/decisions.md`. Self-check on `melee-2`: 1930 tests passed, 13 failed, one
   test file did not load; all were tests that the new rules outdated (pinned battles, stand-in renderers, the old sound picker), each
-  corrected and passing on its own, no second full run; 9 battles and 6 campaigns as before, step timing passes. NEXT, both wait for the owner's answers: note 13, new
-  main menu and buttons (mockups in `docs/refs/menus/mockups/`: menu A street or B iron panel, buttons 1 iron, 2 oak, 3 stone; pick A 1; then a
-  short plan and build), and note 12, redesign the town (four questions asked 2026-12-23: which town first, siege town shape, town screen,
+  corrected and passing on its own, no second full run; 9 battles and 6 campaigns as before, step timing passes. NOW: note 13, new main menu and buttons, owner picked menu A
+  (street) and oak buttons: `docs/plans/menu-and-buttons.md`, branch `menu-oak`. WAITS for the owner's answers: note 12, redesign the town (four questions asked 2026-12-23: which town first, siege town shape, town screen,
   factions; pick a on all four). Not heard by anyone: the new sounds. Not tried on the real desktop: Alt + right
   click. Do not run `gdscript-formatter` on whole old files: it flips them to its other layout and broke `battle_view.gd`. Merged worktrees `m2`, `p3fix`,
   `ptfix` can go. GitHub is at `8d4fbd5`, a push needs the owner's OK.
