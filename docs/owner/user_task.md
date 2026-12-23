@@ -24,8 +24,11 @@ next step, a new turn says where the gold went, formation buttons and card marks
 sends all the picked foot up it.
 
 What is a matter of taste is yours: the lines A to N in `docs/plans/playtest-2026-12.md`, the recommendation first in each.
-Write letters here (for example "A, C, F yes, M no"). Most wanted by the testers: A (something to buy on turns 1 to 3),
-C (a way back from an assault), D (a turn report) and F (more than one man on a ladder).
+Two are built already, because you said not to wait: A (a small purse hires part of a regiment: 20 levies for 400 gold on
+turn 1) and C (Withdraw beside Fight and Auto-resolve when the attack is yours). Say so if you want either one undone.
+
+For the rest write letters here (for example "D, F yes, M no"). Most wanted by the testers: D (a turn report) and F (more
+than one man on a ladder).
 
 Your answer:
 

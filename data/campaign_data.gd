@@ -11,6 +11,7 @@ const SAVE_OLDEST := 3
 const SAVE_LOADABLE := 10
 
 const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
+const HIRE_STEP := 10 # a regiment the purse is too small for is hired in part: this many men or a multiple
 const REFILL_SHARE := 0.25 # share of a regiment's full size refilled per round in a town that hires its key
 const CITY_INCOME := 50 # gold per owned city per turn
 ## Bones (phase 8 Part 2, the Dead's economy, design C): BONES_PER_MAN bones per fallen man of either side in a battle a

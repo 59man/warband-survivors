@@ -197,3 +197,21 @@ func test_a_mage_batch_needs_the_gold_of_the_batch() -> void:
 	T.eq(c.can_recruit(0, "lamp_sister"), "Not enough gold", "one gold short of a whole regiment (%d)" % price)
 	c.state.factions[0].gold = price
 	T.eq(c.can_recruit(0, "lamp_sister"), "", "%d is enough" % price)
+
+
+## Playtest A (2026-12): a purse too small for a regiment hires tens of it, at the same price a man; less than ten is no.
+func test_a_small_purse_hires_part_of_a_regiment() -> void:
+	var c := Campaign.create(1)
+	var price: int = GameData.UNITS.recruit.cost
+	var full := Regiments.size_of("recruit")
+	c.state.factions[0].gold = price * full
+	T.eq(c.hire_men(0, "recruit"), full, "enough: the whole regiment")
+	c.state.factions[0].gold = price * 25
+	T.eq(c.hire_men(0, "recruit"), 20, "for 25 men: 20")
+	var before: int = c.state.cities[0].garrison_regiments.size()
+	T.ok(not c.recruit(0, "recruit"), "a whole one is still too dear")
+	T.ok(c.recruit(0, "recruit", 20), "twenty are not")
+	T.eq(c.state.factions[0].gold, price * 5, "paid a man")
+	T.eq(c.state.cities[0].garrison_regiments.size(), before + 1, "one regiment more")
+	T.eq(c.state.cities[0].garrison_regiments[-1].men, 20, "of twenty men")
+	T.eq(c.hire_men(0, "recruit"), 0, "for five: none")

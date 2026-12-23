@@ -39,10 +39,13 @@ Most harmful first.
 
 The recommendation comes first in each line.
 
-- [ ] A. **Something to do on turns 1 to 3.** The cheapest regiment costs 1200, the treasury holds 400 and earns 90 a turn, so
+- [x] A. **Something to do on turns 1 to 3.** The cheapest regiment costs 1200, the treasury holds 400 and earns 90 a turn, so
   the first hire comes on about turn 9. Recommended: hire part of a regiment (10 men at a time). (C, N)
+  *Built 2026-12-23 (standing approval): a click hires as many tens of men as the gold pays for, 20 levies for 400 on turn 1.*
 - [ ] B. **An opening panel** with the goal, the rivals and the nearest unclaimed town, that town visible through the fog. (C, N)
-- [ ] C. **A way back from an assault**: "Withdraw" and "Lay siege" beside Fight and Auto-resolve. (C)
+- [x] C. **A way back from an assault**: "Withdraw" and "Lay siege" beside Fight and Auto-resolve. (C)
+  *Built 2026-12-23 (standing approval): a Withdraw button on the panel of your own attack. "Lay siege" there is
+  not built: a walled town is besieged before the panel opens, an unwalled one is stormed at once.*
 - [ ] D. **A turn report**: built, refilled, lost, seen, plundered; a click goes there. (C, N)
 - [ ] E. **Expected losses before a battle** instead of "51 % of the strength is yours". (C, N)
 - [ ] F. **More than one man on a ladder**, and more ladders for a big army: 250 men wait under the wall. (B)

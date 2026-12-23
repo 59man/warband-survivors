@@ -164,7 +164,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   left edge), `MapView.pick` counts the drawn figure and the town (`_figure_at`, `_town_at`, `skip` = the army being
   ordered), move keys pan the map, `Settings.map_range` (Range plate, action `map_range`) keeps the reach drawn.
 - Playtest fixes (2026-12-23): `ui/tips.gd` `done(parent, key)` (the player did it) and `clear(parent)` (a question opens), the
-  order of the first turn's tips in `MapScreen._next_tip`; `Campaign._tell` / `take_news` (kept in the faction's `news`, read
+  order of the first turn's tips in `MapScreen._next_tip`; `Campaign.hire_men` and `withdraw`; `Campaign._tell` / `take_news` (kept in the faction's `news`, read
   when the map opens); `ArmyPanel.rough`; `UiTheme.turns(n)`; `FitScroll.fixed` (help pages of one height);
   `CommandBar.shape_effect` / `marks_text` (words for formations and card marks, from `GameData.SHAPES`);
   `BattleHud._notice` (large words that fade); `BattleSim.climb` with `Battle.ladder_at` and the `climb` pointer;

@@ -1458,3 +1458,9 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   question.
 - **Troops of no faction:** pictures without colour; the player's blue belongs to the Humans only.
 - **Archers sent at a wall:** no change. They shot from where they stood: 2400 arrows and 18 kills in 75 s.
+- **Hiring in part (A):** a click hires a full regiment or, with less gold, the most tens of men it pays for
+  (`CampaignData.HIRE_STEP` 10, `Campaign.hire_men`), same price a man; the refill completes it. The computer still hires
+  whole regiments only.
+- **Withdraw (C):** a person may call off their own attack on the panel before the battle (`Campaign.withdraw`). The army
+  stays where it stands with no moves left, the order is dropped, a siege goes on. Not offered to the one attacked.
+- **Range wash:** cut along the land's diagonals, or the land showed through as square holes on hills.

@@ -34,6 +34,7 @@ var city_screen: CityScreen
 var story_panel: StoryPanel # a hero's story moment at the start of a turn (phase 9 Part 2 Task 6)
 var level_panel: LevelUpPanel # the level-up panel over the summary (phase D Part 2 Task 7)
 var flow_a: Button # the panel's first button: Fight, Continue or Main menu
+var flow_w: Button # Withdraw: a person's own attack, before the battle
 var flow_x: Button # its second button: Auto-resolve before a battle, hidden on the summary
 var menu_open := false
 var ui_sound: UiSound
@@ -575,6 +576,11 @@ func _fight() -> void:
 
 ## Auto-resolve: the battle is calculated, not played.
 ## Asks before the numbers settle a battle (the X key and the Auto-resolve plate); nothing can be taken back.
+func _withdraw() -> void:
+	if current.withdraw():
+		_advance()
+
+
 func _ask_auto_resolve() -> void:
 	_ask("Auto-resolve?", "The battle is settled by the numbers and you do not fight it.", "Auto-resolve", _auto_resolve)
 
@@ -763,6 +769,9 @@ func _build_flow() -> void:
 	flow_a.pressed.connect(_flow_a_pressed)
 	flow_x = UiTheme.button(row, "", Vector2(240, 52))
 	flow_x.pressed.connect(_ask_auto_resolve)
+	flow_w = UiTheme.button(row, "Withdraw", Vector2(240, 52))
+	flow_w.tooltip_text = "Call the attack off. Your army stays where it is and has no moves left this turn; a siege goes on."
+	flow_w.pressed.connect(_withdraw)
 
 
 ## `tone`: "" (a question: bare plate, blood heading), "victory" (iron plate, gold), "defeat" (blood plate, light text) or
@@ -802,6 +811,7 @@ func _show_flow(
 	flow_a.text = a_text
 	flow_x.text = x_text
 	flow_x.visible = x_text != ""
+	flow_w.visible = mode == "battle" and current.can_withdraw()
 	map.lock(true)
 	_flow.visible = true
 	flow_a.grab_focus()

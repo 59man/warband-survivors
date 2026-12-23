@@ -610,13 +610,13 @@ func _hires_in(kind: String, buildings: Dictionary, key: String) -> String:
 
 ## "" when one regiment of this troop may be hired here, else the reason: the buildings, then a bones faction's bones
 ## (its `bones` a man x the regiment, Campaign.bone_price) and its `binding` cap (its `bound` men plus the new ones), then
-## the gold.
-func can_recruit(city: int, key: String) -> String:
+## the gold. `men`: that many of them, 0 the full regiment.
+func can_recruit(city: int, key: String, men := 0) -> String:
 	var why := _hires(city, key)
 	if why != "":
 		return why
 	var c: Dictionary = state.cities[city]
-	var n := Regiments.size_of(key)
+	var n := men if men > 0 else Regiments.size_of(key)
 	var eco := CampaignData.economy(faction_kind(c.owner))
 	if eco.get("bones", false):
 		if bones(c.owner) < bone_price(key, n):
@@ -628,13 +628,32 @@ func can_recruit(city: int, key: String) -> String:
 	return ""
 
 
-## Hires one full regiment of `key` into the city's garrison at the hire price x its size (a bones faction pays its
-## `bones` a man as well).
-func recruit(city: int, key: String) -> bool:
-	if can_recruit(city, key) != "":
+## The men a click on `key` hires: a full regiment, or as many tens (CampaignData.HIRE_STEP) as the owner can pay now, so
+## that a small purse buys something too (playtest A, 2026-12); the refill completes it. 0: not even ten.
+func hire_men(city: int, key: String) -> int:
+	return _most_men(key, func(n: int) -> bool: return can_recruit(city, key, n) == "")
+
+
+## As hire_men, for a camp.
+func hire_men_camp(army: int, key: String) -> int:
+	return _most_men(key, func(n: int) -> bool: return can_recruit_camp(army, key, n) == "")
+
+
+static func _most_men(key: String, may: Callable) -> int:
+	var n := Regiments.size_of(key)
+	while n > 0 and not may.call(n):
+		@warning_ignore("integer_division")
+		n = (n - 1) / CampaignData.HIRE_STEP * CampaignData.HIRE_STEP
+	return n
+
+
+## Hires a regiment of `key` into the city's garrison at the hire price a man (a bones faction pays its `bones` a man as
+## well): a full one, or `men` of it.
+func recruit(city: int, key: String, men := 0) -> bool:
+	if can_recruit(city, key, men) != "":
 		return false
 	var c: Dictionary = state.cities[city]
-	var n := Regiments.size_of(key)
+	var n := men if men > 0 else Regiments.size_of(key)
 	state.factions[c.owner].gold -= GameData.UNITS[key].cost * n
 	if CampaignData.economy(faction_kind(c.owner)).get("bones", false):
 		state.factions[c.owner].bones = bones(c.owner) - bone_price(key, n)
@@ -788,7 +807,7 @@ func encamp(army: int) -> bool:
 
 ## "" when the camp may hire one regiment of `key`, else the reason: it must be encamped, its own building at the troop's
 ## level, room under the army's regiment limit, and the gold (a camp pays gold, as a town recruit; no bones).
-func can_recruit_camp(army: int, key: String) -> String:
+func can_recruit_camp(army: int, key: String, men := 0) -> String:
 	var i := army_index(army)
 	if i < 0:
 		return "No such army"
@@ -803,17 +822,18 @@ func can_recruit_camp(army: int, key: String) -> String:
 		return why
 	if a.regiments.size() >= CampaignData.ARMY_LIMIT:
 		return "The camp is full"
-	if state.factions[a.faction].gold < GameData.UNITS[key].cost * Regiments.size_of(key):
+	if state.factions[a.faction].gold < GameData.UNITS[key].cost * (men if men > 0 else Regiments.size_of(key)):
 		return "Not enough gold"
 	return ""
 
 
-## Hires one full regiment of `key` into the camp's army at the hire price (a camp pays gold, as a town recruit).
-func recruit_camp(army: int, key: String) -> bool:
-	if can_recruit_camp(army, key) != "":
+## Hires a regiment of `key` into the camp's army at the hire price (a camp pays gold, as a town recruit): a full one, or
+## `men` of it.
+func recruit_camp(army: int, key: String, men := 0) -> bool:
+	if can_recruit_camp(army, key, men) != "":
 		return false
 	var a: Dictionary = state.armies[army_index(army)]
-	var n := Regiments.size_of(key)
+	var n := men if men > 0 else Regiments.size_of(key)
 	state.factions[a.faction].gold -= GameData.UNITS[key].cost * n
 	a.regiments.append_array(state.new_regiments({ key: n }))
 	recruited[a.faction] = recruited.get(a.faction, 0) + n
@@ -1762,6 +1782,24 @@ func _queue_battle(pb: Dictionary) -> Dictionary:
 	if not is_human(pb.attacker_faction) and not is_human(pb.defender_faction):
 		auto_resolve()
 	return state.pending_battle
+
+
+## True while the pending battle is a person's own attack: they may still call it off.
+func can_withdraw() -> bool:
+	return not state.pending_battle.is_empty() and is_human(state.pending_battle.attacker_faction)
+
+
+## Calls the pending attack off before a man has fought (playtest C, 2026-12). The attackers keep their ground, a siege goes
+## on, and what the attack cost is spent: their moves this turn, a town's sally.
+func withdraw() -> bool:
+	if not can_withdraw():
+		return false
+	for id: int in state.pending_battle.attacker_armies:
+		var a: Dictionary = state.armies[army_index(id)]
+		a.target = NO_CELL # or the order would attack again next turn by itself
+		a.target_army = -1
+	state.pending_battle = { }
+	return true
 
 # ---- sieges ----
 

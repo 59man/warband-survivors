@@ -198,14 +198,21 @@ func _do_build(key: String) -> bool:
 	return c.start_build_camp(camp_army, key) if is_camp() else c.start_build(city, key)
 
 
-## "" when the place may hire `key`, else the reason: a town or a camp (Campaign.can_recruit_camp).
+## "" when the place may hire at least some men of `key`, else the reason: a town or a camp (Campaign.can_recruit_camp).
 func _can_recruit(key: String) -> String:
-	return c.can_recruit_camp(camp_army, key) if is_camp() else c.can_recruit(city, key)
+	var men := _hire_men(key)
+	return c.can_recruit_camp(camp_army, key, men) if is_camp() else c.can_recruit(city, key, men)
 
 
-## Hires one regiment of `key` (a town or a camp, Campaign.recruit_camp).
-func _do_recruit(key: String) -> bool:
-	return c.recruit_camp(camp_army, key) if is_camp() else c.recruit(city, key)
+## The men a click on `key` hires here (Campaign.hire_men); the full regiment when it can hire none, for the price shown.
+func _hire_men(key: String) -> int:
+	var n := c.hire_men_camp(camp_army, key) if is_camp() else c.hire_men(city, key)
+	return n if n > 0 else Regiments.size_of(key)
+
+
+## Hires `men` of `key` as one regiment (a town or a camp, Campaign.recruit_camp).
+func _do_recruit(key: String, men: int) -> bool:
+	return c.recruit_camp(camp_army, key, men) if is_camp() else c.recruit(city, key, men)
 
 
 func _building_set() -> Dictionary:
@@ -705,14 +712,15 @@ func _refresh_camp() -> void:
 	for key: String in _recruit:
 		var card: UnitCard = _recruit[key]
 		var reason := _can_recruit(key)
+		var men := _hire_men(key)
+		card.count_label().text = "+%d" % men
 		card.disabled = reason != ""
 		card.modulate = DIM if reason != "" else Color.WHITE
 		card.tooltip_text = "%s: %s" % [
 			GameData.UNITS[key].name,
 			reason
 			if reason != ""
-			else "hire a regiment of %d for %d g"
-					% [Regiments.size_of(key), GameData.UNITS[key].cost * Regiments.size_of(key)],
+			else "hire %s for %d g" % [_hired_words(key, men), GameData.UNITS[key].cost * men],
 		]
 
 
@@ -1349,8 +1357,9 @@ func _update_panel() -> void:
 	var army := _army_here()
 	for key: String in _recruit:
 		var card: UnitCard = _recruit[key]
-		var reason := c.can_recruit(city, key)
-		var batch := Regiments.size_of(key)
+		var reason := _can_recruit(key)
+		var batch := _hire_men(key)
+		card.count_label().text = "+%d" % batch
 		var price: int = GameData.UNITS[key].cost * batch
 		var bones: int = c.bone_price(key, batch) if _bones() >= 0 else -1 # the bones a regiment of it costs a bones faction
 		if bones <= 0:
@@ -1362,11 +1371,11 @@ func _update_panel() -> void:
 		if reason != "":
 			card.tooltip_text = "%s: %s" % [nm, reason]
 		elif bones >= 0:
-			card.tooltip_text = "Hire a regiment of %d %s for %d bones and %d g (no upkeep)" % [batch, nm, bones, price]
+			card.tooltip_text = "%s: hire %s for %d bones and %d g (no upkeep)" % [nm, _hired_words(key, batch), bones, price]
 		else:
 			card.tooltip_text = (
-				"Hire a regiment of %d %s for %d g (upkeep %.1f g a turn per ten)"
-				% [batch, nm, price, GameData.UNITS[key].get("upkeep", 0.0)]
+				"%s: hire %s for %d g (upkeep %.1f g a turn per ten)"
+				% [nm, _hired_words(key, batch), price, GameData.UNITS[key].get("upkeep", 0.0)]
 			)
 	var army_regs: Array = [] if army < 0 else c.state.armies[c.army_index(army)].regiments
 	_army_head.text = "Army here" if army >= 0 else "Army: none of yours stands here"
@@ -1495,10 +1504,16 @@ func _place_pressed() -> void:
 	refresh()
 
 
+func _hired_words(key: String, men: int) -> String:
+	var full := Regiments.size_of(key)
+	return "a regiment of %d" % full if men >= full else "%d men of a regiment of %d, the rest join turn by turn for gold" % [men, full]
+
+
 func _recruit_pressed(key: String) -> void:
 	var name: String = GameData.UNITS[key].name
-	if _do_recruit(key):
-		say("Hired %d %s." % [Regiments.size_of(key), name])
+	var men := _hire_men(key)
+	if _do_recruit(key, men):
+		say("Hired %d %s." % [men, name])
 	else:
 		say("%s: %s" % [name, _can_recruit(key)])
 	refresh()

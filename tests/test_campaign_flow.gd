@@ -393,3 +393,23 @@ func test_esc_opens_the_menu_over_the_level_up_panel() -> void:
 	T.ok(not s.menu_open, "Esc closed it again")
 	T.ok(s.level_panel.is_open(), "the pick is still waiting")
 	T.ok(s.level_panel.cards()[0].has_focus(), "and its first card has the focus")
+
+
+## Playtest C (2026-12): one's own attack can be called off before the battle; an attack on oneself cannot.
+func test_withdraw_calls_off_ones_own_attack() -> void:
+	var c := _field(60)
+	var s := _scene(c)
+	await tree.process_frame
+	T.ok(c.can_withdraw() and s.flow_w.visible, "offered to the attacker")
+	var ids: Array = c.state.pending_battle.attacker_armies.duplicate()
+	var men := Regiments.men(c.state.armies[c.army_index(ids[0])].regiments)
+	s.flow_w.pressed.emit()
+	await tree.process_frame
+	T.ok(c.state.pending_battle.is_empty() and not s._flow.visible, "back on the map, no battle")
+	var a: Dictionary = c.state.armies[c.army_index(ids[0])]
+	T.eq([Regiments.men(a.regiments), a.points, a.target_army], [men, 0.0, -1], "nobody lost, no moves left, no order to try again")
+	var d := _field(60)
+	d.state.pending_battle.attacker_faction = d.state.pending_battle.defender_faction
+	for f: Dictionary in d.state.factions:
+		f.controller = "ai"
+	T.ok(not d.can_withdraw() and not d.withdraw(), "not a person's attack")
