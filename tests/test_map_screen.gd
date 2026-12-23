@@ -295,9 +295,33 @@ func test_a_new_turn_tells_what_happened() -> void:
 	var before: int = 5000 + c.income(0) - c.upkeep(0)
 	c._new_round()
 	var m := _map(c)
-	T.ok("Market level 2 built." in m._msg.text, "the market: " + m._msg.text)
-	T.ok("men join your regiments: %d gold." % (before - c.state.factions[0].gold) in m._msg.text, "the refill and its price: " + m._msg.text)
-	T.eq(c.take_news(0), "", "told once")
+	var said := " ".join(m._report._rows.get_children().map(func(b: Button) -> String: return b.text))
+	T.ok(m._report.visible and "Market level 2 built." in said, "the market: " + said)
+	T.ok("men join your regiments: %d gold." % (before - c.state.factions[0].gold) in said, "the refill and its price: " + said)
+	T.eq(c.take_news(0), [], "told once")
+	m._focus_cell = Vector2i.ZERO
+	m._report._rows.get_children().filter(func(b: Button) -> bool: return "Market" in b.text)[0].pressed.emit()
+	T.eq(m._focus_cell, home.cell, "a click goes there")
+	c._claim(c.state.cities.find(home), 1)
+	m.open(c)
+	T.ok("is lost to" in m._report._rows.get_child(0).text, "a lost town is told")
+	m.open(c)
+	T.ok(not m._report.visible, "nothing new, no list")
+
+
+## A foe that came into sight since the last turn ended is told once; one seen before is not.
+func test_a_foe_in_sight_is_told() -> void:
+	var c := Campaign.create(1)
+	var mine: Dictionary = c.state.armies.filter(func(a: Dictionary) -> bool: return a.faction == 0)[0]
+	var foe := mine.duplicate(true)
+	foe.id = 999
+	foe.faction = 1
+	c.take_news(0)
+	c.state.factions[0].seen = c._foes_in_sight(0)
+	c.state.armies.append(foe)
+	T.eq(c.take_news(0).filter(func(n: Dictionary) -> bool: return n.icon == "eye").size(), 1, "it is new")
+	c.state.factions[0].seen = c._foes_in_sight(0)
+	T.eq(c.take_news(0), [], "seen before")
 
 
 func test_top_bar_and_income() -> void:

@@ -46,7 +46,7 @@ The recommendation comes first in each line.
 - [x] C. **A way back from an assault**: "Withdraw" and "Lay siege" beside Fight and Auto-resolve. (C)
   *Built 2026-12-23 (standing approval): a Withdraw button on the panel of your own attack. "Lay siege" there is
   not built: a walled town is besieged before the panel opens, an unwalled one is stormed at once.*
-- [ ] D. **A turn report**: built, refilled, lost, seen, plundered; a click goes there. (C, N)
+- [x] D. **A turn report**: built, refilled, lost, seen, plundered; a click goes there. (C, N) Built 2026-12-23.
 - [ ] E. **Expected losses before a battle** instead of "51 % of the strength is yours". (C, N)
 - [ ] F. **More than one man on a ladder**, and more ladders for a big army: 250 men wait under the wall. (B)
 - [ ] G. **Pointers and a light for ladders, gate and stairs**, as foes already have. (B)

@@ -122,6 +122,7 @@ var _arrows_cache: Array[PackedVector2Array] = []
 var _order_key: Array = [] # what _order_plan was searched for
 var _order_plan := { }
 var _ribbon: RealmRibbon
+var _report: TurnReport # what happened since the person last looked, a click goes there
 var _reach_key: Array = [] # what _reach_cache was flooded for
 var _reach_cache: Array[Vector2i] = []
 var _plates_cam := Transform3D() # the camera (and map size) the plates were last hung for
@@ -162,7 +163,9 @@ func open(camp: Campaign) -> void:
 		_rig.focus = c.grid.centre(_focus_cell)
 	refresh()
 	if c.is_human(c.state.current):
-		say(c.take_news(c.state.current))
+		_report.show_news(c.take_news(c.state.current))
+	else:
+		_report.hide()
 	_show_events()
 
 
@@ -787,6 +790,13 @@ func _build() -> void:
 	_ribbon.city_picked.connect(_ribbon_city)
 	_ribbon.battle_picked.connect(_ribbon_battle)
 	add_child(_ribbon)
+	_report = TurnReport.new()
+	_report.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_report.offset_right = -(EVENT_W + 8.0)
+	_report.offset_left = _report.offset_right - TurnReport.WIDTH
+	_report.offset_top = TOP_H + 12.0
+	_report.picked.connect(_jump_event)
+	add_child(_report)
 	# input timer
 	_hover_timer = Timer.new()
 	_hover_timer.one_shot = true

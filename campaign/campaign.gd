@@ -176,6 +176,9 @@ func _take_city(city: int, faction: int) -> void:
 ## City `city` passes to `faction`: a horde burns it (it never holds a town), any other faction takes it. The one place a
 ## town changes hands on an army entering it, in a siege win and in a battle result (phase 8 Part 3 Task 2).
 func _claim(city: int, faction: int) -> void:
+	var ct: Dictionary = state.cities[city]
+	if ct.owner >= 0 and ct.owner != faction:
+		_tell(ct.owner, "%s is lost to %s." % [map().nodes[ct.node].city, faction_name(faction)], ct.cell, "skull")
 	if is_horde(faction):
 		_burn(city, faction)
 	else:
@@ -195,7 +198,7 @@ func _burn(city: int, faction: int) -> void:
 		if CampaignData.economy(faction_kind(faction)).get("meat", false):
 			state.factions[faction].meat = meat(faction) + CampaignData.BURN_MEAT
 			spoils += " and %d meat" % CampaignData.BURN_MEAT
-		_tell(faction, "%s is burnt: %s. A horde holds no town." % [map().nodes[ct.node].city, spoils])
+		_tell(faction, "%s is burnt: %s. A horde holds no town." % [map().nodes[ct.node].city, spoils], ct.cell, "flame")
 	ct.owner = -1
 	ct.ruin = true
 	ct.buildings = { }
@@ -945,6 +948,7 @@ func raid(army: int) -> Dictionary:
 	state.factions[a.faction].gold += CampaignData.RAID_GOLD
 	state.factions[a.faction].meat = meat(a.faction) + CampaignData.RAID_MEAT
 	state.cities[city].raided_by = a.faction
+	_tell(state.cities[city].owner, "%s is raided by %s." % [map().nodes[state.cities[city].node].city, faction_name(a.faction)], state.cities[city].cell, "flame")
 	a.points = 0.0
 	return { army = a.id, city = city, gold = CampaignData.RAID_GOLD, meat = CampaignData.RAID_MEAT }
 
@@ -1013,19 +1017,32 @@ func refill(faction: int) -> void:
 			state.factions[faction].bones = bones(faction) - bone * men
 		reg.men += men
 	if joined > 0:
-		_tell(faction, "%d men join your regiments%s." % [joined, ": %d gold" % paid if paid > 0 else ""])
+		_tell(faction, "%d men join your regiments%s." % [joined, ": %d gold" % paid if paid > 0 else ""], NO_CELL, "up")
 
 
-## Notes something for faction `f` to read when it next looks at the map (take_news).
-func _tell(f: int, text: String) -> void:
-	state.factions[f].get_or_add("news", []).append(text)
+## Notes something for faction `f` to read when it next looks at the map (take_news): where it was (NO_CELL: nowhere) and its
+## symbol. Nobody (-1) is told nothing.
+func _tell(f: int, text: String, cell := NO_CELL, icon := "banner") -> void:
+	if f >= 0:
+		state.factions[f].get_or_add("news", []).append({ text = text, cell = cell, icon = icon })
 
 
-## What has happened to faction `f` since it last asked: built, refilled, plundered. Asking empties the list.
-func take_news(f: int) -> String:
+## What has happened to faction `f` since it last asked ({text, cell, icon} each): built, refilled, plundered, lost, besieged,
+## and the foes that came into sight since its last turn ended. Asking empties the list.
+func take_news(f: int) -> Array:
+	var known: Variant = state.factions[f].get("seen")
+	state.factions[f].erase("seen")
+	if known != null:
+		for id in _foes_in_sight(f):
+			if id not in known:
+				_tell(f, "In sight: %s, %s." % [army_name(id), faction_name(state.armies[army_index(id)].faction)], state.armies[army_index(id)].cell, "eye")
 	var news: Array = state.factions[f].get("news", [])
 	state.factions[f].erase("news")
-	return "  ".join(news)
+	return news.map(func(n: Variant) -> Dictionary: return n if n is Dictionary else { text = str(n), cell = NO_CELL, icon = "banner" }) # saves before 2026-12-23 hold plain lines
+
+
+func _foes_in_sight(f: int) -> Array:
+	return state.armies.filter(func(a: Dictionary) -> bool: return a.faction != f and sees_cell(f, a.cell)).map(func(a: Dictionary) -> int: return a.id)
 
 
 ## The index of regiment `rid` in `regs`, -1 if it is not there.
@@ -1741,6 +1758,7 @@ func _approach_city(a: Dictionary, cell: Vector2i, city: int, defenders: Array[i
 		ct.siege.men += Regiments.men(a.regiments)
 		return { kind = "siege_joined", city = city }
 	stats.sieges += 1
+	_tell(ct.owner, "%s is besieged by %s." % [map().nodes[ct.node].city, faction_name(a.faction)], ct.cell, "ladder")
 	ct.siege = {
 		faction = a.faction,
 		armies = [a.id],
@@ -2405,7 +2423,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			value += lost[1 - r.winner][key] * unit_value(key)
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
 		if value * CampaignData.LOOT_SHARE >= 1.0:
-			_tell(winner_faction, "Plunder: %d gold." % floori(value * CampaignData.LOOT_SHARE))
+			_tell(winner_faction, "Plunder: %d gold." % floori(value * CampaignData.LOOT_SHARE), NO_CELL, "sword")
 	var beaten_men := 0 # the beaten side's men lost: the winners' experience (Task 8: linear, not the squared strength)
 	if r.winner >= 0:
 		for key: String in lost[1 - r.winner]:
@@ -2888,6 +2906,10 @@ func _try_battle(out: Array[Dictionary], kind: String, army: int, target: int, c
 ## The current faction is done: its armies with nobody in them (no troops and no champion) disband.
 func end_turn() -> void:
 	_disband_empty(state.current)
+	if is_human(state.current):
+		state.factions[state.current].seen = _foes_in_sight(state.current)
+	else:
+		state.factions[state.current].erase("news") # nobody reads the computer's
 	state.current += 1
 
 
@@ -3367,7 +3389,7 @@ func _new_round() -> void:
 		if c.building.turns_left <= 0:
 			c.buildings[c.building.key] = c.buildings.get(c.building.key, 0) + 1
 			if c.owner >= 0:
-				_tell(c.owner, "%s: %s level %d built." % [map().nodes[c.node].city, CampaignData.building(kind, c.building.key).name, c.buildings[c.building.key]])
+				_tell(c.owner, "%s: %s level %d built." % [map().nodes[c.node].city, CampaignData.building(kind, c.building.key).name, c.buildings[c.building.key]], c.cell, "town")
 			if c.building.key == "wall": # a new gate at the new level's full strength
 				c.gate_hp = CampaignData.building(kind, "wall").gate_hp[c.buildings.wall]
 			c.building = { }
