@@ -5,8 +5,10 @@ extends Control
 
 var _close: Button
 var _body: Label
+const FIRST_PICTURE := 96.0 # px, a picture on the first page
 var _page := 0
 var _page_line: Label
+var _first: VBoxContainer # page 1, "Your first turns": a picture beside each step
 var _scroll: FitScroll
 var kind := "" # the building set the town pages describe (Campaign.kind_of; "" the base set). Phase 8 Part 1.
 
@@ -34,7 +36,13 @@ func _init(k := "") -> void:
 	_scroll.max_share = 0.62
 	_scroll.fixed = true # the buttons stay under the mouse from page to page
 	v.add_child(_scroll)
-	_body = UiTheme.label(_scroll, "", UiTheme.FONT)
+	var inner := VBoxContainer.new()
+	_scroll.add_child(inner)
+	_first = VBoxContainer.new()
+	_first.add_theme_constant_override("separation", 14)
+	inner.add_child(_first)
+	_fill_first()
+	_body = UiTheme.label(inner, "", UiTheme.FONT)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size.x = 1100
 	UiTheme.label(v, footer(), UiTheme.FONT, UiTheme.INK_DIM)
@@ -58,6 +66,8 @@ func page() -> int:
 func show_page(i: int, step := false) -> void:
 	_page = posmod(_page + i if step else i, pages(kind).size())
 	_body.text = pages(kind)[_page]
+	_first.visible = _page == 0
+	_body.visible = _page > 0
 	_scroll.scroll_vertical = 0
 	_page_line.text = "Page %d / %d" % [_page + 1, pages(kind).size()]
 
@@ -88,6 +98,47 @@ func _unhandled_input(e: InputEvent) -> void:
 ## The help is eight pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps, the heroes in the field, the seasons and weather), each
 ## short enough for the panel at 1280x800. Keyboard keys and the mouse only (the pad comes in phase 11), built from the
 ## InputMap so it follows the bindings.
+## The steps of the first turns: the map's own first tips (Tips.TIPS), so the two never differ.
+static func _first_steps(kind: String) -> Array[String]:
+	return ["select_army", "march", "camp" if CampaignData.economy(kind).get("horde", false) else "town", "end_turn"]
+
+
+static func _first_page(kind: String) -> String:
+	var t := "YOUR FIRST TURNS\n"
+	for k in _first_steps(kind):
+		t += "%s: %s\n" % [Tips.TIPS[k].title, " ".join(PackedStringArray(Tips.TIPS[k].lines))]
+	return t
+
+
+## A row per step: its hero, a first recruit, the keep (a horde's second recruit) or the hourglass, then title and words.
+func _fill_first() -> void:
+	UiTheme.label(_first, "YOUR FIRST TURNS", UiTheme.FONT)
+	var f: Dictionary = GameData.FACTIONS[kind if kind != "" else "humans"]
+	for k in _first_steps(kind):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 20)
+		_first.add_child(row)
+		if k == "end_turn":
+			row.add_child(Ink.Symbol.new("hourglass", UiTheme.INK, FIRST_PICTURE))
+		else:
+			var pic := CityScreen.picture_rect(FIRST_PICTURE)
+			match k:
+				"select_army":
+					pic.texture = UnitCard.portrait_of(f.heroes[0])
+				"march":
+					pic.texture = UnitCard.portrait_of(f.recruits[0][0])
+				"camp":
+					pic.texture = UnitCard.portrait_of(f.recruits[1][0])
+				_:
+					pic.texture = CityScreen.picture("keep", 1, kind)
+			row.add_child(pic)
+		var words := VBoxContainer.new()
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(words)
+		UiTheme.label(words, Tips.TIPS[k].title, UiTheme.FONT + 4)
+		UiTheme.label(words, " ".join(PackedStringArray(Tips.TIPS[k].lines)), UiTheme.FONT)
+
+
 static func pages(kind := "") -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
@@ -227,6 +278,7 @@ static func pages(kind := "") -> Array[String]:
 	if CampaignData.economy(kind).get("horde", false): # a faction that holds no towns plays by its own rules (phase 8 Part 3)
 		horde = _horde_page(kind)
 	var out: Array[String] = [
+		_first_page(kind).strip_edges(),
 		map.strip_edges(),
 		fog.strip_edges(),
 		sieges.strip_edges(),

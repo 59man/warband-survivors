@@ -125,6 +125,23 @@ func test_the_campaign_help_has_pages_that_fit() -> void:
 	T.eq(h.page(), 0, "next wraps round")
 
 
+## Playtest choice N (2026-12): page 1 is "Your first turns", each step with its picture, for every faction.
+func test_the_first_help_page_shows_the_first_turns_with_pictures() -> void:
+	for kind: String in GameData.FACTIONS:
+		var h := CampaignHelp.new(kind)
+		vp.add_child(h)
+		h.open()
+		T.ok(CampaignHelp.pages(kind)[0].begins_with("YOUR FIRST TURNS"), "page 1 of " + kind)
+		var pics := h._first.find_children("*", "TextureRect", true, false)
+		T.eq(pics.size(), 3, "three pictures and the hourglass, " + kind)
+		for p: TextureRect in pics:
+			T.ok(p.texture != null, "a picture is there, " + kind)
+		T.ok(h._first.visible and not h._body.visible, "the steps show on page 1")
+		h.show_page(1)
+		T.ok(h._body.visible and not h._first.visible, "the text on the others")
+		h.free()
+
+
 ## Phase D Task 9: the map help names the movement points and every ground cost from CampaignData (never hard-coded), and
 ## the three fog states (never seen, seen before, in sight).
 func test_the_campaign_help_names_the_ground_costs_and_the_three_fog_states() -> void:
