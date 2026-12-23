@@ -10,8 +10,9 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   game; the code before the branch fails them the same way at that moment, and the branch changes nothing in `sim/` or `data/`. Run
   the two again on a quiet machine. Also fixed: tests wrote over the owner's autosave; the options screen did not fill the window.
   NEXT: note 12, redesign the town, waits for the owner's answers (four questions: which town first, siege town shape, town screen,
-  factions; pick a on all four; a scene must be logical as a place). F1 to F4 stay Hold, Follow, Charge, Halt. A push to GitHub needs the owner's
-  OK (ask whether the three reference screenshots of other games in `docs/refs/menus/` go along). Merged worktrees `m2`, `p3fix`, `ptfix`, `menu` can go.
+  factions; pick a on all four; a scene must be logical as a place). F1 to F4 stay Hold, Follow, Charge, Halt. PUSHED to GitHub 2026-12-23
+  with the owner's OK, without the three screenshots of other games (the unpushed commits were rewritten; the old ones are in the local branch
+  `backup/main-with-reference-shots`, never push that one, nor merge `menu-oak`'s old commits). The next push needs his OK again. Merged worktrees `m2`, `p3fix`, `ptfix`, `menu` can go.
 - **WAS (2026-12-23, late):** the owner's eleven notes of the day (`docs/plans/owner-notes-2026-12-23.md`) DONE and MERGED to main from
   `melee-2` + `--import`, owner task 47, numbers in `docs/decisions.md`. Self-check on `melee-2`: 1930 tests passed, 13 failed, one
   test file did not load; all were tests that the new rules outdated (pinned battles, stand-in renderers, the old sound picker), each

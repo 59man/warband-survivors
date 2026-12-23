@@ -52,6 +52,8 @@ What NOT to keep: the owner's examples of menus with too much text and clutter, 
 
 ## menus/ (main menus of about 1995 to 2002, looked up 2026-12-23 for the menu and button redesign, note 13)
 
+The three screenshots of other games are only on the owner's computer, not in this public repository (owner, 2026-12-23).
+
 - `age_of_empires2_conquerors_menu.jpg`: the Conquerors menu (2000) as drawn in the HD Edition; from the Steam Workshop item
   "The Conquerors (AoC) Main Menu Art" (id 559631095). The menu is a place, a street at night: each choice is a thing that hangs in
   it (a shield, a book, a map) with a wooden name board, and Exit is a signpost.
