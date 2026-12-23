@@ -130,7 +130,7 @@ var _fx_expired: Array[String] = [] # _fx_step's scratch
 var _fx_units: Array[SimUnit] = [] # the units that carry a timed effect, in id order (apply_effect, _fx_step)
 var _summons: Array[Dictionary] = [] # troops called this step, {key, side, pos, by, cast}: they arrive at the start of the next (_spawn_summons)
 var _casts := 0 # summon casts so far: the troops of one cast are one band (_spawn_summons)
-var _summon_band := { } # caster id to the band its called troops join while one of them stands (_spawn_summons)
+var _summon_band := { } # the caster's regiment (_caller) to the band its called troops join while one of them stands (_spawn_summons)
 var _summoned_alive := 0 # living summoned troops; while any live, _vanish_summons looks every step
 var _raises: Array[Dictionary] = [] # men rising this battle, {key, side, rk, pos, at}: they arrive at `at` s (_spawn_raises)
 var _raise_band := { } # raiser key (_raiser_key) to the band its risen men join while one of them stands (_spawn_raised)
@@ -620,6 +620,29 @@ func climb(side: int, ids: Array[int], k: int) -> bool:
 		_take_ladder_place(units[id], k)
 	_orders_dirty = true
 	return true
+
+
+## The ladder band `b` of `side` goes up when more than half its men are on that way: the one most of them still wait at, -2
+## when nobody waits any more; -1 for a band that is not climbing. (Its `target` may be the gate all the while: a charge has one.)
+func ladder_of(side: int, b: int) -> int:
+	var waiting := { }
+	var up := 0
+	var men := 0
+	for u in units:
+		if u.dead or u.side != side or u.band != b:
+			continue
+		men += 1
+		if u.column >= 0:
+			waiting[u.column] = waiting.get(u.column, 0) + 1
+		if u.column >= 0 or _wall[u.id] != 0 or u.went_down:
+			up += 1
+	if up * 2 <= men:
+		return -1
+	var best := -2
+	for k: int in waiting:
+		if best < 0 or waiting[k] > waiting[best]:
+			best = k
+	return best
 
 
 ## Phase D2 Task 9 (Shift / Alt / Ctrl + right button): the whole bands of `ids` walk `points` in order, each a HOLD at the
@@ -3863,22 +3886,29 @@ func _cast_summon(u: SimUnit, sp: Dictionary) -> bool:
 	return true
 
 
-## The troops called in the last step take the field, in the order they were called (casters in id order). A caster's
-## troops are one band (a regiment of the summoned, phase E Ruling 2), charging: they join its band while one of that
-## band stands and it is steady, else a new one (phase E Task 11: a band per cast gave every fiend its own regiment, and more regiments win).
+## The troops called in the last step take the field, in the order they were called (casters in id order). The troops
+## one regiment of casters calls are one band (a regiment of the summoned, phase E Ruling 2; a caster in no band calls his
+## own), charging: they join its band while one of that band stands and it is steady, else a new one (phase E Task 11: a band
+## per cast gave every fiend its own regiment, and more regiments win; playtest round 2: a band per caster gave a card for each).
 func _spawn_summons() -> void:
 	var cast := -1
 	var b := -1
 	for c in _summons:
 		if c.cast != cast:
 			cast = c.cast
-			b = _summon_band.get(c.by, -1)
+			var caller := _caller(c.by)
+			b = _summon_band.get(caller, -1)
 			if b < 0 or not _band_stands(c.side, b) or sides[c.side].bands[b].state != Morale.STEADY:
 				var f: Vector2 = units[c.by].facing if c.by >= 0 else sides[c.side].facing
 				b = _new_band(c.side, c.key, -1, Order.CHARGE, c.pos, f, Formations.rank_width(1))
-				_summon_band[c.by] = b
+				_summon_band[caller] = b
 		spawn(c.key, c.side, c.pos, b).summoner = c.by
 	_summons.clear()
+
+
+## Whose called troops stand together: the band_key of unit `id`'s band; -1 - id for a unit in none.
+func _caller(id: int) -> int:
+	return band_key(units[id]) if id >= 0 and units[id].band >= 0 else -1 - id
 
 
 # ---------- fear and the raised (phase 8 Part 2) ----------

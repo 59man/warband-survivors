@@ -1469,3 +1469,7 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
 - **Weather on the map:** round banks with frayed outlines (`map_weather.gdshader`), each 1.3 times its region; the rule still
   counts by square regions.
 - **Battle list and question:** the foe's men are rounded there too, as on the map.
+- **Called troops, one regiment per calling regiment (round 2):** was one per caster, so eight cards of one or two creatures
+  stood on the bar. `mage_check` before and after: Call Fiends 5/5 to 4/5 wins, Bind Horror 5/5 to 3/5 (target 3 or 4).
+- **Both minimaps run y down the picture,** as the 3D view does; y up showed the field and the campaign map as in a mirror.
+- **The regiment under the pointer** shows its name and living men beside the pointer, foes included (its men are in sight).

@@ -257,7 +257,10 @@ func test_an_order_on_a_ladder_sends_them_all_up_it() -> void:
 	var inf := s.group_ids(0, "inf")
 	T.ok(not s.climb(0, inf, 9), "no such ladder")
 	T.ok(not s.climb(1, s.group_ids(1, "inf"), 0), "not the defender")
+	var band: int = s.units[inf[0]].band
+	T.eq(s.ladder_of(0, band), -1, "not climbing yet")
 	T.ok(s.climb(0, inf, 1), "taken")
+	T.eq(s.ladder_of(0, band), 1, "its line goes to that ladder")
 	T.eq(inf.filter(func(id: int) -> bool: return s.units[id].column == 1).size(), inf.size(), "all wait at the second ladder")
 	var at_gate := 0
 	var up := { }

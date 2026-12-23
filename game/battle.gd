@@ -1360,7 +1360,7 @@ func _slow_tick() -> void:
 
 
 ## The line each selected regiment still walks (its anchor, then the points of its route), and a red one to the foe it was
-## sent at; none for one without either.
+## sent at, or the ladder it climbs; none for one without either.
 func _show_route() -> void:
 	var lines: Array[PackedVector2Array] = []
 	var attacks: Array[PackedVector2Array] = []
@@ -1371,6 +1371,11 @@ func _show_route() -> void:
 			if u.dead or seen.has(u.band):
 				continue
 			seen[u.band] = true
+			var ladder := sim.ladder_of(human, u.band) if sim.kind == "siege" and u.band >= 0 else -1
+			if ladder != -1: # up the wall, not at the gate its charge has for a target
+				if ladder >= 0:
+					attacks.append(PackedVector2Array([sim.sides[human].bands[u.band].anchor, sim.ladder_spots[ladder]]))
+				continue
 			var way := sim.route_of(human, [id])
 			if not way.is_empty():
 				var line := PackedVector2Array([sim.sides[human].bands[u.band].anchor])

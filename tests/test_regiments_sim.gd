@@ -381,6 +381,17 @@ func test_summon_makes_one_band() -> void:
 	T.eq(s.sides[0].bands.size(), before + 1, "one cast, one new band")
 
 
+## Playtest round 2 (2026-12): a band per caster put eight cards of one or two creatures on the bar.
+func test_one_regiment_of_casters_calls_one_band() -> void:
+	var s := battle({ spearman = 4 })
+	var casters := members(s, 0)
+	var before := s.sides[0].bands.size()
+	for i in casters.size():
+		s._summons.append({ key = "ash_fiend", side = 0, pos = casters[i].pos + Vector2(3, 0), by = casters[i].id, cast = i })
+	s._spawn_summons()
+	T.eq(s.sides[0].bands.size(), before + 1, "four casters of one regiment, four casts, one band")
+
+
 func test_same_seed_same_hash() -> void:
 	var a := BattleSim.new(Presets.make("field", 4, 0.3))
 	var b := BattleSim.new(Presets.make("field", 4, 0.3))
