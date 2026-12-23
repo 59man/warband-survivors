@@ -81,3 +81,10 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   arrows and bolts share), and the one in his hand never leaves it: the hand is not empty after the throw. Recommendation: the same bone-tipped
   javelin in the hand, in the quivers, in the air and stuck in the ground; the hand empty from the moment it is let go until he has drawn the
   next one from the quiver (the clip `rider_throw` already reaches back for it). Goes well with notes 18 and 19.
+- [ ] **25. In a siege, mark the place where one must stand to take the fort: a circle or square on the ground, made as a flag.** Looked up: the place exists and is
+  a circle, the yard before the keep (`BattleSim.keep`, position and radius). Attackers of one side who stand in it alone for 10 s
+  (`GameData.KEEP_TAKE_TIME`) take the town; one defender in it sets the clock back to 0. Nothing on the field shows it: the player only reads
+  it in the help, and in a line of small text at the top once the clock runs. Recommendation: a ring on the ground exactly as wide as the yard with a tall
+  flagpole in its middle, in the defender's colour; while attackers hold it alone the defender's flag sinks and theirs rises over the 10 s, and
+  the ring fills; when both sides stand in it, it flashes as contested. The flag also on the minimap, and seen from outside the wall.
+  Belongs to the town redesign (note 12): plan the square and its flag together.
