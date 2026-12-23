@@ -49,6 +49,9 @@ const REED_COLOUR := Color("#7b7448")
 const REED_AREA := 5.0 # m2 of marsh per reed tuft
 const SUN_COLOUR := Color("#dcd6cc") # a pale, low evening sun against the cold sky (phase 10 Part 4)
 const SUN_ENERGY := 1.5
+const FILL_COLOUR := Color("#aab4c4") # cold, as the sky
+const FILL_ROTATION := Vector3(-15.0, -90.0, 0.0) # degrees: onto the side of a town wall that attackers see, low, so the ground stays dark
+const FILL_ENERGY := 1.2 # a second light, without shadows: a wall between the sun and the camera is not black
 const SHADOW_DISTANCE := 220.0 # metres from the camera; the farthest zoom-out is 140
 const SUN_ROTATION := Vector3(-33.0, 35.0, 0.0) # degrees, low so shadows run long
 const SKY_TOP := Color("#4a5260")
@@ -154,6 +157,7 @@ var river_nodes: Array[Node3D] = []
 
 var weather_fx: WeatherFx ## the weather's look, null until set_weather
 var _sun: DirectionalLight3D
+var _fill: DirectionalLight3D
 var _env: Environment
 var _sim: BattleSim
 var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
@@ -1468,6 +1472,14 @@ func apply_graphics() -> void:
 func _build_atmosphere() -> void:
 	var sun := DirectionalLight3D.new()
 	_sun = sun
+	_fill = DirectionalLight3D.new()
+	_fill.name = "Fill"
+	_fill.rotation_degrees = FILL_ROTATION
+	_fill.light_color = FILL_COLOUR
+	_fill.light_energy = FILL_ENERGY
+	_fill.light_specular = 0.0
+	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY # no second sun in the sky
+	add_child(_fill)
 	sun.name = "Sun"
 	sun.rotation_degrees = SUN_ROTATION
 	sun.light_color = SUN_COLOUR
@@ -1509,6 +1521,7 @@ func set_weather(camera: Camera3D) -> void:
 	weather_fx.name = "Weather"
 	add_child(weather_fx)
 	weather_fx.setup(_sim.weather_key, _env, _sun, camera)
+	_fill.light_energy *= _sun.light_energy / SUN_ENERGY # as much darker as the sun
 
 # --- terrain ---------------------------------------------------------------------------------------------------------
 

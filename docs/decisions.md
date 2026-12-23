@@ -1483,4 +1483,6 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   Captain's card reads "Fights by himself" (choice M, was "Auto").
 - **Names on the cards one buys from** (choice J): in place of the bar, which said nothing there; the number bought stands in the corner.
   Names are 14 interface units, the one text under the 18 of the smallest-text rule. The Humans' first troop is the "Levy" (key `recruit`).
+- **A second, weak light in battle** (choice K) shines from the attackers' side without shadows, so men under a wall are not black.
+  Bad weather dims it as much as the sun.
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.

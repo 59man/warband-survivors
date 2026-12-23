@@ -53,7 +53,7 @@ The recommendation comes first in each line.
 - [x] H. **Start battles in command mode**; today Start switches to the Captain. (B) Built 2026-12-23.
 - [ ] I. **One result screen** with plunder, income and experience, not two; on a defeat, who fled and who died. (C, N)
 - [x] J. **Names under the unit cards** when hiring and in quick battle, and "Levy" instead of "Recruit". (C, N) Built 2026-12-23.
-- [ ] K. **Lighter walls on the shaded side** in a siege: men at the gate vanish in black. (B)
+- [x] K. **Lighter walls on the shaded side** in a siege: men at the gate vanish in black. (B) Built 2026-12-23.
 - [ ] L. **Wall defenders in one rank at the outer parapet**, a second behind it; now half of them face the town. (B)
 - [x] M. "Auto" under the Captain sounds like "play for me"; better "Fights by himself". (N) Built 2026-12-23.
 - [ ] N. "Your first turns" as page 1 of Help, with pictures. (N)
