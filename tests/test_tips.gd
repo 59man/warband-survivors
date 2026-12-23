@@ -206,6 +206,14 @@ func test_a_question_answered_no_brings_the_tip_back() -> void:
 	m._confirm.no.pressed.emit()
 	await tree.process_frame
 	T.ok(m.get_node_or_null("Tip") != null, "back after No")
+	m.select_army(m.c.state.armies[0].id)
+	m._open_hero_panel()
+	m.refresh()
+	await tree.process_frame
+	T.ok(m.get_node_or_null("Tip") == null, "not over the hero panel")
+	m._hero_overlay.visible = false
+	await tree.process_frame
+	T.ok(m.get_node_or_null("Tip") != null, "back after it")
 
 
 func test_a_tip_hides_under_the_pause_panel_and_comes_back() -> void:

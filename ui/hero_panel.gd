@@ -430,6 +430,7 @@ func _fill_skills(rec: Dictionary) -> void:
 	for i in kinds.size():
 		var sym := Ink.Symbol.new(kinds[i], Ink.INK, ICON)
 		sym.tooltip_text = tooltips[i]
+		sym.mouse_filter = Control.MOUSE_FILTER_STOP # a symbol lets the mouse through, and its tooltip never showed
 		_skills.add_child(sym)
 	_skills.visible = not kinds.is_empty()
 

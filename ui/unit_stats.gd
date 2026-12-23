@@ -89,8 +89,10 @@ func _init() -> void:
 ## rows for a siege troop; "Tier" and "Kind" (its subclass) follow the Class row. The formation row is there for a type
 ## that stands in a band.
 static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -1.0) -> Array:
-	var u := SimUnit.from_data(key, side, Vector2.ZERO, 0)
-	sim.apply_weather(u) # the troop as it fights in this battle's weather
+	var u: SimUnit = sim.sides[side].hero if side < sim.sides.size() else null
+	if u == null or u.key != key: # else the hero himself, with what his level, skills and gear give
+		u = SimUnit.from_data(key, side, Vector2.ZERO, 0)
+		sim.apply_weather(u) # the troop as it fights in this battle's weather
 	var smithy: int = sim.sides[side].smithy if not u.structure and side < sim.sides.size() else 0
 	var alive := 0
 	var total := 0
@@ -132,7 +134,7 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 		out.append(["Morale", str(roundi(u.max_morale)) + (", crumbles" if u.breaks == "crumble" else ""), "flame"])
 	if not casts:
 		out.append(["Charge", "x" + _n(u.charge) if u.charge > 1.0 else "none", "charge"])
-	out.append(["Class", GameData.GROUP_NAMES.get(u.cls, "Captain" if u.cls == "hero" else u.cls.capitalize()), "crown" if u.cls == "hero" else "helm"])
+	out.append(["Class", GameData.GROUP_NAMES.get(u.cls, "Hero" if u.cls == "hero" else u.cls.capitalize()), "crown" if u.cls == "hero" else "helm"])
 	var d: Dictionary = GameData.UNITS[key]
 	if d.has("tier"):
 		out.append(["Tier", "%d, %s" % [d.tier, "called" if d.get("summoned", false) else "hired" if d.tier == 1 else "promoted"], "banner"])
@@ -238,7 +240,7 @@ func show_cards(troop: String, side: int, picked: int, captain_side: int, sim: B
 		captain_side = -1
 	var cards: Array = [] # [key, rows, colour], the Captain first
 	if captain_side >= 0:
-		cards.append(["hero", rows("hero", captain_side, sim, -1, hero.hp), colour])
+		cards.append([hero.key, rows(hero.key, captain_side, sim, -1, hero.hp), colour])
 	if troop != "":
 		cards.append([troop, rows(troop, side, sim, picked, troop_hp), colour])
 	if cards.is_empty():
@@ -267,7 +269,7 @@ func hide_cards() -> void:
 	_captain_side = -1
 
 
-## The keys of the shown cards, left to right ("hero" for the Captain's, first).
+## The keys of the shown cards, left to right (the hero's first).
 func keys() -> Array[String]:
 	return _keys
 

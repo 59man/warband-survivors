@@ -335,7 +335,7 @@ func build_ui() -> void:
 	col.add_theme_constant_override("separation", 6)
 	margin.add_child(col)
 	var scroll := FitScroll.new() # the two sides scroll when a big interface size makes them taller than the screen
-	scroll.max_share = 0.72
+	scroll.max_share = 0.78
 	col.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)

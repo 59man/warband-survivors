@@ -584,6 +584,8 @@ func _panel_city() -> int:
 
 ## The first turn's tips, one at a time and always the next thing to do: pick the army, march, build, end the turn.
 func _next_tip() -> void:
+	if _hero_overlay != null and _hero_overlay.visible:
+		return
 	for k: String in ["select_army", "march", "town", "end_turn"]:
 		if k == "town" and c.is_horde(c.state.current):
 			k = "camp" # a horde has no town
@@ -984,6 +986,13 @@ func _build_hero_overlay() -> void:
 	_hero_overlay.name = "HeroOverlay"
 	_hero_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hero_overlay.visible = false
+	_hero_overlay.visibility_changed.connect( # no tip over the hero panel; it comes back after it
+		func() -> void:
+			if _hero_overlay.visible:
+				Tips.clear(self)
+			elif c != null and is_visible_in_tree() and not _locked:
+				_next_tip()
+	)
 	add_child(_hero_overlay)
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.5)

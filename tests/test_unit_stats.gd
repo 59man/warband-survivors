@@ -149,7 +149,16 @@ func test_hero_rows() -> void:
 	var rows := UnitStats.rows("hero", 0, _sim())
 	var d: Dictionary = GameData.UNITS.hero
 	T.eq(_row(rows, "Health"), str(roundi(GameData.hp_of(d))), "hero health")
-	T.eq(_row(rows, "Class"), "Captain", "hero class")
+	T.eq(_row(rows, "Class"), "Hero", "hero class")
+	# Playtest round 2 (2026-12): a Veil Mother stood on the card as "Captain" with the Captain's health.
+	var sim := _sim()
+	sim.sides[0].hero.key = "veil_mother"
+	sim.sides[0].hero.max_hp = 4080.0
+	var card := UnitStats.new()
+	card.show_cards("", 0, -1, 0, sim, Color.RED)
+	T.eq(card.keys(), ["veil_mother"], "her own card")
+	T.eq(_row(UnitStats.rows("veil_mother", 0, sim), "Health"), "4080", "her own full health")
+	card.free()
 	T.ok(not _labels(rows).has("Morale"), "the Captain never breaks, no morale row")
 	T.ok(not _labels(rows).has("Alive / start"), "no men row for one man")
 

@@ -1415,6 +1415,28 @@ func crossing_mouth(k: int, bank: int, d: float) -> Vector2:
 	return Vector2(r.position.x - d if bank < 0 else r.end.x + d, r.get_center().y)
 
 
+## `points` with the way over the river put in, for drawing: between two on different banks, both ends of the crossing on the
+## shortest way. (Not asked of `nav`: its paths have a budget per step, and a look at the field must not spend it.)
+func way_along(points: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in points.size():
+		var p := points[i]
+		if i > 0 and river.has_area() and not crossings.is_empty() and bank_of(points[i - 1]) != bank_of(p):
+			var from := points[i - 1]
+			var b := bank_of(from)
+			var best := PackedVector2Array()
+			var least := INF
+			for k in crossings.size():
+				var ends := PackedVector2Array([crossing_mouth(k, b, 2.0), crossing_mouth(k, -b, 2.0)])
+				var length := from.distance_to(ends[0]) + ends[0].distance_to(ends[1]) + ends[1].distance_to(p)
+				if length < least:
+					least = length
+					best = ends
+			out.append_array(best)
+		out.append(p)
+	return out
+
+
 func terrain_at(p: Vector2) -> String:
 	for i in _ter_r2.size():
 		var d2 := p.distance_squared_to(_ter_pos[i])

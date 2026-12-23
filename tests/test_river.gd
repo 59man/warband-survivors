@@ -314,3 +314,15 @@ func test_the_crossing_preset_works_with_20_and_2000_units() -> void:
 			if not u.dead and not u.structure and s.nav.is_blocked(u.pos):
 				wet += 1
 		T.eq(wet, 0, "size %.2f: nobody in water" % size)
+
+
+## Playtest round 2 (2026-12): the order lines ran straight through deep water.
+func test_an_order_line_goes_over_a_crossing() -> void:
+	var s := BattleSim.new(Presets.make("crossing", 1))
+	var c: Rect2 = s.crossings[0].rect
+	var a := Vector2(s.river.position.x - 30.0, c.get_center().y + 5.0)
+	var b := Vector2(s.river.end.x + 30.0, c.get_center().y + 5.0)
+	var way := s.way_along(PackedVector2Array([a, b]))
+	T.eq(way.size(), 4, "two points more: %s" % [way])
+	T.ok(is_equal_approx(way[1].y, c.get_center().y) and is_equal_approx(way[2].y, c.get_center().y), "over the nearest crossing")
+	T.eq(s.way_along(PackedVector2Array([a, a + Vector2(0, 20)])).size(), 2, "straight on one bank")

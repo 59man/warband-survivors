@@ -840,7 +840,7 @@ func set_route_lines(lines: Array[PackedVector2Array], attacks: Array[PackedVect
 		if _route_line == null:
 			_route_line = Node3D.new()
 			add_child(_route_line)
-		var ribbon := _ribbon_node(_sampled(points), DRAG_LINE * 0.7, colour)
+		var ribbon := _ribbon_node(_sampled(_sim.way_along(points)), DRAG_LINE * 0.7, colour)
 		_route_line.add_child(ribbon)
 		for k in range(1, points.size()):
 			var ring := MeshInstance3D.new()
