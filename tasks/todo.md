@@ -4,7 +4,13 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-23):** PLAYTEST ROUND 1 fixed and MERGED to main + `--import`: all 21 clear faults of
+- **NOW (2026-12-23, later):** PLAYTEST ROUND 2 fixed and MERGED to main (`c62c82b`) + `--import`; self-check 1911 passed, the 2 step-time
+  tests failed under the testers' load and pass on a quiet machine (15.00 and 15.84 ms). Then MERGED too, from branch
+  `turn-report` (self-check exit 0, 1915 passed): turn report (choice D), forecast before a battle (E), battles start in Command mode (H), "Fights by
+  himself" (M), trees thin out round the Captain. NEXT: the open choices F, G, I, J, K, L, N,
+  O, P of `docs/plans/playtest-2026-12.md` (owner task 46), recommendation first. Testers did not reach: defending a siege, Beast giant,
+  rock thrower and mages, a fought campaign battle, the Cult's campaign. Not pushed (owner's OK).
+- **WAS (2026-12-23):** PLAYTEST ROUND 1 fixed and MERGED to main + `--import`: all 21 clear faults of
   `docs/plans/playtest-2026-12.md` (branch `playtest-fixes`); choices A to N wait for the owner (task 46). Self-check: 1895 passed, 1 failed,
   `test_step_cost_siege_2000` (16.58 ms, limit 16) under load from another program; main does the same work (61.65 against 61.67 billion
   instructions). NEXT: playtest round 2 with `tools/playtest.sh` (later turns, Beasts, river crossing, Beasts and Cult in

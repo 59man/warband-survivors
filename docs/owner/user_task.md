@@ -27,8 +27,10 @@ What is a matter of taste is yours: the lines A to P in `docs/plans/playtest-202
 A second round (2026-12-23) found faults that hid whole factions: in a new campaign only the Dead could be switched, so nobody
 could play the Beasts or the Cult, and the horde could not build with the mouse. Both work now. The list is under "Round 2" there.
 
-Two are built already, because you said not to wait: A (a small purse hires part of a regiment: 20 levies for 400 gold on
-turn 1) and C (Withdraw beside Fight and Auto-resolve when the attack is yours). Say so if you want either one undone.
+Six are built already, because you said not to wait: D (a list at the top right tells what happened since your last turn, a click
+goes there), E ("If calculated: win 97 %, lose 10 to 20 men" before a battle), H (battles start in Command mode, Tab takes the
+Captain), M (the Captain's button says "Fights by himself"), A (a small purse hires part of a regiment: 20 levies for 400 gold on
+turn 1) and C (Withdraw beside Fight and Auto-resolve when the attack is yours). Say so if you want any of them undone.
 
 For the rest write letters here (for example "D, F yes, M no"). Most wanted by the testers: D (a turn report) and F (more
 than one man on a ladder).

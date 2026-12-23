@@ -92,7 +92,7 @@ Fixed on `playtest-fixes`, high ones first:
 - [x] Range shading with holes, green rest at 0 / 8, the march pointer on the town screen, tips over bars and the hero panel, a tip lost
   after "No", a town's plate over the army's number, "-29 upkeep" in town against "+111" on the map, names running out of their
   row, silent symbols on the hero panel, grey formation buttons that did not say why, "march x1.1".
-- [x] In a forest the trees hid the Captain one steers and the fight round them: they thin out in a circle of 10 m, on branch `turn-report`.
+- [x] In a forest the trees hid the Captain one steers and the fight round them: they thin out in a circle of 10 m.
 - [x] Zoomed out, the campaign map lay in an empty grey sky: dark land runs on, and the zoom ends at the whole map.
 
 Left for the owner: line O above, and P:
