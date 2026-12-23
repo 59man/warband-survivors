@@ -492,6 +492,27 @@ func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 			_banners.erase(k)
 
 
+## Marks over the places of a town under attack, {icon, pos} each, in a red frame over the wall-top: a defender sees from inside
+## the town where they climb and that the gate is struck. `side` is the attacker's.
+func set_alarms(list: Array[Dictionary], side: int) -> void:
+	while _alarms.size() < list.size():
+		var frame := _banner_sprite(_banner_frame_tex(), BANNER_FRAME_SCALE, 2) # before the banners of the men there
+		frame.modulate = ROUT_COLOUR
+		frame.add_child(_banner_sprite(null, 1.0, 3))
+		add_child(frame)
+		_alarms.append(frame)
+	for i in _alarms.size():
+		_alarms[i].visible = i < list.size()
+		if _alarms[i].visible:
+			var p: Vector2 = list[i].pos
+			_alarms[i].position = Vector3(p.x, GameData.WALL_HEIGHT + ALARM_LIFT, p.y)
+			(_alarms[i].get_child(0) as Sprite3D).texture = _banner_tex(list[i].icon, side_colour(side))
+
+
+const ALARM_LIFT := 7.0 # metres over the wall-top: clear of the banner of the men who hold it
+var _alarms: Array[Sprite3D] = []
+
+
 ## Banners glide to their band's place (a frame's share of the way, whatever the frame rate).
 func _follow_banners(dt: float) -> void:
 	var t := 1.0 - exp(-BANNER_FOLLOW * dt)

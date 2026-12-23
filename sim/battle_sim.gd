@@ -2965,6 +2965,15 @@ func _on_wall_block(p: Vector2) -> bool:
 	return wall_block_at(p).has_area()
 
 
+## The ladders with men on them now.
+func ladders_climbed() -> Array[int]:
+	var out: Array[int] = []
+	for k in _ladder_load.size():
+		if _ladder_load[k] > 0:
+			out.append(k)
+	return out
+
+
 ## The wall or tower block at `p` (no area for none).
 func wall_block_at(p: Vector2) -> Rect2:
 	for b: Dictionary in blocks:

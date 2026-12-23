@@ -89,6 +89,8 @@ var _slot_press := 0 # the slot pressed last and when, for the double press that
 var _slot_press_ms := 0
 var _acc := 0.0
 var _size := 1.0 # the setup's battle size multiplier
+const ALARM_TIME := 4.0 # seconds the mark over the gate stays after a blow
+var _gate_struck := -INF # when the gate was last struck
 var _frame_events: Array[Dictionary] = [] # the sim events of the steps run since the last view sync
 var _mid := Vector2.ZERO # middle of the sides' starting points
 var _measure := 0.0 # --measure seconds, 0 = off
@@ -223,6 +225,8 @@ func _process(delta: float) -> void:
 			sim.step()
 			_frame_events.append_array(sim.events) # BUG-56: the view plays the events of every step of the frame
 			for e in sim.events:
+				if e.kind == "gate_hit":
+					_gate_struck = sim.time
 				if e.kind in ["gate_break", "tower_break", "wall_break"]:
 					camera.shake(SHAKE_BREAK) # PLAY-18
 			audio.play_events(sim.events, sim)
@@ -1364,8 +1368,22 @@ func _slow_tick() -> void:
 	_watched_at = sim.time
 	_show_route()
 	view.set_banners(list, bands)
+	view.set_alarms(_alarms(), 1 - human)
 	_refresh_rings()
 	hud.refresh_bar()
+
+
+## What a defender is shown over his own wall (playtest round 3: from inside the town it hides them): every ladder with men on
+## it, and the gate while it is struck. Nothing once the town stands open.
+func _alarms() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if human < 0 or human != sim.defender or not sim.town_shut():
+		return out
+	for k in sim.ladders_climbed():
+		out.append({ icon = "ladder", pos = sim.ladder_spots[k] })
+	if sim.time - _gate_struck < ALARM_TIME:
+		out.append({ icon = "ram", pos = sim.gate_rect.get_center() })
+	return out
 
 
 ## The line each selected regiment still walks (its anchor, then the points of its route), and a red one to the foe it was

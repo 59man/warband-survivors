@@ -1326,6 +1326,25 @@ func test_morale_markers_and_hud_counts_follow_the_sim():
 	T.ok(b.hud.bar.regiment_cards().all(func(c: UnitCard) -> bool: return c.state == 0), "steady again")
 
 
+## Playtest round 3 (2026-12): from inside the town the wall hid the ladders and the men at the gate.
+func test_a_defender_is_shown_the_ladders_and_the_gate_under_attack() -> void:
+	var b := start("defence")
+	T.eq(b._alarms().size(), 0, "nothing at the start")
+	b.sim._ladder_load[1] = 3
+	b._gate_struck = b.sim.time
+	b._slow_tick()
+	T.eq(b._alarms().map(func(d: Dictionary) -> String: return d.icon), ["ladder", "ram"], "the ladder and the gate")
+	T.eq(b.view._alarms.filter(func(m: Sprite3D) -> bool: return m.visible).size(), 2, "two marks")
+	T.ok(absf(b.view._alarms[0].position.z - b.sim.ladder_spots[1].y) < 0.1, "over that ladder")
+	b.sim._ladder_load[1] = 0
+	b._gate_struck = -INF
+	b._slow_tick()
+	T.ok(not b.view._alarms[0].visible and not b.view._alarms[1].visible, "gone when it is over")
+	var a := start("siege")
+	a.sim._ladder_load[1] = 3
+	T.eq(a._alarms().size(), 0, "a besieger sees his own ladders")
+
+
 ## Phase C Task 4: defending a town in battle, a right click on the wall-top (picked at the wall's height) is a wall
 ## order: the selected infantry heads for a stair door to the free wall places nearest the point (those left without one
 ## hold by that door). The posted wall archers are in the person's selection and take the order to the ground.
