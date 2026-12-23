@@ -398,22 +398,24 @@ func fought(attackers: Dictionary, defenders: Dictionary, ladders: int, seed := 
 ## infantry in uncapped columns lost all 599 and the siege. Losing the siege with ladders still fails the test.
 ## Battle pace (owner 2026-11-21): men lost fell to 17 a battle without ladders and 27 to 29 with four (a garrison of 41 hurts
 ## 10 x tougher men), too few and coarse for a ratio, so the sum is the wounds in men's worth (`hurt`), dead men counted 1.
-func test_ladders_do_not_cost_the_attacker_the_siege() -> void:
+## One test per seed: tools/selfcheck.sh runs them side by side (a battle takes 100 to 200 s). Seed 3 gave the same as these.
+func test_ladders_cost_no_siege_seed_1() -> void:
+	_ladders_cost_no_siege(1)
+
+
+func test_ladders_cost_no_siege_seed_2() -> void:
+	_ladders_cost_no_siege(2)
+
+
+func _ladders_cost_no_siege(sd: int) -> void:
 	var att := { swarm = 514, charger = 51, shooter = 34 } # 15:1 against a garrison of 41
 	var def := { spearman = 8, recruit = 11, archer = 8, hunter = 8, squire = 6 }
-	var plain_lost := 0.0
-	var with_lost := 0.0
-	for sd in [1, 2]: # seed 3 gave the same at the battle pace (17 men lost without ladders on every seed); each battle is 150 to 230 s
-		var plain := fought(att, def, 0, sd)
-		var with := fought(att, def, 4, sd)
-		T.ok(plain.won, "seed %d wins without ladders" % sd)
-		T.ok(
-			with.won,
-			"seed %d wins with four ladders too: lost %d, %.0f s" % [sd, with.lost, with.time],
-		)
-		plain_lost += plain.hurt
-		with_lost += with.hurt
+	var plain := fought(att, def, 0, sd)
+	var with := fought(att, def, 4, sd)
+	T.ok(plain.won, "seed %d wins without ladders" % sd)
+	T.ok(with.won, "seed %d wins with four ladders too: lost %d, %.0f s" % [sd, with.lost, with.time])
+	print("LADDERS seed=%d hurt=%.1f without=%.1f" % [sd, with.hurt, plain.hurt])
 	T.ok(
-		with_lost <= plain_lost * 1.25 + 5,
-		"loses no more men with ladders: %.1f against %.1f (men's worth, wounds counted)" % [with_lost, plain_lost],
+		with.hurt <= plain.hurt * 1.25 + 2.5,
+		"loses no more men with ladders: %.1f against %.1f (men's worth, wounds counted)" % [with.hurt, plain.hurt],
 	)
