@@ -88,3 +88,10 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   flagpole in its middle, in the defender's colour; while attackers hold it alone the defender's flag sinks and theirs rises over the 10 s, and
   the ring fills; when both sides stand in it, it flashes as contested. The flag also on the minimap, and seen from outside the wall.
   Belongs to the town redesign (note 12): plan the square and its flag together.
+- [ ] **26. The bridges on the campaign map are wrong.** Picture: `docs/refs/owner/2026-12-23_campaign_bridges_wrong.png`: three bridges side by side where one road crosses,
+  two of them lead nowhere, their ends are sunk in the banks, and none lies in line with the road. Looked up: every river cell a road touches gets
+  its own bridge (`BRIDGE` in `campaign/map_grid.gd`), and `MapView._add_bridge` draws one whole bridge for each such cell; it turns the bridge
+  square to the river, not along the road, and lays it flat at the water's height, so rising banks swallow its ends; it is two plain boxes
+  and a slab. Recommendation: one bridge for each crossing of a road, drawn from bank to bank along the road, its ends on the ground of both banks, a stone or
+  timber bridge with an arch or piers; the road and the march line run over the deck, not through it. The cells one may cross can stay as
+  they are, so saves still load. Look at pictures of real medieval bridges first.
