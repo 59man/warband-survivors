@@ -68,6 +68,7 @@ func _parts_of(path: String) -> Dictionary:
 	var box := mi.mesh.get_aabb().grow(0.01)
 	var ids := {}
 	var far := 0
+	var ahead := 0 # BODY vertices in front of a horse's chest
 	var flames := 0
 	var gear := Vector2i.ZERO # vertices of the bow set and of the side arm set (0.25, 0.4)
 	var flame_ok := true
@@ -90,11 +91,13 @@ func _parts_of(path: String) -> Dictionary:
 				flame_ok = false
 		if id == 0 and (verts[i].z > WEAPON_REACH or verts[i].y > WEAPON_UP):
 			far += 1
+		if id == 0 and verts[i].z > 1.0:
+			ahead += 1
 		if id != 0 and uv2.size() > i:
 			if uv2[i].x < box.position.y or uv2[i].x > box.end.y or uv2[i].y < box.position.z or uv2[i].y > box.end.z:
 				pivots_ok = false
 	root.free()
-	return {"count": n, "ids": ids, "uv_ok": uv.size() == n, "uv2_ok": uv2.size() == n, "integral": integral, "pivots_ok": pivots_ok, "far": far, "flames": flames, "gear": gear, "flame_ok": flame_ok}
+	return {"count": n, "ids": ids, "uv_ok": uv.size() == n, "uv2_ok": uv2.size() == n, "integral": integral, "pivots_ok": pivots_ok, "far": far, "ahead": ahead, "flames": flames, "gear": gear, "flame_ok": flame_ok}
 
 
 ## The part ids a unit's model must have: the class default unless EXACT names it.
@@ -151,6 +154,12 @@ func test_weapons_move_with_the_arms():
 	# the exception list names real models, with a reason
 	for key: String in FAR_BODY:
 		T.ok(GameData.UNITS.has(key) and FAR_BODY[key] != "", "%s is a unit and its exception has a reason" % key)
+
+
+## Owner 2026-12-23 (note 34): a dying horse threw its head up and left its face plate and horns hanging in the air.
+func test_horse_armour_nods_with_the_neck():
+	for key: String in HORSES:
+		T.eq(_parts_of("res://assets/models/%s_ss.glb" % key).ahead, 0, "%s: nothing a metre ahead of the rider is left on the body" % key)
 
 
 ## Owner 2026-12-23: a shooter carries both sets of arms, the bow's and the side arm's, and nobody else has any.

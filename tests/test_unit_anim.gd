@@ -135,10 +135,11 @@ func test_instance_numbers_survive_half_precision() -> void:
 
 func test_rig_and_attack_clip_defaults() -> void:
 	var want := {
-		archer = ["man", "shoot"], crossbowman = ["man", "shoot"], spearman = ["man", "thrust"], swordsman = ["man", "strike"],
-		hunter = ["man", "shoot"], slinger = ["man", "throw"], lamp_sister = ["man", "cast"], rider = ["rider", "strike"],
+		archer = ["man", "shoot"], crossbowman = ["man", "crossbow"], spearman = ["man", "thrust"], swordsman = ["man", "strike"],
+		hunter = ["man", "shoot"], slinger = ["man", "throw"], lamp_sister = ["man", "cast"], rider = ["rider", "thrust"], squire = ["rider", "thrust"],
+		barrow_rider = ["rider", "thrust"], doom_rider = ["rider", "thrust"], outrider = ["rider", "strike"],
 		mangonel = ["engine", "fire"], ram = ["engine", "ram"], knight = ["rider", "thrust"], charger = ["beast", "strike"],
-		rock_thrower = ["giant", "throw"], colossus = ["giant", "strike"], brood_chief = ["rider", "strike"],
+		rock_thrower = ["giant", "throw"], colossus = ["giant", "strike"], brood_chief = ["rider", "thrust"],
 	}
 	for k: String in want:
 		T.eq(GameData.rig_of(k), want[k][0], "rig of " + k)
@@ -159,7 +160,7 @@ func test_clip_table_is_consistent() -> void:
 	var tex: ImageTexture = r.anim_tables().texture
 	T.eq(tex.get_size(), Vector2(UnitRenderer.CLIP_FRAMES + 1, GameData.ANIM_MAX_CLIPS * UnitRenderer.CLIP_ROWS), "table size")
 	var walk := tex.get_image().get_pixel(UnitRenderer.CLIP_FRAMES / 4, GameData.ANIM.walk.id * UnitRenderer.CLIP_ROWS + GameData.PARTS.leg_l)
-	T.near(walk.r, 32.0, 0.001, "a quarter into the walk the left leg is all the way forward")
+	T.near(walk.r, 32.0 + GameData.ANIM.walk.keys.leg_l[0][1], 0.001, "a quarter into the walk the left leg is all the way forward")
 
 
 ## The clip `u` draws now, by name.
@@ -447,3 +448,34 @@ func test_a_blow_reports_as_it_lands() -> void:
 	T.eq(at.size(), 1, "one blow, one sound")
 	var clip: Dictionary = GameData.ANIM.strike
 	T.near(at[0][2] + UnitRenderer.SOUND_LEAD, clip.land * clip.length, 0.05, "with the stroke")
+
+
+## Owner 2026-12-23 (note 34, the audit of the clips): the models stand with the left foot forward (tools/blender/units.py legs, about
+## 8 degrees each way), and a walk that only adds its swing to that limps: one long step, one short.
+func test_men_do_not_limp() -> void:
+	const STANCE := 8.0
+	for name: String in ["walk", "run"]:
+		var far := { leg_l = [-INF, INF], leg_r = [-INF, INF] }
+		for leg: String in far:
+			for i in 33:
+				var a: float = UnitRenderer.pose_at(GameData.ANIM[name], leg, i / 32.0).r + (STANCE if leg == "leg_l" else -STANCE)
+				far[leg] = [maxf(far[leg][0], a), minf(far[leg][1], a)]
+		T.near(far.leg_l[0], far.leg_r[0], 1.0, name + ": both feet reach as far forward")
+		T.near(far.leg_l[1], far.leg_r[1], 1.0, name + ": and as far back")
+
+
+## A crossbow is spanned at the foot: it goes down in front, never up over the head as an archer's hand does to his quiver.
+func test_a_crossbow_is_spanned_low() -> void:
+	var lo := INF
+	for i in 33:
+		var pose := UnitRenderer.pose_at(GameData.ANIM.crossbow, "arm_r", i / 32.0)
+		T.ok(pose.r <= 10.0, "never raised")
+		lo = minf(lo, pose.r)
+	T.ok(lo <= -40.0, "down to the foot: %s" % lo)
+
+
+## A walking horse sets its feet down one after another (left hind, left fore, right hind, right fore); in pairs it trots.
+func test_a_horse_walks_in_four_beats() -> void:
+	var beats: Array = ["mount_bl", "mount_fl", "mount_br", "mount_fr"].map(func(p: String) -> float: return fposmod(0.25 - GameData.ANIM.mount_walk.swings[p][1], 1.0))
+	for i in 4:
+		T.near(fposmod(beats[(i + 1) % 4] - beats[i], 1.0), 0.25, 0.001, "a quarter of the round later")

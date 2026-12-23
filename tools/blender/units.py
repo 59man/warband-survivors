@@ -641,9 +641,10 @@ def short_axe(m, g, drawn):
 # ---------------------------------------------------------------- shared sub-builders: horse and rider seat
 BARREL = [  # y, centre z, half width, half height; negative y is the chest (the horse faces -Y)
     (-.72, 1.20, .18, .26), (-.40, 1.15, .27, .33), (0.0, 1.13, .27, .32), (.55, 1.16, .27, .31), (.98, 1.19, .22, .27)]
-# hoof tops: front L/R, hind L/R
+# hoof tops: front L/R, hind L/R. Every horse, centaur and hound is modelled standing: a clip adds its swing to the pose, so one modelled
+# in mid-gallop never stands and walks with two legs always stretched out
 STAND = [(.17, -.50, .12), (-.17, -.50, .12), (.17, .88, .12), (-.17, .82, .12)]
-GALLOP = [(.17, -1.08, .62), (-.17, -.80, .20), (.17, 1.45, .50), (-.17, 1.18, .12)]
+HOUND_STAND = [(.11, -.42, .06), (-.11, -.42, .06), (.11, .70, .06), (-.11, .66, .06)]
 
 
 def barrel_at(y):
@@ -654,11 +655,19 @@ def barrel_at(y):
     return list(BARREL[-1][1:] if y > 0 else BARREL[0][1:])
 
 
-def horse(m, hide="hide", mane="cloth_dark", poll=(-1.05, 1.88), muzzle=(-1.40, 1.45), feet=STAND, barrel_mats=None):
-    """Horse body facing -Y, hooves at z = 0 (feet gives the four hoof tops: front L/R, hind L/R)."""
+NECK_BASE = (0, -.62, 1.36)
+
+
+def neck(m):
+    """What a horse wears on its head and neck is built inside this: it nods with them (left on the body it floats off)."""
+    return m.part(MOUNT_NECK, NECK_BASE)
+
+
+def horse(m, hide="hide", mane="cloth_dark", poll=(-1.05, 1.88), muzzle=(-1.40, 1.45), barrel_mats=None):
+    """Horse body facing -Y, hooves at z = 0."""
     m.loft([ring_xz(y, zc, rx, rz, 6) for y, zc, rx, rz in BARREL], barrel_mats or [hide] * 4)
-    nb, nk = V((0, -.62, 1.36)), V((0, poll[0] + .05, poll[1] - .08))
-    with m.part(MOUNT_NECK, nb):  # neck, head, ears and mane nod together round the base of the neck
+    nb, nk = V(NECK_BASE), V((0, poll[0] + .05, poll[1] - .08))
+    with neck(m):  # neck, head, ears and mane nod together round the base of the neck
         m.limb(nb, nk, .17, .105, hide, n=6, wide=(.78, 1.15))
         hd, mz = V((0, poll[0], poll[1])), V((0, muzzle[0], muzzle[1]))
         m.limb(hd + V((0, .04, .03)), mz, .105, .06, hide, n=4)
@@ -678,7 +687,7 @@ def horse(m, hide="hide", mane="cloth_dark", poll=(-1.05, 1.88), muzzle=(-1.40, 
         poly = [pt(0, .0), pt(.0, .16), pt(.2, .30), pt(.32, .15), pt(.5, .32), pt(.66, .14), pt(.85, .27), pt(1.0, .12), pt(1.0, .0)]
         m.plate(poly, .06, mane, RZ)
     # legs: front legs bend forward at the knee, hind legs bend backward at the hock
-    for i, (fx, fy, fz) in enumerate(feet):
+    for i, (fx, fy, fz) in enumerate(STAND):
         front = i < 2
         hip = V((fx * 1.15, -.45 if front else .78, 1.02 if front else 1.10))
         foot = V((fx, fy, fz))
@@ -973,9 +982,10 @@ def squire(m):
 def rider(m):
     horse(m, "hide")
     barrel_cloth(m, "team", .90, -.62, k=1.14, steps=7, drops=(.05, .22, .08, .27, .12, .20, .06))
-    m.limb((0, -1.10, 1.70), (0, -1.55, 1.50), .125, .075, "steel", n=4, wide=(.95, 1.0))  # chanfron
-    m.box((0, -.80, 1.76), (.20, .28, .10), "steel", rot=(-.5, 0, 0))                        # crinet plate
-    m.plate([(-.04, 0), (.04, 0), (.06, .22), (-.02, .30)], .03, "team", X((0, 0, 1.92)) @ RZ)  # plume
+    with neck(m):
+        m.limb((0, -1.10, 1.70), (0, -1.55, 1.50), .125, .075, "steel", n=4, wide=(.95, 1.0))  # chanfron
+        m.box((0, -.80, 1.76), (.20, .28, .10), "steel", rot=(-.5, 0, 0))                        # crinet plate
+        m.plate([(-.04, 0), (.04, 0), (.06, .22), (-.02, .30)], .03, "team", X((0, -1.03, 1.90)) @ RZ)  # plume
     m.box((0, .08, 1.55), (.34, .52, .10), "leather")
     with m.at((0, 0, .70)):
         seat(m, sx_leg=.39, foot_y=-.06, trousers="cloth_dark", boots="steel")
@@ -1032,14 +1042,15 @@ def ghoul(m):
 @unit("charger", "Charger", "enemy")
 def charger(m):
     # a dead warhorse run wild: lowered head, bone ribs, horns and tusks reaching forward, a skeleton still riding it
-    horse(m, "flesh_dead", mane="cloth_dark", poll=(-1.12, 1.62), muzzle=(-1.62, 1.30), feet=GALLOP,
+    horse(m, "flesh_dead", mane="cloth_dark", poll=(-1.12, 1.62), muzzle=(-1.62, 1.30),
           barrel_mats=["flesh_dead", "bone", "flesh_dead", "bone"])
     barrel_cloth(m, "team", .75, -.05, k=1.10, steps=5, drops=(.08, .30, .12, .36, .1))
     hb = V((0, -1.18, 1.52))
-    for sx in (L, R):
-        m.limb(hb + V((sx * .09, 0, .10)), hb + V((sx * .26, -.28, .20)), .065, .048, "bone")
-        m.limb(hb + V((sx * .26, -.28, .20)), hb + V((sx * .16, -.95, .26)), .048, 0, "bone")
-        m.limb(hb + V((sx * .07, -.40, -.12)), hb + V((sx * .10, -.82, -.34)), .04, 0, "bone", n=3)  # tusk
+    with neck(m):
+        for sx in (L, R):
+            m.limb(hb + V((sx * .09, 0, .10)), hb + V((sx * .26, -.28, .20)), .065, .048, "bone")
+            m.limb(hb + V((sx * .26, -.28, .20)), hb + V((sx * .16, -.95, .26)), .048, 0, "bone")
+            m.limb(hb + V((sx * .07, -.40, -.12)), hb + V((sx * .10, -.82, -.34)), .04, 0, "bone", n=3)  # tusk
     for i, y in enumerate((-.35, .05, .45, .85)):  # spine spikes
         m.limb((0, y, 1.45), (0, y + .06, 1.62 + (i % 2) * .12), .05, 0, "bone", n=3)
     with m.at((0, -.20, .70)):  # the dead rider, hunched forward over the neck
@@ -1187,8 +1198,8 @@ def longbowman(m):
 
 @unit("outrider", "Outrider", "player")
 def outrider(m):
-    # a light rider at the gallop, hooded, a sabre up and a buckler on the rein arm, a team cloak streaming behind
-    horse(m, "hide", poll=(-1.10, 1.80), muzzle=(-1.50, 1.38), feet=GALLOP)
+    # a light rider, hooded, a sabre up and a buckler on the rein arm, a team cloak streaming behind
+    horse(m, "hide", poll=(-1.10, 1.80), muzzle=(-1.50, 1.38))
     barrel_cloth(m, "team", .55, -.45, k=1.09, steps=4, drops=(.02, .14, .04, .10))
     m.box((0, .06, 1.52), (.28, .46, .08), "leather")
     with m.at((0, 0, .66)):
@@ -1214,9 +1225,10 @@ def knight(m):
     horse(m, "hide")
     barrel_cloth(m, "team", .98, -.15, k=1.17, steps=6, drops=(.05, .24, .08, .28, .12, .22))
     barrel_cloth(m, "steel", -.20, -.66, k=1.17, steps=4, drops=(.0,))
-    m.limb((0, -1.10, 1.70), (0, -1.55, 1.50), .13, .08, "steel", n=4, wide=(.95, 1.0))  # chanfron
-    m.box((0, -.80, 1.78), (.22, .30, .12), "steel", rot=(-.5, 0, 0))  # crinet
-    m.plate([(-.05, 0), (.05, 0), (.08, .30), (-.03, .42)], .035, "team", X((0, 0, 1.92)) @ RZ)  # horse plume
+    with neck(m):
+        m.limb((0, -1.10, 1.70), (0, -1.55, 1.50), .13, .08, "steel", n=4, wide=(.95, 1.0))  # chanfron
+        m.box((0, -.80, 1.78), (.22, .30, .12), "steel", rot=(-.5, 0, 0))  # crinet
+        m.plate([(-.05, 0), (.05, 0), (.08, .30), (-.03, .42)], .035, "team", X((0, -1.03, 1.90)) @ RZ)  # horse plume
     m.box((0, .08, 1.55), (.36, .54, .10), "leather")
     with m.at((0, 0, .70)):
         seat(m, sx_leg=.40, foot_y=-.06, trousers="steel", boots="steel")
@@ -1628,10 +1640,11 @@ def barrow_rider(m):
     # a dead knight on a rotting warhorse: rust plate and ragged barding, a bone-antlered great helm, a pennoned lance
     horse(m, "flesh_dead", mane="cloth_dark", barrel_mats=["flesh_dead", "bone", "flesh_dead", "bone"])
     barrel_cloth(m, "team", .90, -.62, k=1.14, steps=7, drops=(.05, .22, .08, .27, .12, .20, .06))
-    m.limb((0, -1.10, 1.70), (0, -1.55, 1.50), .125, .075, "rust", n=4, wide=(.95, 1.0))  # chanfron
-    m.box((0, -.80, 1.76), (.20, .28, .10), "rust", rot=(-.5, 0, 0))                       # crinet plate
-    for sx in (L, R):  # horse horns
-        m.limb((sx * .07, -1.08, 1.90), (sx * .18, -1.12, 2.12), .035, 0, "bone", n=3)
+    with neck(m):
+        m.limb((0, -1.10, 1.70), (0, -1.55, 1.50), .125, .075, "rust", n=4, wide=(.95, 1.0))  # chanfron
+        m.box((0, -.80, 1.76), (.20, .28, .10), "rust", rot=(-.5, 0, 0))                       # crinet plate
+        for sx in (L, R):  # horse horns
+            m.limb((sx * .07, -1.08, 1.90), (sx * .18, -1.12, 2.12), .035, 0, "bone", n=3)
     m.box((0, .08, 1.55), (.34, .52, .10), "leather")
     with m.at((0, 0, .70)):
         seat(m, sx_leg=.39, foot_y=-.06, trousers="rot", boots="rust")
@@ -1862,7 +1875,7 @@ def ghoul_hound(m):
         m.limb((sx * .07, -.76, 1.04), (sx * .12, -.72, 1.19), .035, 0, "flesh_dead", n=3)  # ears
     for i, y in enumerate((-.38, -.24, -.10, .04, .18, .32, .46)):  # a bone-ribbed spine
         m.limb((0, y, .86), (0, y + .06, 1.0 + (i % 2) * .1), .03, 0, "bone", n=3)
-    for i, (fx, fy, fz) in enumerate([(.11, -.95, .10), (-.11, -.70, .06), (.11, .95, .08), (-.11, .72, .04)]):  # bounding legs
+    for i, (fx, fy, fz) in enumerate(HOUND_STAND):
         front = i < 2
         hip = V((fx * 1.1, -.36 if front else .60, .56))
         kn, ft = ik(hip, V((fx, fy, fz)), .30, .32, (0, -.6 if front else 1, 0))
@@ -1879,11 +1892,12 @@ def doom_rider(m):
     # the Dead's heavy horse: a barrow lord on a horned warhorse, rust plate, ragged barding and a pennoned lance
     horse(m, "flesh_dead", mane="cloth_dark", barrel_mats=["flesh_dead", "bone", "flesh_dead", "bone"])
     barrel_cloth(m, "team", .92, -.66, k=1.16, steps=7, drops=(.05, .22, .08, .27, .12, .20, .06))
-    m.limb((0, -1.10, 1.72), (0, -1.58, 1.50), .13, .08, "rust", n=4, wide=(.95, 1.0))  # chanfron
-    m.box((0, -.80, 1.78), (.21, .28, .11), "rust", rot=(-.5, 0, 0))                      # crinet plate
-    for sx in (L, R):  # long bone horns
-        m.limb((sx * .07, -1.08, 1.92), (sx * .24, -1.14, 2.20), .045, .03, "bone", n=3)
-        m.limb((sx * .24, -1.14, 2.20), (sx * .20, -1.26, 2.40), .03, 0, "bone", n=3)
+    with neck(m):
+        m.limb((0, -1.10, 1.72), (0, -1.58, 1.50), .13, .08, "rust", n=4, wide=(.95, 1.0))  # chanfron
+        m.box((0, -.80, 1.78), (.21, .28, .11), "rust", rot=(-.5, 0, 0))                      # crinet plate
+        for sx in (L, R):  # long bone horns
+            m.limb((sx * .07, -1.08, 1.92), (sx * .24, -1.14, 2.20), .045, .03, "bone", n=3)
+            m.limb((sx * .24, -1.14, 2.20), (sx * .20, -1.26, 2.40), .03, 0, "bone", n=3)
     m.box((0, .08, 1.55), (.34, .52, .10), "leather")
     with m.at((0, 0, .70)):
         seat(m, sx_leg=.40, foot_y=-.06, trousers="rot", boots="rust")
@@ -2553,7 +2567,6 @@ PALETTE.update({
     "briar": ("#55662f", 1.0, 0.0),     # thorned bark of the Bramblehide
     "stone": ("#726b60", 1.0, 0.0),     # grey rough rock of the Beasts' boulders (phase 8 Part 3 Task 4)
 })
-TROT = [(.17, -.95, .30), (-.17, -.40, .10), (.17, 1.15, .28), (-.17, .85, .10)]  # hoof tops: a striding horse body
 
 
 def horn(m, base, sx, out=.16, up=.18, fwd=.22, r=.04, mat_="horn", drop=0.0):
@@ -2653,11 +2666,11 @@ def spiked_club(m, hand, d, length=.8, head_r=.12):
     return c
 
 
-def centaur_body(m, hide="hide", tail="pelt", feet=GALLOP, barrel_mats=None, ridge=True):
+def centaur_body(m, hide="hide", tail="pelt", barrel_mats=None, ridge=True):
     """Horse body facing -Y without neck or head; a chest blob where the horned man-half grows out (use m.at((0, -.64, .56)))."""
     m.loft([ring_xz(y, zc, rx, rz, 6) for y, zc, rx, rz in BARREL], barrel_mats or [hide] * 4)
     m.blob((0, -.68, 1.25), (.25, .25, .30), hide, n=6)
-    for i, (fx, fy, fz) in enumerate(feet):
+    for i, (fx, fy, fz) in enumerate(STAND):
         front = i < 2
         hip = V((fx * 1.15, -.45 if front else .78, 1.02 if front else 1.10))
         kn, foot = ik(hip, V((fx, fy, fz)), .47, .47, (0, -1 if front else 1, 0))
@@ -2784,7 +2797,7 @@ def horn_caller(m):
 @unit("centaur", "Centaur Skirmisher", "enemy")
 def centaur(m):
     # light and fast: a lean horse body, a bare-chested horned man-half with a javelin cocked, a quiver of spare javelins on each flank
-    centaur_body(m, "hide", "pelt", feet=GALLOP)
+    centaur_body(m, "hide", "pelt")
     barrel_cloth(m, "team", .62, -.20, k=1.09, steps=4, drops=(.02, .14, .04, .10))
     for sx in (L, R):  # a leather javelin quiver on each flank, the points up out of it (owner 2026-12-22)
         a, b = V((sx * .37, .62, .96)), V((sx * .43, .12, 1.52))
@@ -2813,7 +2826,7 @@ def centaur(m):
 def centaur_lancer(m):
     m.scale = 1.10
     # a heavy charger: bone-banded barding and a team caparison, a bull-skull helm with great horns, a couched lance
-    centaur_body(m, "pelt", "pelt", feet=GALLOP, barrel_mats=["pelt", "horn", "pelt", "horn"])
+    centaur_body(m, "pelt", "pelt", barrel_mats=["pelt", "horn", "pelt", "horn"])
     barrel_cloth(m, "team", .95, -.18, k=1.15, steps=6, drops=(.05, .22, .08, .27, .12, .20))
     m.blob((0, -.70, 1.34), (.34, .30, .34), "horn", n=6)  # bone chest plate
     with m.at((0, -.64, .56)):
@@ -2834,7 +2847,7 @@ def centaur_lancer(m):
 @unit("centaur_bow", "Centaur Bowman", "enemy")
 def centaur_bow(m):
     # lean and tall, swept-back horns, a hooded team cloak streaming behind, a great horn bow drawn from the stride
-    centaur_body(m, "hide", "pelt", feet=TROT)
+    centaur_body(m, "hide", "pelt")
     barrel_cloth(m, "team", .55, -.20, k=1.08, steps=4, drops=(.02, .14, .04, .10))
     with m.at((0, -.64, .56)):
         torso(m, ["skin", "pelt", "pelt"], bulk=1.05)
@@ -2855,7 +2868,7 @@ def centaur_bow(m):
 def stampede_lord(m):
     m.scale = 1.16
     # the herd's war-chief: a mountain of fur and bone barding, a crown of antlers, a tall team war-banner, a spiked maul
-    centaur_body(m, "pelt", "pelt", feet=GALLOP, barrel_mats=["pelt", "horn", "pelt", "horn"])
+    centaur_body(m, "pelt", "pelt", barrel_mats=["pelt", "horn", "pelt", "horn"])
     barrel_cloth(m, "team", 1.0, -.22, k=1.16, steps=6, drops=(.05, .24, .08, .28, .12, .22))
     m.blob((0, -.70, 1.36), (.37, .32, .38), "horn", n=6)
     spine = []  # spine spikes, rooted .04 into the cloth (its top is an 8-sided ring of k=1.16: apex at x=0, shoulder at .707)
@@ -2923,7 +2936,7 @@ def war_hound(m):
         m.limb((sx * .035, -1.00, .91), (sx * .035, -1.02, .86), .012, 0, "bone", n=3)  # fangs
         m.limb((sx * .07, -.76, 1.04), (sx * .12, -.72, 1.19), .035, 0, "pelt", n=3)  # ears
     thorns(m, [(0, y, .86 + (.04 if i % 2 else 0)) for i, y in enumerate((-.38, -.24, -.10, .04, .18, .32, .46))], (0, -.2, 1), .11, .024, "pelt")
-    for i, (fx, fy, fz) in enumerate([(.11, -.95, .10), (-.11, -.70, .06), (.11, .95, .08), (-.11, .72, .04)]):  # bounding legs
+    for i, (fx, fy, fz) in enumerate(HOUND_STAND):
         front = i < 2
         hip = V((fx * 1.1, -.36 if front else .60, .56))
         kn, ft = ik(hip, V((fx, fy, fz)), .30, .32, (0, -.6 if front else 1, 0))
@@ -3208,7 +3221,7 @@ def rock_thrower(m):
 def brood_chief(m):
     m.scale = 1.12
     # the warband's chief: a scarred centaur with a boar-hide over the shoulders, a bone-bladed glaive and a torn team banner
-    centaur_body(m, "hide", "pelt", feet=GALLOP)
+    centaur_body(m, "hide", "pelt")
     barrel_cloth(m, "team", .78, -.20, k=1.12, steps=5, drops=(.03, .18, .06, .22, .10))
     for k in range(2):  # war-trophies strung along the flank
         m.limb((.27, .30 + .24 * k, 1.34), (.35, .30 + .24 * k, 1.06), .012, .012, "leather", n=3)
@@ -3221,8 +3234,8 @@ def brood_chief(m):
         beast_head(m, 1.62, y=-.05, s=1.15, mat_="skin", snout=.11, tusks=True, horns=(.20, .18, .24))
         m.limb((0, -.13, 1.48), (0, -.15, 1.30), .04, 0, "pelt", n=4)  # beard
         arm(m, L, (.34, -.36, 1.30), "pelt", "hide", "horn", r=.062, hint=(0, .3, -1), sw=.30)
-        hand = arm(m, R, (-.34, -.30, 1.52), "pelt", "hide", "horn", r=.062, hint=(-.3, .6, -.3), sw=.30)
-        bone_spear(m, hand, V((0, -.7, .9)), back=1.0, front=2.0, head=.36, pennant=False)  # a bone-bladed glaive
+        hand = arm(m, R, (-.34, -.32, 1.26), "pelt", "hide", "horn", r=.062, sw=.30)
+        bone_spear(m, hand, V((0, -.97, .12)), back=1.0, front=2.0, head=.36, pennant=False)  # a bone-bladed glaive
         m.limb((.16, .28, .40), (.16, .28, 2.70), .028, .02, "wood", n=5)  # the torn team war-banner
         m.plate([(0, 0), (.70, -.06), (.52, -.36), (.68, -.70), (0, -.74)], .02, "team", X((.16, .28, 2.68)) @ RZ)
 

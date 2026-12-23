@@ -159,7 +159,7 @@ const UNITS := {
 		radius = 0.65,
 	},
 	"brood_chief": {
-		blow = "axe",
+		attack_clip = "thrust", # a long spear
 		name = "Brood Chief",
 		rig = "rider", # a centaur model: mount legs, no human legs
 		icon = "boar_chief",
@@ -382,6 +382,7 @@ const UNITS := {
 		next = ["longbowman"],
 	},
 	"squire": {
+		attack_clip = "thrust", # a lance
 		name = "Squire",
 		icon = "horse_plain",
 		faction = "humans",
@@ -403,6 +404,7 @@ const UNITS := {
 		morale = 45.0,
 	},
 	"rider": {
+		attack_clip = "thrust", # a lance
 		name = "Rider",
 		icon = "horse_lance",
 		faction = "humans",
@@ -688,6 +690,7 @@ const UNITS := {
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"barrow_rider": {
+		attack_clip = "thrust", # a lance
 		name = "Barrow Rider",
 		icon = "bonehorse_lance",
 		faction = "dead",
@@ -843,6 +846,7 @@ const UNITS := {
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"doom_rider": { # the cav line's tier 3: a barrow lord on a horned warhorse, a pennoned lance
+		attack_clip = "thrust", # a lance
 		name = "Doom Rider",
 		icon = "bonehorse_doom",
 		faction = "dead",
@@ -1909,7 +1913,7 @@ const RANGED_REACH := 5.0
 ## one stays in the ground (0 = vanishes), scatter = metres round the target a landing spreads (view only, the sim has no misses).
 const MISSILES := {
 	arrow = { loose = "bow", lands = "arrow_hit", clip = "shoot", speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.2, radius = 0.022, colour = Color("#8a6a42"), vanes = Color("#efe9da"), stick = 6.0, scatter = 1.2 },
-	bolt = { loose = "crossbow", lands = "arrow_hit", clip = "shoot", speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.75, radius = 0.028, colour = Color("#7a5c3a"), vanes = Color("#c9b98f"), stick = 6.0, scatter = 0.8 },
+	bolt = { loose = "crossbow", lands = "arrow_hit", clip = "crossbow", speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.75, radius = 0.028, colour = Color("#7a5c3a"), vanes = Color("#c9b98f"), stick = 6.0, scatter = 0.8 },
 	javelin = { loose = "throw", lands = "arrow_hit", clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.8, radius = 0.03, colour = Color("#a5824f"), stick = 8.0, scatter = 1.0 },
 	sling_stone = { loose = "throw", lands = "shield", clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
 	stone = { loose = "catapult", lands = "boulder", speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
@@ -1943,11 +1947,14 @@ const ANIM := {
 			leg_l = [[0.2, 4, 0, 0, 10], [0.4]], leg_r = [[0.5], [0.65, 4, 0, 0, 10], [0.8]], arm_r = [[0.75], [0.85, 14], [0.95]],
 		},
 	},
+	# The men and giants are modelled in a stance, the left foot about 8 degrees forward and the right as far back: a gait turns both
+	# legs by that much the other way, or one step comes out long and the next short.
 	walk = {
 		id = 2, rig = "man", length = 1.0, loop = true, stride = 4.0, lean = 3.0, bob = [0.04, 2.0, 0.25],
 		swings = { leg_l = [32.0, 0.0], leg_r = [32.0, 0.5], arm_l = [22.0, 0.5], arm_r = [22.0, 0.0] },
 		keys = {
-			leg_l = [[0.6, 0, 0, 0, 8], [0.88, 0, 0, 0, 48]], leg_r = [[0.1, 0, 0, 0, 8], [0.38, 0, 0, 0, 48], [0.55]],
+			leg_l = [[0.0, -8], [0.6, -8, 0, 0, 8], [0.88, -8, 0, 0, 48], [1.0, -8]],
+			leg_r = [[0.0, 8], [0.1, 8, 0, 0, 8], [0.38, 8, 0, 0, 48], [0.55, 8], [1.0, 8]],
 			body = [[0.25, 0, -8, 2], [0.75, 0, 8, 2]],
 		},
 	},
@@ -1955,8 +1962,8 @@ const ANIM := {
 		id = 3, rig = "man", length = 0.7, loop = true, stride = 6.5, lean = 8.0, bob = [0.10, 2.0, 0.25],
 		swings = { leg_l = [55.0, 0.0], leg_r = [55.0, 0.5], arm_l = [45.0, 0.5], arm_r = [35.0, 0.0] },
 		keys = {
-			leg_l = [[0.0, 0, 0, 0, 35], [0.2, 0, 0, 0, 10], [0.6, 0, 0, 0, 20], [0.85, 0, 0, 0, 95], [1.0, 0, 0, 0, 35]],
-			leg_r = [[0.1, 0, 0, 0, 20], [0.35, 0, 0, 0, 95], [0.5, 0, 0, 0, 35], [0.7, 0, 0, 0, 10]],
+			leg_l = [[0.0, -8, 0, 0, 35], [0.2, -8, 0, 0, 10], [0.6, -8, 0, 0, 20], [0.85, -8, 0, 0, 95], [1.0, -8, 0, 0, 35]],
+			leg_r = [[0.0, 8, 0, 0, 14], [0.1, 8, 0, 0, 20], [0.35, 8, 0, 0, 95], [0.5, 8, 0, 0, 35], [0.7, 8, 0, 0, 10], [1.0, 8, 0, 0, 14]],
 			body = [[0.0, 0, 0, 8], [0.25, 0, -14, 10], [0.5, 0, 0, 8], [0.75, 0, 14, 10], [1.0, 0, 0, 8]],
 		},
 	},
@@ -2057,6 +2064,15 @@ const ANIM := {
 			body = [[0.0, 0, -8], [0.08, -3, -14, -4], [0.36, 0, 12, 6], [0.66, 0, 4, 10], [0.85, 0, -10, -3]], leg_l = [[0.36, 6, 0, 0, 14], [0.85, 10, 0, 0, 6]],
 		},
 	},
+	crossbow = { # the kick, down with the foot in the stirrup, the string hauled up in two pulls, a bolt from the hip, up to the shoulder
+		id = 50, rig = "man", length = 3.0, loop = false, swings = {},
+		keys = {
+			arm_r = [[0.0, 5, 0, -0.08], [0.05], [0.22, -45], [0.62, -45], [0.78, -18], [0.92]],
+			arm_l = [[0.0, 5, 0, -0.08], [0.05], [0.22, -45, 0, 0.1], [0.34, -40, 0, -0.18], [0.42, -45, 0, 0.1], [0.58, -40, 0, -0.25], [0.74, -80, 0, -0.1], [0.86, -10], [0.94]],
+			body = [[0.0, -2, -4, -3], [0.05], [0.22, 0, 0, 48, -0.05], [0.34, 0, 0, 38, -0.02], [0.42, 0, 0, 48, -0.05], [0.58, 0, 0, 32, -0.02], [0.74, 0, -8, 10], [0.92]],
+			leg_r = [[0.06], [0.2, 34, 0, 0, 40], [0.58, 34, 0, 0, 40], [0.7]], leg_l = [[0.06], [0.2, -6, 0, 0, 12], [0.58, -6, 0, 0, 6], [0.7]],
+		},
+	},
 	throw = { # wound up behind, a stride, and let fly
 		id = 7, rig = "man", length = 0.7, loop = false, swings = {}, # the slinger's arm starts raised: forward-down is the negative way
 		keys = {
@@ -2089,7 +2105,8 @@ const ANIM := {
 		keys = { leg_l = [[0.25, 25, 0, 0, 70], [0.6]], leg_r = [[0.4], [0.75, 25, 0, 0, 70]], body = [[0.25, 0, -10], [0.75, 0, 10]] },
 	},
 	# Mounts (rider = a man on a horse or a centaur, beast = a horse or hound without a rider; they share the gaits). `bob` =
-	# [metres, cycles per clip, phase]: the whole model rises and falls. Legs: front-left + back-right swing together in walk and trot.
+	# [metres, cycles per clip, phase]: the whole model rises and falls. Legs: a walk sets them
+	# down one by one (left hind, left fore, right hind, right fore), a trot in pairs (front-left with back-right).
 	mount_idle = { # the horse tosses its head and paws the ground
 		id = 11, rig = "mount", length = 7.0, loop = true, bob = [0.012, 2.0, 0.0], swings = { neck = [3.0, 0.0, 2.0], arm_r = [2.0, 0.5] },
 		keys = {
@@ -2100,10 +2117,10 @@ const ANIM := {
 	},
 	mount_walk = {
 		id = 12, rig = "mount", length = 1.0, loop = true, stride = 3.2, lean = 1.0, bob = [0.03, 2.0, 0.0],
-		swings = { mount_fl = [24.0, 0.0], mount_br = [24.0, 0.0], mount_fr = [24.0, 0.5], mount_bl = [24.0, 0.5], neck = [5.0, 0.1, 2.0] },
+		swings = { mount_fl = [24.0, 0.0], mount_bl = [24.0, 0.25], mount_fr = [24.0, 0.5], mount_br = [24.0, 0.75], neck = [5.0, 0.1, 2.0] },
 		keys = {
-			mount_fl = [[0.6], [0.88, 0, 0, 0, 50]], mount_br = [[0.6], [0.88, 0, 0, 0, 36]], mount_fr = [[0.1], [0.38, 0, 0, 0, 50], [0.55]],
-			mount_bl = [[0.1], [0.38, 0, 0, 0, 36], [0.55]], body = [[0.25, 0, -4, 2], [0.75, 0, 4, 2]],
+			mount_fl = [[0.6], [0.88, 0, 0, 0, 50]], mount_bl = [[0.35], [0.63, 0, 0, 0, 36], [0.8]], mount_fr = [[0.1], [0.38, 0, 0, 0, 50], [0.55]],
+			mount_br = [[0.0, 0, 0, 0, 20], [0.13, 0, 0, 0, 36], [0.3], [0.85], [1.0, 0, 0, 0, 20]], body = [[0.25, 0, -4, 2], [0.75, 0, 4, 2]],
 		},
 	},
 	trot = {
@@ -2160,15 +2177,15 @@ const ANIM := {
 	rider_thrust = { # the lance driven home, the rider behind it
 		id = 16, rig = "rider", length = 0.55, land = 0.44, loop = false, alts = ["rider_thrust_2"], swings = {},
 		keys = {
-			arm_r = [[0.24, -10, -5, -0.3], [0.44, 24, 3, 0.7], [0.6, 20, 3, 0.6]], arm_l = [[0.44, 14, 0, 0.2]], neck = [[0.24, -6], [0.44, 10]],
+			arm_r = [[0.24, -10, -5, -0.3], [0.44, 24, 3, 0.35], [0.6, 20, 3, 0.3]], arm_l = [[0.44, 14, 0, 0.2]], neck = [[0.24, -6], [0.44, 10]],
 			body = [[0.24, -2, -20, -8], [0.44, 3, 20, 28, -0.02], [0.6, 2, 16, 22]], mount_fl = [[0.44, 16, 0, 0, 24]], mount_br = [[0.44, 8, 0, 0, 14]],
 		},
 	},
 	rider_thrust_2 = { # down at a man on foot
 		id = 43, rig = "rider", length = 0.6, land = 0.48, loop = false, swings = {},
 		keys = {
-			arm_r = [[0.28, 32, -12, -0.2], [0.48, -20, -6, 0.5], [0.64, -18, -6, 0.42]], arm_l = [[0.28, 20]], neck = [[0.3, -8], [0.48, 6]],
-			body = [[0.28, -3, -24, -14], [0.48, 2, 20, 38], [0.64, 2, 16, 32]], mount_fr = [[0.4, 18, 0, 0, 30]],
+			arm_r = [[0.28, 12, -12, -0.32], [0.48, -6, -6, 0.32], [0.64, -5, -6, 0.27]], arm_l = [[0.28, 20]], neck = [[0.3, -8], [0.48, 6]],
+			body = [[0.28, -2, -20, -8], [0.48, 2, 20, 26], [0.64, 2, 16, 21]], mount_fr = [[0.4, 18, 0, 0, 30]],
 		},
 	},
 	rider_shoot = {
@@ -2216,7 +2233,10 @@ const ANIM := {
 	giant_walk = {
 		id = 23, rig = "giant", length = 1.4, loop = true, stride = 5.5, lean = 3.0, bob = [0.12, 2.0, 0.25],
 		swings = { leg_l = [24.0, 0.0], leg_r = [24.0, 0.5], arm_l = [20.0, 0.5], arm_r = [16.0, 0.0], engine_arm = [16.0, 0.0] },
-		keys = { leg_l = [[0.6], [0.88, 0, 0, 0, 42]], leg_r = [[0.1], [0.38, 0, 0, 0, 42], [0.55]], body = [[0.25, 0, -13, 4], [0.75, 0, 13, 4]] },
+		keys = {
+			leg_l = [[0.0, -8], [0.6, -8], [0.88, -8, 0, 0, 42], [1.0, -8]], leg_r = [[0.0, 8], [0.1, 8], [0.38, 8, 0, 0, 42], [0.55, 8], [1.0, 8]],
+			body = [[0.25, 0, -13, 4], [0.75, 0, 13, 4]],
+		},
 	},
 	giant_strike = { # both arms up, then the ground shakes
 		id = 24, rig = "giant", length = 1.0, land = 0.5, loop = false, alts = ["giant_strike_2"], swings = {},
@@ -3615,7 +3635,7 @@ static func blow_of(key: String) -> String:
 
 
 ## The ANIM clip a troop plays when it hits (a name without its rig: `clip_for` completes it): its block's `attack_clip`, else
-## its missile's `clip` (arrow, bolt: shoot; javelin, sling stone: throw), cast for a mage, thrust for a troop that braces
+## its missile's `clip` (arrow: shoot; bolt: crossbow; javelin, sling stone: throw), cast for a mage, thrust for a troop that braces
 ## (spear and halberd men), else strike. "" for a rig with no blow of its own (an engine without `attack_clip`).
 static func attack_clip_of(key: String) -> String:
 	var d: Dictionary = UNITS[key]
