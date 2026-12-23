@@ -1688,7 +1688,7 @@ func _merge_pressed(rid: int) -> void:
 # ---- helpers ----
 
 
-## What the bar says after the gold: "-upkeep", red when the gold and income cannot pay it (the troops will desert), or
+## What the bar says after the gold: income less upkeep, red when the gold and income cannot pay it (the troops will desert), or
 ## for a bones faction (phase 8 Part 2) the men its buildings bind, red at the cap (nothing new can be hired there).
 func _upkeep_text() -> String:
 	var owner: int = _owner()
@@ -1703,7 +1703,7 @@ func _upkeep_text() -> String:
 		return "binding %d / %d" % [c.bound(owner), c.binding(owner)]
 	var up := c.upkeep(owner)
 	_bar_upkeep.add_theme_color_override("font_color", UiTheme.BAR_WARN if _gold() + c.income(owner) < up else UiTheme.DIM)
-	return "-%d upkeep" % up
+	return "%+d a turn" % (c.income(owner) - up) # the figure of the map's bar
 
 
 func _gold() -> int:

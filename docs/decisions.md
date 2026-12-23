@@ -1465,7 +1465,7 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   stays where it stands with no moves left, the order is dropped, a siege goes on. Not offered to the one attacked.
 - **Range wash:** cut along the land's diagonals, or the land showed through as square holes on hills.
 - **Refill switch (round 2):** a town can hold back its refill (`no_refill` in the city, "Refill: on / off" on the hiring
-  panel). Default on; the computer never turns it off. On turn 1 the refill took 390 of 400 gold before the player could act.
+  panel). Default on; the computer never turns it off. The first refill cost 450 of 460 gold before turn 2 began.
 - **Weather on the map:** round banks with frayed outlines (`map_weather.gdshader`), each 1.3 times its region; the rule still
   counts by square regions.
 - **Battle list and question:** the foe's men are rounded there too, as on the map.

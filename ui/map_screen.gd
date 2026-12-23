@@ -37,6 +37,7 @@ const CURSOR_MS := 50 # at most one look at the pointer per this many ms of mous
 const HOVER_WAIT := 0.1 # s the mouse must be still before the march is planned and shown
 const NO_CELL := Vector2i(-1, -1)
 const CAMERA_PITCH := 60.0 # degrees: steeper than the battle camera, to read the land from above
+const ARMY_ROOM_PX := 64.0 # an army in a town: its number and figure stand this tall under the town's plate
 const TIP_AT := Rect2(236, 112, 0, 0) # the first-time tips: under the weather line, right of the ribbon, off the panels and questions
 const CAMERA_MIN := 60.0 # metres
 const CAMERA_START := 200.0 # metres: an army's sight round it fills the view; the wheel zooms out to the whole map
@@ -1246,6 +1247,8 @@ func _place_plates() -> void:
 			p.visible = false
 			continue
 		var at := cam.unproject_position(top)
+		if _view.army_in_town(i): # far away the plate would lie over the army's number
+			at.y = minf(at.y, cam.unproject_position(_view.town_foot(i)).y - ARMY_ROOM_PX)
 		p.hang_at(at, 4.0)
 		p.visible = view.has_point(at) # a town on screen; its plate is kept whole on screen at the edges
 		p.position = p.position.clamp(view.position, view.end - p.size).round()

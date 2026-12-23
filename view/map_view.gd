@@ -1432,6 +1432,18 @@ func _process(_delta: float) -> void:
 	update_figures()
 
 
+## The ground in the middle of town `city`'s cell (a point in the map's 3D space).
+func town_foot(city: int) -> Vector3:
+	var cell: Vector2i = _town_cells.get(city, Vector2i(-1, -1))
+	var centre := grid.centre(cell)
+	return Vector3(centre.x, ground_height(cell), centre.y)
+
+
+## True when an army is drawn on town `city`'s cell.
+func army_in_town(city: int) -> bool:
+	return _army_cells.values().has(_town_cells.get(city, NO_CELL))
+
+
 ## Where a town's plate hangs: above its keep's banner (a point in the map's 3D space), for the town of `city`.
 func town_top(city: int, size: String) -> Vector3:
 	var cell: Vector2i = _town_cells.get(city, Vector2i(-1, -1))

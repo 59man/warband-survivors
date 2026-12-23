@@ -176,3 +176,16 @@ func test_far_away_every_army_has_a_banner_of_one_size() -> void:
 		poles.append(pin.scale.y / float(f.height))
 	T.ok(is_equal_approx(poles[0], poles[1]), "banner to figure: %s" % [poles])
 	T.ok(float(m._view._figures[2].height) > 0.5 * float(m._view._figures[1].height), "the hound counts by its length")
+
+
+func test_a_towns_plate_leaves_room_for_the_army_in_it() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var city := c.state.city_at_cell(c.state.armies[0].cell)
+	T.ok(city >= 0 and m._view.army_in_town(city), "the start army stands in its town")
+	m._rig.zoom_by(100.0) # all the way out
+	m._plates_cam = Transform3D()
+	m._place_plates()
+	var foot := m._rig.camera.unproject_position(m._view.town_foot(city)).y
+	var p := m.town_plate(city)
+	T.ok(p.position.y + p.size.y <= foot - 60.0 or p.position.y <= 0.0, "plate ends at %s, the town's foot is at %s" % [p.position.y + p.size.y, foot])
