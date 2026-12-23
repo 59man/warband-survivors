@@ -743,7 +743,10 @@ func _point() -> void:
 	var pointer := cursor_at(_pointer, key) if on == null else "point"
 	Cursors.use(pointer)
 	view.light_ladder(ladder_at(_pointer) if pointer == "climb" and human != sim.defender else -1)
-	view.light_block(sim.block_of(structure_at(_pointer)) if pointer == "siege" else Rect2())
+	if pointer == "climb" and human == sim.defender: # up the stairs to this piece of one's own wall
+		view.light_block(sim.wall_block_at(_point_at(_pointer)))
+	else:
+		view.light_block(sim.block_of(structure_at(_pointer)) if pointer == "siege" else Rect2())
 	view.renderer.set_pointed(key if not paused and not over else -1, human)
 	hud.show_pointed(key if on == null and not over else -1, _pointer) # a card has its own name panel
 

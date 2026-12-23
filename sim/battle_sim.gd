@@ -2962,10 +2962,15 @@ func block_of(t: SimUnit) -> Rect2:
 
 
 func _on_wall_block(p: Vector2) -> bool:
+	return wall_block_at(p).has_area()
+
+
+## The wall or tower block at `p` (no area for none).
+func wall_block_at(p: Vector2) -> Rect2:
 	for b: Dictionary in blocks:
 		if (b.piece == "wall" or b.piece == "tower") and b.rect.has_point(p):
-			return true
-	return false
+			return b.rect
+	return Rect2()
 
 
 ## The WALL_GROUPS units of `ids` onto the free wall and tower spots nearest the segment a-b, in order along it.

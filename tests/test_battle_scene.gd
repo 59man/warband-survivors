@@ -1340,6 +1340,9 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 	T.ok(not s._on_wall_block(b.camera.ground_point(px)), "the ground plane under the click is off the wall")
 	b.select_units(s.group_ids(b.human, "inf"))
 	T.eq(b.cursor_at(px), "climb", "the pointer says they would go up")
+	b._pointer = px
+	b._point()
+	T.ok(b.view._lit != null and b.view._lit.visible, "and that piece of the wall is lit")
 	b.select_group("inf")
 	var ids: Array[int] = b.selection.duplicate()
 	T.ok(ids.size() > 0, "infantry selected")
