@@ -97,7 +97,7 @@ func test_a_bone_catapult_breaks_a_wall_section() -> void:
 	T.ok(not s.breaches.is_empty(), "a section broke within 500 s")
 	for i in 30 * 4:
 		s.step()
-	T.eq(cat.target, s.gate, "with a breach open it aims at the gate")
+	T.ok(cat.target in s.gates, "with a breach open it aims at a gate")
 
 
 func test_a_ram_ignores_a_man_beside_it_and_hits_the_gate() -> void:

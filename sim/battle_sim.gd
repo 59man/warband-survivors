@@ -98,6 +98,8 @@ var gate_rect: Rect2: # its block
 var keep := { } # {pos, r}: the main square
 var inner := Rect2() # the ground inside the walls
 var keep_hold := 0.0 # seconds that attackers of one side alone have stood in the keep's yard
+var keep_by := -1 # the attacking side with men on the square, -1 for none
+var keep_contested := false # and others stand there against it: the clock does not run
 var keep_taken_by := -1
 ## Wall places of a siege along the middle line of every wall block, WALL_SPACING apart, nearest the gate first; the
 ## defender's units posted on the walls stand on the first of them (see _take_posts). Empty without walls.
@@ -1655,6 +1657,15 @@ func gate_near(p: Vector2) -> int:
 		if not gates[k].dead and (best < 0 or p.distance_squared_to(gates[k].pos) < p.distance_squared_to(gates[best].pos)):
 			best = k
 	return best
+
+
+## The gate siege troops at `p` go for: the nearest of all, -1 once it is down (they do not go round the town to another).
+func _own_gate(p: Vector2) -> int:
+	var best := -1
+	for k in gates.size():
+		if best < 0 or p.distance_squared_to(gates[k].pos) < p.distance_squared_to(gates[best].pos):
+			best = k
+	return best if best >= 0 and not gates[best].dead else -1
 
 
 ## The way out over the wall at `p` (the side of the town it is at); zero without walls.
@@ -3499,6 +3510,8 @@ func _keep_phase() -> void:
 			alone = _side[o]
 		elif alone != _side[o]:
 			contested = true
+	keep_by = alone
+	keep_contested = contested and alone != -1
 	if alone == -1 or contested:
 		keep_hold = 0.0
 		return
@@ -3665,11 +3678,11 @@ func _think(u: SimUnit) -> void:
 			var d := t.pos.direction_to(u.pos)
 			u.slot = t.pos + d * rch * STOP_AT + d.orthogonal() * ENGINE_GAP * (_engine_lane(u) - 2)
 	elif (
-		u.side != defender and gate_near(u.pos) >= 0
+		u.side != defender and _own_gate(u.pos) >= 0
 		and GameData.CLASSES.get(u.cls, { }).get("gate_first", false) and _charging(u)
 	): # phase 7 Ruling 12: under Charge a besieger's siege troops go for the standing gate first
 		u.mode = Mode.FREE
-		u.target = gates[gate_near(u.pos)]
+		u.target = gates[_own_gate(u.pos)]
 	elif u.engine: # hits only structures: holds its slot, and under Charge with no gate to batter stands where it is
 		u.mode = Mode.FORMATION
 		u.target = null

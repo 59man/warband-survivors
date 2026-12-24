@@ -196,6 +196,7 @@ func _lit_material() -> StandardMaterial3D:
 
 
 ## One node per ladder of a siege (sim.ladder_spots), leaning from its foot to the wall-top.
+var square: SquareMark # the ring and flag of a town's main square, null in a field battle
 var ladders: Array[MeshInstance3D] = []
 var _ladders_at := PackedVector2Array() # sim.ladder_spots as they are built
 ## The river's pieces: "Water_<i>" per strip between the crossings, "Bridge_<i>" and "Ford_<i>" per crossing. Empty without a river.
@@ -299,6 +300,11 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		dress.name = "TownDress"
 		add_child(dress)
 		dress.setup(sim, _ground_material(TOWN_EARTH, -0.2, 1.0, 0.3), _patch_material(STREET_TINT, -1.0, 0.9, 0.4))
+		if not sim.keep.is_empty():
+			square = SquareMark.new()
+			square.name = "SquareMark"
+			add_child(square)
+			square.setup(sim, side_colour, land_height_at(sim.keep.pos))
 	_build_ladders()
 	for i in sim.terrain.size():
 		var f: Dictionary = sim.terrain[i]
@@ -389,6 +395,8 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	_show_door_progress()
 	missiles.step(dt)
 	spell_fx.step(dt)
+	if square != null:
+		square.refresh(_sim, dt)
 	if city != null:
 		for i in _sim.towers.size():
 			if _sim.towers[i].dead: # state, as the gate below

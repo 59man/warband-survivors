@@ -164,6 +164,7 @@ func test_a_defender_in_the_yard_stops_the_clock() -> void:
 	for i in 400:
 		s.step()
 	T.eq(s.keep_hold, 0.0, "contested")
+	T.ok(s.keep_contested and s.keep_by == 0, "and says so")
 	T.ok(s.keep_taken_by < 0, "not taken")
 
 

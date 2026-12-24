@@ -5,7 +5,7 @@ extends Control
 ## pointer so the map camera can centre there.
 ##
 ## `set_world` gives the sim-unit rectangle the ground image covers. `set_ground` provides the ground picture (fog
-## dimmed is baked into it by the caller). `set_marks` gives dots as {pos: Vector2, colour: Color, size: float}.
+## dimmed is baked into it by the caller). `set_marks` gives dots as {pos: Vector2, colour: Color, size: float}, or little flags (`flag` true).
 ## `set_view` gives the camera's view box as the four world-space corners. `jump` is emitted with a world point when
 ## the ground is clicked.
 
@@ -101,6 +101,14 @@ func _draw() -> void:
 		var size := float(m.get("size", 5.0))
 		if m.get("pulse", false): # a routing regiment flashes
 			size += 1.5 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012))
+		if m.get("flag", false): # planted at the place, dark round the edge so it stands out from the men there
+			var c := Color(m.get("colour", Color.WHITE))
+			var cloth := PackedVector2Array([p + Vector2(0, -16), p + Vector2(12, -12), p + Vector2(0, -8)])
+			draw_line(p, p + Vector2(0, -17), Color(0.1, 0.08, 0.06), 3.0)
+			draw_colored_polygon(cloth, c.lightened(0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)) if m.get("pulse", false) else c)
+			cloth.append(cloth[0])
+			draw_polyline(cloth, Color(0.1, 0.08, 0.06), 1.5)
+			continue
 		draw_circle(p, size, Color(m.get("colour", Color.WHITE)))
 	# the view box
 	if _view.size() >= 4:

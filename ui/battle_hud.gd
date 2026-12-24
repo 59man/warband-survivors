@@ -395,6 +395,8 @@ func _refresh_minimap() -> void:
 		if a.routed: # a broken regiment shows red and flashes
 			col = col.lerp(Color(0.9, 0.12, 0.1), 0.75)
 		marks.append({ pos = a.sum / a.n, colour = col, size = 4.0, pulse = a.routed })
+	if sim.kind == "siege" and not sim.keep.is_empty():
+		marks.append({ pos = sim.keep.pos, colour = _battle.view.side_colour(sim.keep_by if sim.keep_hold > 0.0 else sim.defender), flag = true, pulse = sim.keep_hold > 0.0 or sim.keep_contested })
 	_minimap.set_marks(marks)
 	_minimap.set_view(_battle.camera.view_corners())
 
@@ -782,8 +784,8 @@ func siege_text() -> String:
 		t = "Gates: " + ", ".join(each)
 	t += "    Time left %s" % clock_text(GameData.SIEGE_TIME_LIMIT - sim.time)
 	if sim.keep_hold > 0.0:
-		t += "    Keep: %s taking it %d/%d s" % [
-			_faction_name(_keep_holder(sim)),
+		t += "    Main square: %s taking it %d/%d s" % [
+			_faction_name(sim.keep_by),
 			floori(sim.keep_hold),
 			int(GameData.KEEP_TAKE_TIME),
 		]
@@ -794,14 +796,6 @@ func siege_text() -> String:
 static func clock_text(seconds: float) -> String:
 	var n := ceili(maxf(seconds, 0.0))
 	return "%d:%02d" % [n / 60, n % 60]
-
-
-## The side with units in the keep's yard (the one whose clock runs).
-func _keep_holder(sim: BattleSim) -> int:
-	for u in sim.units:
-		if not u.dead and u.side != sim.defender and u.pos.distance_to(sim.keep.pos) <= sim.keep.r:
-			return u.side
-	return -1
 
 
 ## The side's own name if it has one, else the faction's as the person knows it (GameData.FACTIONS name); "<name> 1" / "<name> 2" when two sides share one.
@@ -1406,7 +1400,7 @@ static func _siege_help() -> String:
 			str(tower.attack_time),
 		]
 	)
-	t += "Keep: the city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
+	t += "Main square: the ring with the flag. The town falls when attackers of one side alone stand in it for %d s (the ring fills, the flags change), or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
 	t += "Time limit: a siege not decided after %d minutes ends with the defenders as winners.\n" % roundi(
 		GameData.SIEGE_TIME_LIMIT / 60.0
 	)

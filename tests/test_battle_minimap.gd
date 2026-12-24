@@ -99,3 +99,26 @@ func test_the_minimap_is_no_mirror_image() -> void:
 		var o: Vector2 = to_px.call(Vector2(80, 50))
 		turns.append(signf((to_px.call(Vector2(90, 50)) - o).cross(to_px.call(Vector2(80, 60)) - o)))
 	T.eq(turns[0], turns[1], "a turn to the right is one on the minimap too")
+
+
+## The main square is marked on the field and the map (owner note 25): the ring is as wide as the ground that counts, the
+## holder's flag sinks and the taker's rises with the clock, both sides in it flash it.
+func test_the_square_shows_who_takes_the_town() -> void:
+	var s := BattleSim.new(Presets.make("siege", 1))
+	var v := BattleView.new()
+	vp.add_child(v)
+	v.setup(s, [Color.BLUE, Color.RED] as Array[Color])
+	T.ok(v.square != null, "a siege has the mark")
+	T.eq(v.square.ring.get_shader_parameter("radius"), s.keep.r, "as wide as the square that counts")
+	T.ok(SquareMark.POLE > GameData.TOWER_HEIGHT + SquareMark.FLAG.y, "the flag shows over walls and towers")
+	var top := v.square.flag.position.y
+	s.keep_by = 0
+	s.keep_hold = GameData.KEEP_TAKE_TIME * 0.4
+	v.square.refresh(s, 100.0)
+	T.ok(v.square.flag.position.y < top * 0.5, "the holder's flag sinks")
+	T.eq(v.square._cloth.get_shader_parameter("colour"), Color.RED, "still his")
+	s.keep_hold = GameData.KEEP_TAKE_TIME
+	v.square.refresh(s, 100.0)
+	T.near(v.square.flag.position.y, top, 0.01, "a flag flies at the top again")
+	T.eq(v.square._cloth.get_shader_parameter("colour"), Color.BLUE, "the taker's")
+	v.free()

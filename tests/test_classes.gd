@@ -27,8 +27,8 @@ const HASHES := {
 	last_stand = 3988950786, # owner notes 37 to 39, 2026-12-24 (riders who meet a foe under any order break ranks, and break off when sent away) changed it on purpose: 3848743334 -> 3988950786
 	mirror = 2536987264,
 	field = 2621383067,
-	siege = 3424374685, # playtest choice L 2026-12-23 (wall ranks at the outer parapet, stairs come out behind them) changed it on purpose: 516319403 -> 1078132213
-	defence = 1323634096, # the same change: 2550555759 -> 1249863606
+	siege = 1906380299, # walls all round and the square field (note 12, 2026-12-24) changed it on purpose, from 3424374685
+	defence = 99035458, # the same change, from 1323634096
 	crossing = 1127780903,
 }
 
