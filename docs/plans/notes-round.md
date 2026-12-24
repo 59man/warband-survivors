@@ -25,6 +25,7 @@ prices (29) are measured once no other note changes how troops fight.
 - [ ] 44. The War-Hound's spikes on its body, not in the air.
 - [ ] 47. The Sky Reader: one pair of antlers, rooted in his head.
 - [ ] 48. The Rock Thrower's horns out of the way of his stone.
+- [ ] 49. The Ranger's scarf round his neck, no block.
 - [ ] 22. Bow or blade: key R and a button; the computer uses it too.
 - [ ] 23. Signs of their own shape for wavering and routing, on flags and cards.
 

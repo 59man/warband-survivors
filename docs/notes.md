@@ -179,3 +179,5 @@ Added 2026-12-24 ("do every note, in order"):
   top of the skull; new picture for his card. Check the other horned models for the same mistake.
 - [ ] **48. The Rock Thrower's horns must come straight out of his head and not be in the way of the stone he throws** (owner, 2026-12-24). Looked up: `rock_thrower(m)` in
   `tools/blender/units.py` gives him horns that curl 0.4 m out and forward, into the path of the throwing arm. Recommendation: horns rooted in the skull that sweep straight back; check the whole throw frame by frame.
+- [ ] **49. The Ranger has a strange block sticking out of his neck: look at it and change it** (owner, 2026-12-24). Looked up: it is meant as a scarf over the mouth, a four-sided wedge that
+  juts forward from the throat (`ranger(m)` in `tools/blender/units.py`). Recommendation: a scarf wound close round the neck.
