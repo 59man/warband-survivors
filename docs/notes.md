@@ -225,5 +225,6 @@ Added 2026-12-24 ("do every note, in order"):
   (`game/army_builder.gd`), troops are sold only one regiment at a time with the minus or a right click. Recommendation: a button Clear beside Random for each side; it takes away the troops and the hero of that side and
   gives the gold back, faction and ground stay, and it asks first like Random does when the army is not empty (`_ask_wipe`).
 - [ ] **65. "Charge attack bonus damage"** (owner, 2026-12-24, these words only; ask him what he means before building). Looked up: the rule exists. A melee troop that has run 6 m (`CHARGE_RUN`) and hit nothing for 3 s hits harder with
-  its first blow, by its own `charge` number in `GameData.UNITS` (1.2 to 3.3); riders add an impact on top (`IMPACT_DMG`), braced spears, woods, marsh and fords take it away. Possible meanings: (a) show the bonus as a symbol
-  with a number on the troop's card, in the builder and the campaign; (b) make it stronger or give it to more troops; (c) show it in the battle when it lands. Recommendation: (a), as the owner likes numbers with symbols.
+  its first blow, by its own `charge` number in `GameData.UNITS` (1.2 to 3.3); riders add an impact on top (`IMPACT_DMG`), braced spears, woods, marsh and fords take it away. The stat panel
+  already has a line "Charge x..." (`ui/unit_stats.gd`), but that number is not what a man really does: the first hit is 1 + (charge - 1) x `BATTLE_PACE` times his damage. Possible meanings: (a) show the real extra damage as a
+  number, "+N on the first hit"; (b) make it stronger or give it to more troops; (c) show it in the battle when it lands. Recommendation: (a), as the owner likes numbers with symbols.
