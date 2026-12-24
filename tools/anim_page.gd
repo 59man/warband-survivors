@@ -1,7 +1,7 @@
 extends SceneTree
 ## Every clip of GameData.ANIM as moving pictures for a page (tools/anim_page.sh cuts the sheets up and writes the page): all clips
 ## in one grid, one picture of the whole sheet per frame, drawn by the game's own shader and models.
-## xvfb-run -a -s "-screen 0 1920x1680x24" godot --path . --resolution 1920x1680 -s tools/anim_page.gd -- --out=DIR [--speed=0.5]
+## xvfb-run -a -s "-screen 0 1920x1920x24" godot --path . --resolution 1920x1920 -s tools/anim_page.gd -- --out=DIR [--speed=0.5]
 ## Writes DIR/f_000.png ..., DIR/cells.txt (clip, frames, x, y; tab separated) and the page, DIR/index.md. A shot is shown whole: the
 ## draw before it (ANIM `aim`) and what follows it (`then`) are in its picture, not in one of their own.
 
@@ -164,7 +164,10 @@ func _run() -> void:
 		i += 1
 	list.close()
 	FileAccess.open(args.out + "/index.md", FileAccess.WRITE).store_string(_page(cells, args.speed))
-	assert(ceili(float(i) / COLS) * CELL.y <= root.size.y, "more clips than the window holds: raise its height")
+	if ceili(float(i) / COLS) * CELL.y > root.size.y: # not an assert: that would leave the program running for ever
+		print("ANIM_PAGE FAILED: %d clips do not fit, raise the height in tools/anim_page.sh" % i)
+		quit(1)
+		return
 	for f in frames:
 		i = 0
 		for c: Dictionary in cells:
