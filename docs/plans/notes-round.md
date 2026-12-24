@@ -34,6 +34,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 51. The Pyre Marshal: a proper axe, a shield instead of the flag.
 - [x] 52. The Penitent Crossbowman's axe on his belt.
 - [ ] 53. The Outrider's cape.
+- [ ] 54. The Gorehorn's axe.
 - [x] 22. Bow or blade: key R and a button; the computer uses it too.
 - [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
 

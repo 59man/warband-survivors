@@ -189,3 +189,5 @@ Added 2026-12-24 ("do every note, in order"):
   the belt for every shooter); to be seen in the game after the merge.
 - [ ] **53. The Outrider's cape is modelled strangely** (owner, 2026-12-24). `outrider(m)` in `tools/blender/units.py`; the loose-part check also finds a group of 8 parts 0.04 m off the body there.
   Recommendation: a cape that starts on the shoulders and falls over the horse's back; look at it from the side and from behind.
+- [ ] **54. The Gorehorn's weapon must be updated too** (owner, 2026-12-24). Looked up: a short two-handed axe with a flat bone blade, built by hand in `tools/blender/units.py`. Recommendation: rebuild it in
+  the manner of the new `war_axe` (note 42): a real head round the haft, two-handed size, bone and horn instead of iron so that it stays the Beasts' own; new picture for his card.
