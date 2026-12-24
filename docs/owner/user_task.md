@@ -14,6 +14,21 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 50. Look at the shooters and the cavalry (2026-12-24)
+
+- [ ] Played
+
+Run `tools/play.sh`. All animations moving: open `build/animations/index.md` and press Ctrl+Shift+V.
+
+- **Bows and crossbows** show their string: it is drawn with the hand and snaps forward. The archer draws before the shot.
+- **Centaur Skirmishers** let the javelin go and take the next from the quiver. **Slingers** whirl the sling round the head. **The Mangonel's**
+  cup is empty after the throw until the crew load it again.
+- **Hexers** throw a green glowing hex from the staff, no arrows. Nobody has listened to its two new sounds.
+- **Cavalry** goes where you send it, also out of a melee, and charges again with the full bonus. All riders fight, whatever the order was.
+  Say if riders now get away too easily.
+
+**Your comments:**
+
 ## 49. Look at the corrected animations (2026-12-23)
 
 - [ ] Looked at them

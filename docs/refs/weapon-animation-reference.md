@@ -105,4 +105,7 @@ Look at every clip moving: `tools/anim_page.sh`, then `build/animations/index.md
 
 `engine_idle` was not drawn (almost no movement: arms by 2 degrees).
 
-**Fixed 2026-12-23, without the new weapon part:** the five lance troops, the crossbow, the limp, the horse's face plate, the four-beat walk. **Need the weapon part of the plan above:** everything about pole weapons, flail, two-handed weapons and the javelin.
+**Fixed 2026-12-23, without the new weapon part:** the five lance troops, the crossbow, the limp, the horse's face plate, the four-beat walk. **Need the weapon part of the plan above:** everything about pole weapons, flail and two-handed weapons.
+
+**Fixed 2026-12-24 (owner note 35):** bows draw their string, the crossbow's string is hauled back, the javelin leaves the hand, the sling is whirled, the giant throws with his whole body, the
+Mangonel's stone is gone after the throw. The rows of these clips in the table are from before. In the air the javelin is still a plain shaft without its bone head (note 24).

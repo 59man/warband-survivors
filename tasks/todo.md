@@ -4,12 +4,10 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-24, noon; stopped for a restart of the computer):** owner said: go on through the list of notes. Notes 36 to 39 (Hexers' shot, cavalry
-  goes where it is sent, breaks ranks, breaks off and charges again) are BUILT on branch `notes-36-39`, worktree `.claude/worktrees/step-cost`, NOT merged.
-  Left for them: run test_classes, test_effects, test_help_pages, test_field_ai, test_flank_ai, test_regiment_ai (stopped half way; two pins of `last_stand` were
-  changed on purpose), look at Hexers shooting in a live shot, one full self-check, merge to main + `--import`, tick the notes, owner task. Then note 35, the town screen, the rest.
-  Step timings pass on a quiet machine (siege 14.7 ms, limit 16; 3000 units 15.8 ms, limit 19). At most two test runs at once while RAM is short: `llama-server` held 14 GB of it.
-- **NOW (2026-12-24, just after midnight):** `small-fixes` MERGED to main + `--import`: cards stay in place when a regiment dies, the turn list comes back after a load,
+- **NOW (2026-12-24, afternoon):** owner notes 35 to 39 (shooting animations, Hexers' shot, cavalry orders) built and merged to main + `--import`, owner task 50, numbers in `docs/decisions.md`.
+  NEXT, asked by the owner today: remove old files, reorganise the documentation, edit or cut what is outdated. Then the town screen (his answers are at the end of
+  `docs/plans/owner-notes-2026-12-23.md`), then notes 16 to 34. Not pushed to GitHub, a push needs his OK.
+- **WAS (2026-12-24, just after midnight):** `small-fixes` MERGED to main + `--import`: cards stay in place when a regiment dies, the turn list comes back after a load,
   and the five animation faults (lance riders, crossbow, limp, horse's face plate, horse's walk; the mounts that were modelled in mid-gallop too), owner task 49. The table and what is
   left (weapon part) are in `docs/refs/weapon-animation-reference.md`; every clip moving: `tools/anim_page.sh`, `build/animations/index.md`.
   Self-check on the branch: 1954 passed, 3 failed. One was real (the turn list made a fresh game count as unsaved, so Load asked for nothing): fixed, with a test, the 18

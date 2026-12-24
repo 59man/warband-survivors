@@ -1535,7 +1535,7 @@ The list with pictures: `docs/plans/owner-notes-2026-12-23.md`.
 - **Tests never touch the owner's saves:** `tests/run.gd` points `CampaignScene.save_dir` at `user://test_runner_saves`. Until now two test files
   opened a campaign with the real folder, so every full self-check wrote a turn 1 campaign over the owner's autosave (the three slots were safe).
 
-## Cavalry orders and the Hexer's shot (owner notes 36 to 39, 2026-12-24, branch `notes-36-39`)
+## Cavalry orders and the Hexer's shot (owner notes 36 to 39, 2026-12-24)
 
 - **Riders break off:** riders in a melee ignored every order to leave (sent 100 m away, still in place 14 s later), so no second charge was
   possible either. Sent `BREAK_OFF_R` (12 m) or farther, or at another regiment, they now let go of the foe and ride out through him, for
@@ -1544,3 +1544,12 @@ The list with pictures: `docs/plans/owner-notes-2026-12-23.md`.
 - **Riders break ranks under any order:** also when they meet a foe on a move or are met while they stand, not only after an attack order.
   Moved onto 40 Swordsmen: 100 % of the riders strike, before about 30 %.
 - **Hexers throw a hex:** a glowing green ball from the head of the staff (`MISSILES.hex`, clip `hex`, sounds `hex` and `hex_hit`), no bolts. Looks only.
+
+## Strings, arrows, javelins and stones (owner note 35, 2026-12-24)
+
+- **What is shot is a part of its own** in the model (`Model.loose` in `units.py`): it leaves at the shot and comes back when the man has fetched the next one.
+  A bowstring is drawn with the hand; bow, sling and javelin arms have an elbow that follows the hand (`GameData.ARMS`).
+- **Shooters draw before the shot:** a clip named by `aim` ends in the moment the sim shoots, so the arrow leaves a drawn bow (`UnitRenderer._aim`). Looks only,
+  no rule and no shooting time changed.
+- **The sling** is whirled three times round the head, one cord is let go, and the next stone is laid in its pouch (source: slinging.org).
+- **The Mangonel's cup** is empty from the throw until the crew have wound the arm down and lift the next stone in.
