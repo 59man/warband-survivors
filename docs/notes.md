@@ -248,3 +248,7 @@ Added 2026-12-24 ("do every note, in order"):
   slope from the same map: slower uphill, faster and a stronger charge downhill, arrows further from above, the hill's present numbers as the guide. Positions stay flat 2D (design rule), only a height is looked up. This is a big
   piece: its own design and plan first, with the computer's choice of ground, sieges, rivers and the balance; belongs together with note 61. To ask him: only the look first, or the look and the rules for slopes at once
   (recommended: both, in that order).
+- [ ] **69. More units for the Briarhorn Kin and the Sallow Covenant; they have fewer than the Humans and the Hollow Host** (owner, 2026-12-24). Looked up (`GameData.UNITS`, without heroes): Humans 16, Hollow Host 16, Covenant 14 (with the
+  ash fiend and the bound horror), Briarhorn Kin 11. The Kin have no third rank on foot, one engine and no foot shooters but the rock thrower; the Covenant have no third rank of shooters and one engine. Recommendation: bring
+  both to about 16 with kinds of their own, never copies of the Humans' tree: the Kin stay without mages, the Covenant without cavalry (his rule). First a list of proposed units with their role for him to choose from, then models
+  (skill `blender-asset-check`), animations, cards, prices (with note 29) and a balance measurement.

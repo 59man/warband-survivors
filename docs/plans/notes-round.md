@@ -49,6 +49,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [ ] 66. In a melee the whole regiment fights: idle men of a line come up too, and a regiment in a formation breaks out when it attacks; only one that holds its place in a formation keeps its ranks.
 - [ ] 67. The right button shows every man's place in the formation as it will stand, not only a line.
 - [ ] 68. One height map for the battlefield: hills as part of the land, varied fields, slopes with rules. Big: its own design and plan first.
+- [ ] 69. More units for the Briarhorn Kin (11) and the Covenant (14), about 16 like the other two; first a list for him to choose from.
 
 ## Part 3: the campaign
 
