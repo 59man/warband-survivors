@@ -185,3 +185,5 @@ Added 2026-12-24 ("do every note, in order"):
   the Cult's Martyr Ram alike (`ram(m)`, `martyr_ram(m)` in `tools/blender/units.py`). Recommendation: two braced uprights that join the bar to the skids.
 - [ ] **51. The Pyre Marshal's axe must be properly remodelled too, and his flag replaced by a shield or a second weapon** (owner, 2026-12-24). `pyre_marshal(m)` in `tools/blender/units.py`.
   Recommendation: the same proper axe as the Zealot's (note 42), larger, and a shield in the Cult's colours in the other hand; new picture for his card.
+- [ ] **52. The Penitent Crossbowman's axe floats beside his belt** (owner, 2026-12-24). The same fault as notes 43 and 46, fixed with them on the branch `town-screen` (`side_arm` hangs the weapon in a loop on
+  the belt for every shooter); to be seen in the game after the merge.
