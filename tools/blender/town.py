@@ -68,7 +68,9 @@ def corners(objs, shadow=False, behind=-999):
     pts = [p for p in pts if p.y > behind]
     if shadow:
         d = bpy.data.objects["sun"].rotation_euler.to_matrix() @ V((0, 0, -1))
-        pts = [p - d * (max(0, p.z - land(p.x, p.y)) / d.z) for p in pts]
+        top, pts = pts, [p - d * (max(0, p.z - land(p.x, p.y)) / d.z) for p in pts]
+        for _ in range(3):  # the ground may be lower where the shadow falls: it gets longer
+            pts = [p - d * (max(0, p.z - land(q.x, q.y)) / d.z) for p, q in zip(top, pts)]
     return [px(p) for p in pts]
 
 
@@ -210,6 +212,7 @@ def main():
         if want and name not in want and name.rsplit("_", 1)[0] not in want:
             continue
         mine = base if name == "base" else layers[name][1]
+        before = layers["houses_1"][1] if name == "houses_2" else set()  # a city has these too, and some stand in front
         x, y, w, h = places["layers"][name]["rect"]
         S.render.border_min_x, S.render.border_max_x = x / SIZE[0], (x + w) / SIZE[0]
         S.render.border_min_y, S.render.border_max_y = 1 - (y + h) / SIZE[1], 1 - y / SIZE[1]
@@ -217,10 +220,10 @@ def main():
             light(day, not day)
             S.render.film_transparent = day
             for o in everything:
-                o.hide_render = not (o in mine or o in base)
+                o.hide_render = not (o in mine or o in base or o in before)
                 o.is_shadow_catcher = day and name != "base" and o in GROUND
                 o.visible_shadow = name == "base" or o in mine or o in GROUND or not day  # the land's own shadows are on the land
-                o.is_holdout = day and name != "base" and o in base and o not in GROUND
+                o.is_holdout = day and name != "base" and (o in base and o not in GROUND or o in before)
             for o in spots:
                 o.hide_render = day or o not in mine
             render(os.path.join(OUT, name + ("" if day else "_lamp") + ".webp"), A.samples if day else max(16, A.samples // 2))

@@ -92,4 +92,5 @@ Generating with ElevenLabs still asks first, because it spends credits.
   without protection; it listens on localhost only, and only while Blender runs with `--online-mode`. Update: `git -C ~/.local/share/warband-tools/blender_mcp pull`, build and install the add-on again.
 - Blender on the graphics card: Cycles needs the package `hip-runtime-amd` (`sudo pacman -S hip-runtime-amd`); `tools/blender/cycles_gpu.py` then picks the RX 9060 XT for every script of ours, without the
   package the processor. A whole town at 2560 x 1440 with 64 samples: 11 s instead of 80 s (2026-12-24). HIP-RT stays off, its start costs 20 s for each run. `BLENDER_DEVICE=CPU` forces the processor.
+  One render at a time: with four runs at once two died after some minutes with "Memory access fault by GPU" (exit 134). Check the exit code, then draw the missing pictures again with `--only`.
 - Blender skills for Claude Code: plugin `blender-agent-skills` (EL4CTEO/blender-skills, MIT, 2.1.2), for this project. Update: `claude plugin update blender-agent-skills@blender-agent-skills --scope project`.
