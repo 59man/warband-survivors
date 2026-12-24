@@ -171,3 +171,6 @@ Added 2026-12-24 ("do every note, in order"):
   stands a thin upright hatchet on a small box of a hand, while all three claws point forward past the haft instead of closing round it, and the strike clip is `claw`, made for an
   empty hand. Recommendation: a closed fist round the haft, thumb and claws wrapped over it, the haft thicker and gripped above its end, the axe following the forearm; the left hand keeps its open
   claws. The strike becomes a chop with that axe. Done with 18, 42, 43.
+- [ ] **46. The Ash Slinger's axe is not on his body or belt: it floats in the air next to the belt** (owner, 2026-12-24). Looked up: the same cause as note 43, `side_arm` in
+  `tools/blender/units.py` hangs every shooter's second weapon at one fixed point, whatever the width of his belt. Recommendation: hang it from the belt of each model, touching it, with a loop; check all
+  troops that use the function with `tools/blender/check_parts.py` and by eye from the side and the back.
