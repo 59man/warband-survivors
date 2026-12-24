@@ -233,3 +233,7 @@ Added 2026-12-24 ("do every note, in order"):
   rank strikes and the rest stand behind it, also when the regiment itself was sent to attack. Recommendation: the shape counts while the regiment holds or walks; when it attacks or charges, its men break out at contact like a
   line, and it forms up again when the foe is gone and it is told to hold. A shield wall, square or ring that holds its place and is attacked keeps its ranks, that is what it is for. Look first in the game whether an attack order
   shows a second fault (men walking back to their slots in the middle of the fight). Measure the shapes' battles before and after.
+- [ ] **67. With the right button on the battlefield he only sees a line; he also wants to see the shape of the formation as it will stand there, like in Total War: Warhammer** (owner, 2026-12-24). Looked up: a right drag draws the line, a
+  row of dots for the front rank only and an arrow for each regiment (`Battle.drag_blocks`, `BattleView._blocks_node`): no depth, no other shape than a row, nothing at all while deploying, and a plain right click shows
+  nothing before the order. Recommendation: one mark on the ground for every man at the place he will take, in the regiment's own formation (line, wall, square, ring, wedge) and at its real depth, from the same
+  computation the order uses (`Formations`), so that the picture and the result cannot differ; for the drag, while deploying, and while the button is held on a plain click; the marks fade out once the men stand there.
