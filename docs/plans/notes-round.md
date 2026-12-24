@@ -35,6 +35,8 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 52. The Penitent Crossbowman's axe on his belt.
 - [ ] 53. The Outrider's cape.
 - [ ] 54. The Gorehorn's axe.
+- [ ] 55. The Brute's loose bone below the hand removed.
+- [ ] 56. The Brood Chief's antlers on his head; all horned beasts checked.
 - [x] 22. Bow or blade: key R and a button; the computer uses it too.
 - [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
 

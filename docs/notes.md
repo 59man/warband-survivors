@@ -191,3 +191,7 @@ Added 2026-12-24 ("do every note, in order"):
   Recommendation: a cape that starts on the shoulders and falls over the horse's back; look at it from the side and from behind.
 - [ ] **54. The Gorehorn's weapon must be updated too** (owner, 2026-12-24). Looked up: a short two-handed axe with a flat bone blade, built by hand in `tools/blender/units.py`. Recommendation: rebuild it in
   the manner of the new `war_axe` (note 42): a real head round the haft, two-handed size, bone and horn instead of iron so that it stays the Beasts' own; new picture for his card.
+- [ ] **55. The Brute: remove the part below his hand** (owner, 2026-12-24; he called it "task_brute_8", a name that is nowhere in the project). Looked up: below his left hand hangs a loose piece of bone, the
+  "trophy jaw on the belt" in `brute(m)` (`tools/blender/units.py`); the loose-part check finds exactly that piece in the air. Recommendation: delete it, new picture for his card.
+- [ ] **56. The Brood Chief's antlers float in the air: set them directly on his head** (owner, 2026-12-24). Looked up: `brood_chief(m)` takes his horns from `beast_head` (`horns=(.20, .18, .24)`), whose roots stand at the
+  edge of the skull. Recommendation: root the horns inside the skull in `beast_head` itself, so that every horned beast is right at once; look at all of them afterwards (see 47 and 48).
