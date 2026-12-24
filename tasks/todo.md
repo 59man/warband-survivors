@@ -14,7 +14,7 @@ Commands, files and rules: `CLAUDE.md`. Where each document is: `docs/README.md`
 - **Then the siege balance (12c, F, 27, O):** `GATE_HP_SCALE` is 2.75; both main targets are met without ladders. Still to measure in the frozen worktree `.claude/worktrees/measure`: assault with 4 ladders, 1 ram,
   2 Mangonels (`tests/siege_balance.gd -- --gate-scale=2.75`). After that the stored hashes in `tests/test_classes.gd` and `tests/test_morale.gd`, and the calculated sieges. Remove that worktree at the end.
 - **Not run since notes 35 to 39:** the full self-check. The code map and decisions are complete up to note 33 (`adf9968` on `town-screen`); 25, F, 27 and O come with the `siege` agent.
-- **New from him while he played `main` (2026-12-24), not begun, all in the plan:** 61 (skill `map-check`, wide roads), 62 (Ctrl + A), 63 (portrait brings the camera), 64 (Clear in the quick battle), 65 (charge damage: ask him), 66 (formations break out when they attack), 67 (every man's place shown under the right button), 68 (height map and slopes: design first). 62, 63 and 67 after `tutorial` and `endings` are merged, 66 after `siege`: the same files.
+- **New from him while he played `main` (2026-12-24), not begun, all in the plan:** 61 (skill `map-check`, wide roads), 62 (Ctrl + A), 63 (portrait brings the camera), 64 (Clear in the quick battle), 65 (charge damage: ask him), 66 (in a melee the whole regiment fights: idle men of a line come up, formations break out when they attack; his picture is in `docs/refs`), 67 (every man's place shown under the right button), 68 (height map and slopes: design first). 62, 63 and 67 after `tutorial` and `endings` are merged, 66 after `siege`: the same files.
 
 ## Small things still open
 
