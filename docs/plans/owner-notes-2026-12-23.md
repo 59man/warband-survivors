@@ -164,6 +164,12 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   - `engine_wind` (Mangonel): the stone still lies in the cup after the throw; it should be gone and then be loaded again.
   Also asked: are these all the animations, or do the other factions have their own? All of them: every faction shares the same skeletons (`rig`).
 
+- [ ] **36. The mages shoot arrows** (2026-12-24). Picture: `docs/refs/owner/2026-12-24_hexers_shoot_arrows.png`: Hexers of the Dead (`shooter`:
+  hood, staff with a glowing green head) stand in a line, and feathered arrows fly from them and stick in the ground.
+  Seen in the data, not fixed yet: the Hexer's block has `missile = "bolt"`, the crossbow's bolt, so it also gets the crossbow's sound (`loose`) and,
+  through `GameData.attack_clip_of`, the `crossbow` clip. It needs a shot of its own in `GameData.MISSILES` (a hex in the staff's green that does not
+  stick in the ground), with its own sound and a casting move. The real mages (`cls = "mage"`) have no `missile`. Fits with note 35.
+
 ## The owner's answers to the open questions (2026-12-23, evening)
 
 - **Order of work:** small tasks 1 to 5, then the town screen, then the other notes.
