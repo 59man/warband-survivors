@@ -19,6 +19,14 @@ so far are in git: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
   new balancing (with three or four men and no such defence the defender lost every siege).
 - **Owner task 46 O, a calculated battle:** the loser keeps 50 % of his men, not 75 % (`CampaignData.AUTO_ROUT_KEEP`).
 
+Added 2026-12-24 ("do every note, in order"):
+
+- **Siege town (12):** walls all round and several gates, 1 in a village, 2 in a town, 3 in a city. The attacker can split up and attack several sides
+  at once. The computer has to learn it, attacking and defending; new balancing.
+- **Pictures** (town screens, main menus, end scenes): no waiting for his OK on drafts. Build them all, he looks at the end.
+- **Prices (29):** correct what is clearly wrong and show him a table of old and new prices; close calls stay.
+- **GitHub:** one push of `main` when all notes are done, not before.
+
 ## Notes
 
 - [ ] **12. Redesign the town** (asked again; first noted 2026-12-22 in `phase-10-design.md` "4b", and on 2026-12-18 for the

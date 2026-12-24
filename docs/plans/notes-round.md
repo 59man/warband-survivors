@@ -1,0 +1,43 @@
+# Plan: all open notes (started 2026-12-24)
+
+What each note asks for and what was looked up: `docs/notes.md`. This is only the order and the state. Each step ends merged on `main`
+with its focused tests passing; one full self-check for each part, and one at the very end before the push to GitHub.
+
+The notes go in his order, with two moved to the end because they depend on the others: the tutorial (21) teaches the final controls, and
+prices (29) are measured once no other note changes how troops fight.
+
+## Part 1: the town
+
+- [ ] 12a. Town screen: a painted, moving picture over the whole screen for each faction (the Beasts: a war camp), click a building to open its panel.
+- [ ] 12b. Siege town: walls all round, 1 / 2 / 3 gates, dense streets, main square. Navigation, wall orders, ladders and engines on any side.
+- [ ] 25. The square's ring and flag, on the field and on the minimap.
+- [ ] 12c. The computer attacks and defends several sides.
+- [ ] F. Three men on a ladder, faster climbing, defenders on the wall push ladders off by themselves.
+- [ ] 27. Engines stronger, gates and walls weaker; `gate_time` target. Measured after 12b, 12c and F, because all four move the same balance.
+- [ ] O. A beaten army keeps 50 % after a calculated battle; calculated sieges fitted again.
+
+## Part 2: the battle
+
+- [ ] 16. "Split by type" removed.
+- [ ] 17. Click on the Captain's portrait selects him, double click brings the camera.
+- [ ] 18, 19, 24, 33, 34. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
+- [ ] 22. Bow or blade: key R and a button; the computer uses it too.
+- [ ] 23. Signs of their own shape for wavering and routing, on flags and cards.
+
+## Part 3: the campaign
+
+- [ ] 26. One bridge for each road crossing, along the road, bank to bank.
+- [ ] 28. The Beasts refill in camp; a sign on each card with the men it gets next turn.
+- [ ] 30. Raiding reach 5 cells with its own number, the area shown on the map, nearest town counts.
+
+## Part 4: pictures
+
+- [ ] 20. The menu's gate.
+- [ ] 32. A main menu picture for each faction, one drawn by lot at each start.
+- [ ] 31. Victory and defeat: eight scenes, two music tracks, a short ending on the battlefield.
+
+## Part 5: last
+
+- [ ] 29. Prices measured at equal cost; clear cases corrected; table for the owner.
+- [ ] 21. Two playable lessons, battle and campaign.
+- [ ] Full self-check, handoff, push to GitHub (his OK given for this one push).
