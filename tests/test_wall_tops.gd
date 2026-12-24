@@ -80,7 +80,7 @@ func test_wall_top_holds_two_ranks() -> void:
 	var s := siege({ spearman = 10 }, { archer = 10 })
 	var xs := { }
 	for p in s.wall_spots:
-		if in_a_wall_rect(s, p) and absf(p.y - s.gate_rect.get_center().y) < 60.0:
+		if in_a_wall_rect(s, p) and p.x < s.inner.position.x:
 			xs[snappedf(p.x, 0.01)] = true
 	T.eq(xs.size(), GameData.WALL_RANKS, "one line of spots per rank across the wall")
 	var g := s.gate_rect
@@ -106,18 +106,22 @@ func test_wall_men_stand_at_the_outer_parapet_and_look_out() -> void:
 	var mid := s.gate_rect.get_center().x
 	var out := signf(mid - s.keep.pos.x)
 	var first := 0
+	var here := 0
 	for u in on_wall(s):
+		if s.inner.position.x < u.slot.x: # on another side than the main gate's
+			continue
 		var d := (u.slot.x - mid) * out
 		T.ok(d > -0.5, "nobody at the town side: %.1f" % d)
+		here += 1
 		first += 1 if d > 1.5 else 0
-	T.ok(first >= 25, "half of them at the outer parapet: %d" % first)
+	T.ok(here > 10 and first * 2 >= here - 4, "half of them at the outer parapet: %d" % first)
 	for u in s.units:
 		if u.side == 0:
 			u.dead = true
 	for u in on_wall(s):
-		u.facing = Vector2(-out, 0)
+		u.facing = -s.out_at(u.pos)
 		s._update_up(u, null)
-		T.eq(u.facing, Vector2(out, 0), "he looks out")
+		T.eq(u.facing, s.out_at(u.pos), "he looks out")
 
 
 func test_wall_fills_nearest_gate_first() -> void:
@@ -125,13 +129,13 @@ func test_wall_fills_nearest_gate_first() -> void:
 	var w := on_wall(s)
 	T.eq(w.size(), 10, "all ten up")
 	for u in w:
-		T.ok(u.pos.distance_to(s.gate_rect.get_center()) < 20.0, "near the gate: %s" % u.pos)
+		T.ok(s.gate_rects.any(func(g: Rect2) -> bool: return u.pos.distance_to(g.get_center()) < 20.0), "near a gate: %s" % u.pos)
 
 
 func test_overflow_goes_to_the_gate() -> void:
-	var s := siege({ spearman = 10 }, { archer = 400 })
+	var s := siege({ spearman = 10 }, { archer = 700 })
 	T.ok(
-		s.wall_spots.size() > 100 and s.wall_spots.size() < 400,
+		s.wall_spots.size() > 100 and s.wall_spots.size() < 700,
 		"some spots: %d" % s.wall_spots.size(),
 	)
 	T.eq(on_wall(s).size(), s.wall_spots.size(), "every spot taken")
@@ -143,7 +147,7 @@ func test_overflow_goes_to_the_gate() -> void:
 			ground += 1
 			T.ok(not s.nav_for(u.side).is_blocked(u.pos), "ground archer in blocked ground: %s"
 				% u.pos)
-	T.eq(ground, 400 - s.wall_spots.size(), "the rest stand on the ground")
+	T.eq(ground, 700 - s.wall_spots.size(), "the rest stand on the ground")
 	T.ok(s.anchor_of(1, "rng").distance_to(s.gate_inside(SideAI.GATE_INFANTRY)) < 0.5, "the rest hold at the gate post")
 
 
@@ -194,7 +198,7 @@ func test_wall_units_never_move() -> void:
 ## them on the wall where they stand (a ground order alone takes them down the stairs: test_stairs.gd).
 func test_orders_skip_wall_units() -> void:
 	# the foe stands beyond bow reach (75 m), else a charging archer is already in range and stays put
-	var s := siege({ spearman = 10 }, { archer = 300 }, "human", 1, Vector2(-200, 0))
+	var s := siege({ spearman = 10 }, { archer = 700 }, "human", 1, Vector2(-200, 0))
 	var wall: Array[int] = []
 	var at := { }
 	for u in on_wall(s):
@@ -205,7 +209,7 @@ func test_orders_skip_wall_units() -> void:
 	s.halt_units(1, wall)
 	T.eq(s.order_of(1, "rng"), BattleSim.Order.CHARGE, "ground archers charge")
 	var ground := s.group_ids(1, "rng")
-	T.eq(ground.size(), 300 - wall.size(), "the order went to the ground archers only")
+	T.eq(ground.size(), 700 - wall.size(), "the order went to the ground archers only")
 	var start := { }
 	for id in ground:
 		start[id] = s.units[id].pos

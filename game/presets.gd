@@ -171,6 +171,7 @@ static func make(
 			st.sides[defender_side].faction,
 		)
 		st.ladders = SIEGE_LADDERS
+		st.fronts = true
 		keep_clear = st.sides[0].at
 	var clear: Array[Rect2] = []
 	if name in OPEN_FIELD: # both armies start on open ground
@@ -220,9 +221,8 @@ static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, s
 			CityLayouts.DEFAULT_STANDING,
 			defender_kind,
 		)
-		if not st.gate.is_empty():
-			st.gate.max_hp = gate_hp
 		st.ladders = siege.get("ladders", 0)
+		st.fronts = true
 		st.terrain = BattleSetup.random_terrain(rng, st.arena, CampaignData.BATTLE_TERRAIN, st.sides[0].at, [] as Array[Rect2], CampaignData.BATTLE_TERRAIN_GROW)
 		st.drop_terrain_near_city()
 		return st
@@ -284,8 +284,9 @@ static func play(
 	size := 1.0,
 	profile := false,
 	river := false,
+	city := "town",
 ) -> Dictionary:
-	var st := make(name, seed, size, "town", 2, river)
+	var st := make(name, seed, size, city, 2, river)
 	for d in st.sides:
 		d.controller = "ai"
 	var sim := BattleSim.new(st)

@@ -1331,13 +1331,13 @@ func test_a_defender_is_shown_the_ladders_and_the_gate_under_attack() -> void:
 	var b := start("defence")
 	T.eq(b._alarms().size(), 0, "nothing at the start")
 	b.sim._ladder_load[1] = 3
-	b._gate_struck = b.sim.time
+	b._gate_struck[b.sim.gate.id] = b.sim.time
 	b._slow_tick()
 	T.eq(b._alarms().map(func(d: Dictionary) -> String: return d.icon), ["ladder", "ram"], "the ladder and the gate")
 	T.eq(b.view._alarms.filter(func(m: Node3D) -> bool: return m.visible).size(), 2, "two marks")
-	T.ok(absf(b.view._alarms[0].position.z - b.sim.ladder_spots[1].y) < 0.1, "over that ladder")
+	T.ok(Vector2(b.view._alarms[0].position.x, b.view._alarms[0].position.z).distance_to(b.sim.ladder_spots[1]) < 5.0, "over that ladder")
 	b.sim._ladder_load[1] = 0
-	b._gate_struck = -INF
+	b._gate_struck.clear()
 	b._slow_tick()
 	T.ok(not b.view._alarms[0].visible and not b.view._alarms[1].visible, "gone when it is over")
 	var a := start("siege")
@@ -1703,21 +1703,27 @@ func test_a_mages_card_tells_what_its_spell_did() -> void:
 ## Playtest round 3 (2026-12): three quarters of the front of a wall picked nothing, so an engine sent at it walked there.
 func test_the_front_of_a_wall_can_be_aimed_at() -> void:
 	var b := start("siege")
-	b.camera.focus = b.sim.gate_rect.get_center() + Vector2(-18, 0)
-	await tree.process_frame
 	var cam := b.camera.camera
-	var all: Array[SimUnit] = b.sim.towers + b.sim.sections
-	all.append(b.sim.gate)
-	var seen := 0
-	for t in all:
-		var r := b.sim.block_of(t)
-		for h: float in [0.7, 2.6, 5.0]:
-			var px := cam.unproject_position(Vector3(r.position.x, h, r.get_center().y))
-			if vp.get_visible_rect().has_point(px):
-				seen += 1
-				T.eq(b.structure_at(px), t, "%s at %s, %.1f m up" % [t.key, t.pos, h])
-	T.ok(seen >= 9, "%d points in view" % seen)
-	T.eq(b.structure_at(cam.unproject_position(Vector3(b.sim.gate_rect.position.x - 4.0, 0.0, b.sim.gate_rect.get_center().y))), null, "the ground before the gate is ground")
+	var all: Array[SimUnit] = b.sim.towers + b.sim.sections + b.sim.gates
+	for g in b.sim.gate_rects: # the west and the south one, whose fronts the camera sees
+		var side := b.sim.out_at(g.get_center())
+		b.camera.focus = g.get_center() + side * 18.0
+		await tree.process_frame
+		var seen := 0
+		for t in all:
+			var r := b.sim.block_of(t)
+			var out := b.sim.out_at(r.get_center())
+			if out != side:
+				continue
+			var front := r.get_center() + out * absf(r.size.dot(out)) * 0.5
+			for h: float in [0.7, 2.6, 5.0]:
+				var px := cam.unproject_position(Vector3(front.x, h, front.y))
+				if vp.get_visible_rect().has_point(px):
+					seen += 1
+					T.eq(b.structure_at(px), t, "%s at %s, %.1f m up" % [t.key, t.pos, h])
+		T.ok(seen >= 9, "%d points in view" % seen)
+		var before := g.get_center() + side * (CityLayouts.WALL_T * 0.5 + 4.0)
+		T.eq(b.structure_at(cam.unproject_position(Vector3(before.x, 0.0, before.y))), null, "the ground before the gate is ground")
 
 
 ## The same for a defender: the side of his own wall, seen from the town, was the ground behind it.

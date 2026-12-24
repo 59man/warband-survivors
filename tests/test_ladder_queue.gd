@@ -46,7 +46,7 @@ func columns(s: BattleSim) -> Array:
 
 ## Metres `p` stands out from the wall's outer face.
 func off_wall(s: BattleSim, p: Vector2) -> float:
-	return (p - s.ladder_spots[0]).dot(s._out)
+	return (p - s.ladder_spots[0]).dot(s.out_at(s.ladder_spots[0]))
 
 
 func test_charge_splits_into_columns_and_the_rest_goes_to_the_gate() -> void:

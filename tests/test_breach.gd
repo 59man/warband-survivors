@@ -17,45 +17,31 @@ func test_section_hp_from_the_wall_level() -> void:
 
 func test_sections_cover_the_wall() -> void:
 	for l: Dictionary in CityLayouts.BY_SIZE.values():
-		var top: float = -l.min_arena.y / 2.0
-		var bottom: float = l.min_arena.y / 2.0
-		var tower_count: int = l.towers.size()
-		var rs := CityLayouts.section_rects(l, top, bottom, tower_count)
-		T.ok(not rs.is_empty(), "sections exist")
-		var total := 0.0
-		for r: Rect2 in rs:
-			total += r.size.y
-		T.near(total + CityLayouts.GATE_W + tower_count * CityLayouts.TOWER_SIZE, bottom - top, 0.001, "sections, gate and towers fill the wall")
-		var g := CityLayouts.gate_rect(l)
-		for r: Rect2 in rs:
-			T.ok(not r.intersects(g), "no section crosses the gate")
-			T.eq(r.size.x, CityLayouts.WALL_T, "a section is as thick as the wall")
-			T.eq(r.position.x, g.position.x, "a section starts at the wall's outer face")
-			for y: float in l.towers.slice(0, tower_count):
-				var t := CityLayouts.tower_rect(l, y)
-				T.ok(not (r.position.y < t.end.y and t.position.y < r.end.y), "no section overlaps a tower")
-		for i in rs.size() - 1:
-			T.ok(rs[i].position.y <= rs[i + 1].position.y, "sections are sorted by y")
-			T.ok(rs[i].end.y <= rs[i + 1].position.y, "sections do not overlap")
+		for tower_count: int in [0, 2, l.towers.size()]:
+			var rs := CityLayouts.section_rects(l, tower_count)
+			var total := 0.0
+			for r in rs:
+				total += r.get_area() / CityLayouts.WALL_T
+			var want: float = 2.0 * (l.size.x + l.size.y) - l.gates.size() * CityLayouts.GATE_W - tower_count * CityLayouts.TOWER_SIZE
+			T.near(total, want, 0.001, "sections, gates and %d towers fill all four sides" % tower_count)
+			var others := CityLayouts.gate_rects(l) + CityLayouts.corner_rects(l)
+			for t: Vector2 in l.towers.slice(0, tower_count):
+				others.append(CityLayouts.tower_rect(l, t))
+			for i in rs.size():
+				var out := CityLayouts.OUT[CityLayouts.side_at(Rect2(l.size * -0.5, l.size), rs[i].get_center())]
+				T.eq(absf(rs[i].size.dot(out)), CityLayouts.WALL_T, "a section is as thick as the wall")
+				T.ok(not others.any(rs[i].intersects), "no section meets a gate, a corner or a tower")
+				for j in range(i + 1, rs.size()):
+					T.ok(not rs[i].intersects(rs[j]), "sections do not overlap")
 
 
 func test_section_length() -> void:
-	var l: Dictionary = CityLayouts.TOWN
-	var rs := CityLayouts.section_rects(l, -80.0, 80.0, 4)
-	for r: Rect2 in rs:
-		T.ok(r.size.y < 2.0 * GameData.WALL_SECTION, "a section is under two section lengths")
-	for i in rs.size() - 1:
-		if rs[i].end.y == rs[i + 1].position.y:
-			T.near(fmod(absf(rs[i].end.y), 2.0), 0.0, 0.001, "an inside cut is on the 2 m grid")
+	for r in CityLayouts.section_rects(CityLayouts.TOWN, 4):
+		T.ok(r.get_area() / CityLayouts.WALL_T < 2.0 * GameData.WALL_SECTION, "a section is under two section lengths")
 
 
 func test_fewer_towers_longer_stretches() -> void:
-	var l: Dictionary = CityLayouts.TOWN
-	var rs := CityLayouts.section_rects(l, -80.0, 80.0, 0)
-	var total := 0.0
-	for r: Rect2 in rs:
-		total += r.size.y
-	T.near(total, 160.0 - CityLayouts.GATE_W, 0.001, "with no towers the sections fill all but the gate")
+	T.ok(CityLayouts.section_rects(CityLayouts.TOWN, 0).size() <= CityLayouts.section_rects(CityLayouts.TOWN, 4).size(), "towers cut the wall")
 
 ## A siege of the town (wall `walls`, `towers` towers, `ladders` ladders) by side 0 (`attackers`), side 1 holding it
 ## with `defenders`; both computer-played unless `person` (then side 1 is the person's and holds where it is put).
@@ -79,9 +65,9 @@ func _first(s: BattleSim, key: String) -> SimUnit:
 
 
 ## The index of the section whose rect holds `y` on the wall line.
-func _section_at(s: BattleSim, y: float) -> int:
+func _section_at(s: BattleSim, y: float) -> int: # on the main gate's side of the town
 	for i in s.section_rects.size():
-		if y >= s.section_rects[i].position.y and y <= s.section_rects[i].end.y:
+		if s.section_rects[i].position.x == s.gate_rect.position.x and y >= s.section_rects[i].position.y and y <= s.section_rects[i].end.y:
 			return i
 	return -1
 
@@ -118,7 +104,7 @@ func test_a_path_through_the_breach_once_it_falls() -> void:
 	var s := _siege({ recruit = 1 }, { recruit = 1 })
 	var r := s.section_rects[_section_at(s, s.gate_rect.get_center().y - 30.0)]
 	var out := r.get_center() + Vector2(-20, 0)
-	var inn := r.get_center() + Vector2(20, 0)
+	var inn := r.get_center() + Vector2(7, 0) # the street inside the wall
 	s.nav.begin_step() # the defender's own grid has its gate open: only the besieger's is shut
 	T.eq(s.nav.waypoint(out, inn), Vector2.INF, "no way in through the standing wall")
 	T.ok(s.nav_for(1).is_blocked(r.get_center()), "the section blocks the defender too")
@@ -216,7 +202,7 @@ func test_the_order_tower_section_gate() -> void:
 					order.append(k)
 	T.eq(order, ["tower", "section", "gate"] as Array[String], "towers, one section, then the gate: %s" % [order])
 	T.eq(s.breaches.size(), 1, "one breach, then the gate")
-	T.ok(m.target == s.gate, "aims at the gate now")
+	T.ok(m.target in s.gates, "aims at a gate now")
 
 
 ## The computer's besieger goes in through a breach: its infantry reaches the town with the gate standing.

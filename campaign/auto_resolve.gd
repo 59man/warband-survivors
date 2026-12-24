@@ -37,7 +37,7 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	if d.get("hungry", false):
 		t.dps *= GameData.HUNGRY_DMG
 	var s: float = t.dps * t.hp
-	if side == setup.defender and not setup.gate.is_empty():
+	if side == setup.defender and not setup.gates.is_empty():
 		s *= _approach(setup, tune)
 	if not bonus.is_empty(): # the hero's army effects on the calculated strength (phase D Part 2 Task 3)
 		s *= (
@@ -111,7 +111,7 @@ static func _approach(setup: BattleSetup, tune: Dictionary) -> float:
 		att.units, att.get("hero", ""), false, att.get("smithy", 0),
 		_pierce(def.units, def.get("hero", "")), { "rng": 0.0, "mage": 0.0 },
 	)
-	var time: float = minf(setup.gate.hp / maxf(k.men * a.dps + k.ram * engines, 1.0), k.time_max)
+	var time: float = minf(setup.gates[0].hp / maxf(k.men * a.dps + k.ram * engines, 1.0), k.time_max)
 	var ladders := ladder_share(setup)
 	if ladders > 0.0:
 		time = minf(time, k.climb / ladders)
@@ -128,10 +128,9 @@ static func _approach(setup: BattleSetup, tune: Dictionary) -> float:
 	return exp(minf(2.0 * k.shots * time * shots / maxf(a.hp, 1.0), 50.0))
 
 
-## The share of the wall's ladder spots with a ladder up, 0 to 1.
+## The share of the ladders the town's size allows that are up, 0 to 1.
 static func ladder_share(setup: BattleSetup) -> float:
-	var spots := setup.ladder_spots.size()
-	return minf(setup.ladders, spots) / spots if spots > 0 else 0.0
+	return minf(setup.ladders, setup.ladders_max) / setup.ladders_max if setup.ladders_max > 0 else 0.0
 
 
 ## No city is attacked (`add_city` sets the defender).
@@ -271,8 +270,8 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator, tune := { })
 				floori(fallen_foe * GameData.RAISE_CHANCE * CampaignData.AUTO_RAISE_SHARE),
 			)
 		)
-	if not setup.gate.is_empty():
-		r.gate_hp = setup.gate.hp if r.winner == setup.defender else 0.0
+	if not setup.gates.is_empty():
+		r.gate_hp = setup.gates[0].hp if r.winner == setup.defender else 0.0
 	return r
 
 

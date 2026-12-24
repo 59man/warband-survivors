@@ -293,6 +293,7 @@ func test_split_by_wall() -> void:
 	T.eq(s.sides[0].bands[s.units[all[0]].band].order, BattleSim.Order.HOLD, "the order reaches the whole regiment")
 	for i in BattleSim.THINK_EVERY:
 		s.step()
+	Formations.assign(s, s.sides[0]) # one who stepped onto a ladder in the last step is still in the ranks
 	var low := 0
 	var low_c := Vector2.ZERO
 	for id in all:

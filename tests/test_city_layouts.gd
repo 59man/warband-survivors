@@ -1,8 +1,7 @@
 extends RefCounted
-## One layout per city size (CityLayouts.BY_SIZE): one straight wall runs across the whole arena with one gate, the
-## gate is the only way to the keep, the town lies east of the wall with the keep at the back, towers stand on the
-## wall, ladder spots stand on its outer face clear of the gate and the towers, a small and a big battle both spawn on
-## free ground and end, and the city screen's plan fits its panel.
+## One layout per city size (CityLayouts.BY_SIZE): a wall runs all round the town with one, two or three gates, the gates are
+## the only ways in, streets lead from each to the square, towers stand on the wall, ladder places on its outer face clear of
+## the gates and the towers, a small and a big battle both spawn on free ground and end.
 
 const SCREEN := Rect2(0, 0, 1280, 800)
 const STEP_CAP := 20 * 60 * 30 # 20 minutes of sim time at 30 Hz: the siege time limit may not be in every branch
@@ -78,12 +77,13 @@ func _full(l: Dictionary) -> Dictionary:
 
 
 func _all_rects(l: Dictionary) -> Array[Rect2]:
-	var rects: Array[Rect2] = [CityLayouts.gate_rect(l), l.keep.rect]
+	var rects: Array[Rect2] = CityLayouts.gate_rects(l) + CityLayouts.wall_rects(l) + CityLayouts.corner_rects(l)
+	rects.append(l.keep.rect)
 	for b: Dictionary in l.buildings:
 		rects.append(b.rect)
 	rects.append_array(l.places)
-	for y: float in l.towers:
-		rects.append(CityLayouts.tower_rect(l, y))
+	for t: Vector2 in l.towers:
+		rects.append(CityLayouts.tower_rect(l, t))
 	return rects
 
 
@@ -120,132 +120,112 @@ func test_sizes_grow() -> void:
 	var v: Dictionary = CityLayouts.VILLAGE
 	var t: Dictionary = CityLayouts.TOWN
 	var c: Dictionary = CityLayouts.CITY
-	T.ok(v.depth < t.depth and t.depth < c.depth, "deeper")
-	T.ok(
-		v.keep.rect.size.x < t.keep.rect.size.x and t.keep.rect.size.x < c.keep.rect.size.x,
-		"bigger keeps",
-	)
-	T.eq([v.towers.size(), t.towers.size(), c.towers.size()], [2, 4, 6], "tower places")
-	T.eq([v.ladders.size(), t.ladders.size(), c.ladders.size()], [2, 4, 6], "ladder spots")
-	T.eq(_count(v, "house"), 2, "village houses")
-	T.eq(_count(c, "house"), 8, "city houses")
+	T.ok(v.size.x < t.size.x and t.size.x < c.size.x and v.size.y < t.size.y and t.size.y < c.size.y, "bigger towns")
+	T.ok(v.keep.rect.size.x < t.keep.rect.size.x and t.keep.rect.size.x < c.keep.rect.size.x, "bigger keeps")
+	T.eq([v.gates.size(), t.gates.size(), c.gates.size()], [1, 2, 3], "gates (the owner, 2026-12-24)")
+	T.eq([v.ladders_max, t.ladders_max, c.ladders_max], [2, 4, 6], "ladders at most")
+	T.ok(_count(v, "house") < _count(t, "house") and _count(t, "house") < _count(c, "house"), "more houses")
+	T.ok(_count(c, "house") >= 30, "a city is dense: %d houses" % _count(c, "house"))
 	for l: Dictionary in [v, t, c]:
-		T.eq(_count(l, "barracks"), 1, "one barracks")
-		T.eq(_count(l, "market"), 1, "one market")
+		T.ok(l.towers.size() >= CampaignData.BUILDINGS.towers.count[-1], "room for every tower")
+		for s in 4:
+			var here: Array = l.ladders.filter(func(p: Vector2) -> bool: return int(p.x) == s)
+			T.ok(here.size() >= 2, "ladder places on every side, two at least")
 
 
-## Walking the wall's line north to south in 1 m steps never leaves the wall, the gate or a tower, at any battle size.
-func test_the_wall_runs_edge_to_edge() -> void:
+func test_the_wall_runs_all_round() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		for n: int in COUNTS:
 			var st := _setup(CityLayouts.BY_SIZE[size], n / 2, n / 2)
-			var line := _pieces(st, ["wall", "gate", "tower"])
-			var x: float = st.gate.rect.get_center().x
+			var line := _pieces(st, ["wall", "corner", "gate", "tower"])
+			var ring := st.inner.grow(CityLayouts.WALL_T * 0.5)
+			var corners := [ring.position, Vector2(ring.end.x, ring.position.y), ring.end, Vector2(ring.position.x, ring.end.y)]
 			var gaps := 0
-			var y := st.arena.position.y + 0.5
-			while y < st.arena.end.y:
-				var p := Vector2(x, y)
-				gaps += (
-					0
-					if line.any(
-						func(r: Rect2) -> bool:
-							return r.has_point(p),
-					)
-					else 1
-				)
-				y += 1.0
-			T.eq(
-				gaps,
-				0,
-				"%s, %d troops: the wall covers every metre of the arena's height" % [size, n],
-			)
-			T.eq(_pieces(st, ["gate"]).size(), 1, "%s: one gate" % size)
+			for s in 4:
+				var a: Vector2 = corners[s]
+				var b: Vector2 = corners[(s + 1) % 4]
+				for i in int(a.distance_to(b)):
+					var p := a.move_toward(b, i + 0.5)
+					gaps += 0 if line.any(func(r: Rect2) -> bool: return r.has_point(p)) else 1
+			T.eq(gaps, 0, "%s, %d troops: no gap in the wall" % [size, n])
+			T.eq(st.gates.size(), CityLayouts.BY_SIZE[size].gates.size(), "%s: its gates" % size)
+			T.ok(st.arena.grow(-GameData.DEPLOY_WALL_GAP - 10.0).encloses(ring), size + ": open field on every side of the town")
 
 
-func test_the_gate_is_the_only_way_in() -> void:
+func test_the_gates_are_the_only_ways_in() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		var st := _setup(CityLayouts.BY_SIZE[size], 1, 1)
-		var n := _grid(st)
 		var a := st.arena
-		var west: Array[Vector2] = [
-			# the west half: its middle and both corners
-			a.position + a.size * Vector2(0.25, 0.5),
-			a.position + Vector2(2, 2),
-			Vector2(a.position.x + 2, a.end.y - 2),
-		]
-		for from in west:
-			T.eq(
-				n.waypoint(from, st.keep.pos),
-				Vector2.INF,
-				"%s: the shut gate closes the way from %s" % [size, from],
-			)
-		n.set_blocked(st.gate.rect, false)
-		for from in west:
-			T.ok(
-				n.waypoint(from, st.keep.pos) != Vector2.INF,
-				"%s: open gate, a way in from %s" % [size, from],
-			)
+		var outside: Array[Vector2] = []
+		for q: Vector2 in [Vector2(0.02, 0.5), Vector2(0.5, 0.02), Vector2(0.98, 0.5), Vector2(0.5, 0.98), Vector2(0.02, 0.02), Vector2(0.98, 0.98)]:
+			outside.append(a.position + a.size * q)
+		for k in st.gates.size() + 1: # all shut, then each gate alone open
+			var n := _grid(st)
+			if k > 0:
+				n.set_blocked(st.gates[k - 1].rect, false)
+			for from in outside:
+				T.eq(n.waypoint(from, st.keep.pos) != Vector2.INF, k > 0, "%s: the way from %s with gate %d open" % [size, from, k])
+				n.begin_step()
 
 
-func test_the_keep_stands_at_the_back() -> void:
+func test_every_way_of_the_town_is_open() -> void:
 	for size: String in CityLayouts.BY_SIZE:
-		var st := _setup(CityLayouts.BY_SIZE[size], 1, 1)
-		var keep: Rect2 = _pieces(st, ["keep"])[0]
-		T.ok(keep.position.x > st.gate.rect.end.x, size + ": the keep is east of the wall")
-		for b: Dictionary in st.blocks:
-			T.ok(b.rect.end.x <= keep.end.x, "%s: %s not east of the keep" % [size, b.piece])
-		T.ok(
-			st.inner.position.x == st.gate.rect.end.x,
-			size + ": the town starts at the wall's inner face",
-		)
-		T.ok(st.inner.end.x == st.arena.end.x, size + ": and runs to the arena's east edge")
-		T.ok(
-			st.inner.size.x >= CityLayouts.BY_SIZE[size].depth,
-			size + ": as deep as the layout says",
-		)
+		var l: Dictionary = CityLayouts.BY_SIZE[size]
+		var st := _setup(l, 1, 1, "ai", _stand(l, true))
+		var n := _grid(st)
+		for g: Dictionary in st.gates: # from inside every gate and every stair door to the square
+			var p: Vector2 = g.rect.get_center() - CityLayouts.OUT[CityLayouts.side_at(st.inner, g.rect.get_center())] * 6.0
+			T.ok(n.line_clear(p, Vector2(st.keep.pos.x, p.y) if absf(p.y - st.keep.pos.y) < 1.0 else Vector2(p.x, st.keep.pos.y)), "%s: a straight street from the gate at %s" % [size, p])
+		for p in st.stair_spots:
+			T.ok(n.waypoint(p, st.keep.pos) != Vector2.INF, "%s: a way from the door at %s" % [size, p])
+			n.begin_step()
 
 
-func test_ladder_spots_stand_on_the_outer_face() -> void:
+func test_ladder_places_stand_on_the_outer_face() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		var l: Dictionary = CityLayouts.BY_SIZE[size]
 		var st := _setup(l, 1, 1)
-		T.eq(st.ladder_spots.size(), l.ladders.size(), size + ": a spot per ladder place")
-		var face: float = st.gate.rect.position.x
+		T.eq(st.ladder_spots.size(), l.ladders.size(), size + ": every ladder place")
+		T.eq(st.ladders_max, l.ladders_max, size + ": as many ladders at most")
 		var towers := _pieces(st, ["tower"])
 		T.eq(towers.size(), l.towers.size(), size + ": every tower stands")
+		var ring := st.inner.grow(CityLayouts.WALL_T)
 		for p in st.ladder_spots:
-			T.eq(p.x, face, "%s: ladder %s on the west face" % [size, p])
-			T.ok(st.arena.has_point(p), "%s: ladder %s in the arena" % [size, p])
-			T.ok(_dist(p, st.gate.rect) >= 6.0, "%s: ladder %s clear of the gate" % [size, p])
+			var out := CityLayouts.OUT[CityLayouts.side_at(st.inner, p)]
+			T.ok(not ring.has_point(p + out * 0.1) and ring.has_point(p - out * 0.1), "%s: ladder %s on the outer face" % [size, p])
+			for g: Dictionary in st.gates:
+				T.ok(_dist(p, g.rect) >= 6.0, "%s: ladder %s clear of the gates" % [size, p])
 			for r in towers:
-				T.ok(_dist(p, r) >= 6.0, "%s: ladder %s clear of the tower at %s" % [size, p, r])
+				T.ok(_dist(p, r) >= 4.0, "%s: ladder %s clear of the tower at %s" % [size, p, r])
 		var none := BattleSetup.new()
 		none.add_city(l, 1, 0, 0.0)
-		T.eq(none.ladder_spots.size(), 0, size + ": no wall, no ladder spots")
+		T.eq(none.ladder_spots.size(), 0, size + ": no wall, no ladder places")
 
 
-func test_the_gate_faces_west() -> void:
+func test_the_main_gate_faces_the_attacker() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		var l: Dictionary = CityLayouts.BY_SIZE[size]
-		var g := CityLayouts.gate_rect(l)
-		T.near(g.get_center().x, l.wall_x, 0.001, size + ": gate in the wall")
-		T.near(g.get_center().y, l.gate_y, 0.001, size + ": gate at gate_y")
+		T.eq(int(l.gates[0].x), CityLayouts.WEST, size + ": the main gate is the west one")
+		var g := CityLayouts.gate_rects(l)[0]
 		T.ok(l.defend_at.x > g.end.x, size + ": defenders start inside")
 		T.ok(l.attack_at.x < g.position.x, size + ": attackers start west of the gate")
-		for b: Dictionary in l.buildings:
-			T.ok(b.rect.position.x > g.end.x, "%s: %s east of the wall" % [size, b.piece])
+
+
+func test_side_at() -> void:
+	var r := Rect2(0, 0, 100, 80)
+	T.eq(CityLayouts.side_at(r, Vector2(-30, 40)), CityLayouts.WEST, "west of the town")
+	T.eq(CityLayouts.side_at(r, Vector2(50, -30)), CityLayouts.NORTH, "north of it")
+	T.eq(CityLayouts.side_at(r, Vector2(120, 70)), CityLayouts.EAST, "east of it")
+	T.eq(CityLayouts.side_at(r, Vector2(60, 75)), CityLayouts.SOUTH, "inside, by the south wall")
 
 
 func test_metres_are_even() -> void: # (the gate is 6 m wide like the kit's gate piece, edges at +-3)
 	for size: String in CityLayouts.BY_SIZE:
 		var l: Dictionary = CityLayouts.BY_SIZE[size]
 		var rects := _all_rects(l)
-		if size == "town": # the town's buildings predate this rule
-			for b: Dictionary in l.buildings:
-				rects.erase(b.rect)
 		for r in rects:
 			for v: float in [r.position.x, r.position.y, r.end.x, r.end.y]:
-				if absf(v - l.gate_y) != 3.0:
+				if absf(v) != 3.0:
 					T.ok(
 						is_zero_approx(fposmod(v, NavGrid.CELL)),
 						"%s: %s on the 2 m grid" % [size, r],
@@ -255,8 +235,7 @@ func test_metres_are_even() -> void: # (the gate is 6 m wide like the kit's gate
 func test_buildings_and_keep_inside_and_apart() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		var l: Dictionary = CityLayouts.BY_SIZE[size]
-		var face: float = CityLayouts.gate_rect(l).end.x
-		var town := Rect2(face, -l.min_arena.y / 2.0, l.depth, l.min_arena.y)
+		var town := Rect2(l.size * -0.5, l.size)
 		T.ok(town.encloses(l.keep.rect), size + ": keep inside")
 		var rects: Array[Rect2] = [l.keep.rect]
 		for b: Dictionary in l.buildings:
@@ -288,18 +267,15 @@ func test_keep_zone_is_free() -> void:
 func test_towers_stand_on_the_wall() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		var l: Dictionary = CityLayouts.BY_SIZE[size]
-		var g := CityLayouts.gate_rect(l)
-		for y: float in l.towers:
-			var r := CityLayouts.tower_rect(l, y)
-			T.eq(r.end.x, g.end.x, "%s: tower at %s flush with the wall's inner face" % [size, y])
-			T.ok(
-				r.position.x <= g.position.x - 2.0,
-				"%s: tower at %s juts out at least 2 m west of the wall" % [size, y],
-			)
-			T.ok(
-				_dist(Vector2(g.get_center().x, y), g) >= 6.0,
-				"%s: tower at %s clear of the gate" % [size, y],
-			)
+		var town := Rect2(l.size * -0.5, l.size)
+		for t: Vector2 in l.towers:
+			var r := CityLayouts.tower_rect(l, t)
+			T.ok(not r.intersects(town) and r.grow(0.1).intersects(town), "%s: tower at %s flush with the wall's inner face" % [size, t])
+			T.ok(not town.grow(CityLayouts.WALL_T + 1.9).encloses(r), "%s: tower at %s juts out" % [size, t])
+			for g in CityLayouts.gate_rects(l):
+				T.ok(_dist(r.get_center(), g) >= 6.0, "%s: tower at %s clear of the gates" % [size, t])
+			for c in CityLayouts.corner_rects(l):
+				T.ok(not r.intersects(c), "%s: tower at %s clear of the corners" % [size, t])
 		var st := _setup(l, 1, 1)
 		T.eq(st.towers.size(), l.towers.size(), size + ": every place becomes a tower")
 
@@ -388,4 +364,4 @@ func test_walls_are_wall_t_thick() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		var st := _setup(CityLayouts.BY_SIZE[size], 1, 1)
 		for r in _pieces(st, ["wall", "gate"]):
-			T.eq(r.size.x, CityLayouts.WALL_T, size + ": a wall or gate is WALL_T thick")
+			T.eq(absf(r.size.dot(CityLayouts.OUT[CityLayouts.side_at(st.inner, r.get_center())])), CityLayouts.WALL_T, size + ": a wall or gate is WALL_T thick")

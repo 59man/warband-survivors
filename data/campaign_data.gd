@@ -944,6 +944,7 @@ const AI := {
 ## keeps that true. The one exception is the late-game income pressure (AI.pressure_turn, Campaign.pressure): its cap
 ## is the level's `pressure_cap` (easy 1 = none, normal 1.5, hard 2; PLAY-12, BUG-55). Normal is the computer's today, its every knob read from the current AI constants so its code
 ## path is the one that ran before this table; a knob that is false or 0 at a level leaves today's code path untouched.
+## `siege_fronts`: on how many sides of a town the battle AI attacks at once (SideAI.deploy_siege).
 ## `attack_odds`: odds the campaign AI needs to attack (easy attacks at 0.8 x normal, a lower bar: at worse odds).
 ## `camp_raids`: whether it raids seen camps (easy false). `flank`: the battle AI's flank plan (easy false).
 ## `gather`: wait for a second army before a target stronger than one army (hard). `defend`: send the nearest army home
@@ -960,6 +961,7 @@ const AI := {
 const AI_LEVELS := {
 	easy = {
 		name = "Easy",
+		siege_fronts = 1,
 		attack_odds = AI.attack_odds * 0.8,
 		camp_raids = false,
 		flank = false,
@@ -978,6 +980,7 @@ const AI_LEVELS := {
 	},
 	normal = {
 		name = "Normal",
+		siege_fronts = 2,
 		attack_odds = AI.attack_odds,
 		camp_raids = true,
 		flank = true,
@@ -996,6 +999,7 @@ const AI_LEVELS := {
 	},
 	hard = {
 		name = "Hard",
+		siege_fronts = 3,
 		attack_odds = AI.attack_odds,
 		camp_raids = true,
 		flank = true,

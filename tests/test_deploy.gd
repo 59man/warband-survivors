@@ -143,16 +143,11 @@ func test_line_clamped_into_zone() -> void:
 		T.ok(zone.has_point(f.units[id].pos), "unit %d in the zone: %s" % [id, f.units[id].pos])
 	var s := _siege({ spearman = 200, archer = 20 })
 	T.eq(s.deploy_zone(1), s.inner, "a siege defender: inside the walls")
-	var west := INF
+	T.eq(s.deploy_zone(0), s.arena, "an attacker: the whole field")
 	for b in s.blocks:
-		if b.piece in ["wall", "gate", "tower"]:
-			west = minf(west, b.rect.position.x)
-	T.near(
-		s.deploy_zone(0).end.x,
-		west - GameData.DEPLOY_WALL_GAP,
-		0.001,
-		"an attacker: west of the walls",
-	)
+		if b.piece in ["wall", "corner", "gate", "tower"]:
+			T.ok(s.deploy_hole(0).encloses(b.rect.grow(GameData.DEPLOY_WALL_GAP)), "but not the town nor close to its %s" % b.piece)
+	T.ok(not s.deploy_hole(1).has_area(), "the defender has no such hole")
 	var garrison := s.group_ids(1, "inf")
 	var c := s.inner.get_center()
 	T.ok(
@@ -187,7 +182,7 @@ func test_defender_line_on_wall_fills_spots() -> void:
 	for id in archers:
 		var u := s.units[id]
 		T.ok(u.on_wall and wall.has_point(u.pos), "archer %d on that wall: %s" % [id, u.pos])
-		T.ok(u.pos.y > last_y, "in order along the line")
+		T.ok(u.pos.y >= last_y, "in order along the line")
 		last_y = u.pos.y
 		T.ok(Array(s.wall_spots).has(u.pos), "on a wall spot")
 		T.eq(u.mods, GameData.WALL_TOP, "wall-top mods")
@@ -276,14 +271,14 @@ func test_mixed_classes_on_a_field_line() -> void:
 	T.ok(inf_x > rng_x, "the archers stand behind the infantry (west of it, the foe is east)")
 
 
-func test_attacker_line_stays_west_of_the_wall() -> void:
+func test_attacker_line_stays_out_of_the_town() -> void:
 	var s := _siege({ spearman = 5 })
 	var ids := _all(s, 0)
 	var zone := s.deploy_zone(0)
-	T.ok(zone.end.x < s.inner.position.x, "the attackers' zone is west of the town")
+	var hole := s.deploy_hole(0)
 	var room := zone.grow(0.001) # has_point leaves the far edge out
-	var a := Vector2(zone.end.x - 10.0, 30)
-	var b := Vector2(zone.end.x - 10.0, 60)
+	var a := Vector2(hole.position.x - 10.0, 90)
+	var b := Vector2(hole.position.x - 10.0, 120)
 	T.ok(s.deploy_line(0, ids, a, b), "accepted")
 	var on_line := 0
 	for id in ids:
@@ -299,7 +294,11 @@ func test_attacker_line_stays_west_of_the_wall() -> void:
 	var far := s.inner.get_center()
 	T.ok(s.deploy_line(0, ids, far, far), "a point inside the town is accepted")
 	for id in ids:
-		T.ok(room.has_point(s.units[id].pos), "unit %d pulled back into the zone" % id)
+		T.ok(room.has_point(s.units[id].pos) and not hole.grow(-0.01).has_point(s.units[id].pos), "unit %d pulled out of the town" % id)
+	var east := Vector2(hole.end.x + 15.0, s.inner.get_center().y)
+	T.ok(s.deploy_line(0, ids, east, east), "behind the town is accepted")
+	for id in ids:
+		T.ok(s.units[id].pos.distance_to(east) < 15.0, "unit %d stands behind the town" % id)
 
 
 func test_a_deep_block_fits_the_zone() -> void:

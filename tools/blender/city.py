@@ -169,6 +169,17 @@ def wall(m):
             m.box((x, y, 5.6), (1.0, 1.2, 0.8), "stone_light")
 
 
+@piece("corner")
+def corner(m):
+    """8 x 8 x 6: the block that joins two sides of the wall, the same walkway, a merlon on each corner."""
+    m.prism_y([(-4.0, -0.5), (4.0, -0.5), (3.88, 1.2), (-3.88, 1.2)], -4, 4, "stone_dark")
+    m.box((0, 0, 3.2), (7.76, 7.76, 4.0), "stone", taper=0.88)
+    m.box((0, 0, 5.22), (6.8, 6.8, 0.08), "stone_dark")
+    for y in (-2.8, 2.8):
+        for x in (-2.8, 2.8):
+            m.box((x, y, 5.6), (1.2, 1.2, 0.8), "stone_light")
+
+
 @piece("wall_broken")
 def wall_broken(m):
     """8 x 4 x 1.3: a wall piece a mangonel broke (phase 7 Task 14b), a breach: the battered footing cut low and a heap

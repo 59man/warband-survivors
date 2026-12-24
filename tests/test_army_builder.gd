@@ -139,7 +139,7 @@ func test_a_siege_charges_the_right_side() -> void:
 	T.eq(b.ladders, 0, "and the ladders (nothing to lean them on)")
 	T.ok(b.step_ladders(1) != "", "no ladders against no wall")
 	b.step_wall(1)
-	var most := CityLayouts.BY_SIZE.town.ladders.size()
+	var most: int = CityLayouts.BY_SIZE.town.ladders_max
 	while b.step_ladders(1) == "":
 		pass
 	T.eq(b.ladders, most, "ladders stop at the ladder spots")
@@ -186,9 +186,9 @@ func test_built_river_and_siege() -> void:
 	T.eq(st.defender, 1, "the second side holds the town")
 	T.eq(st.towers.size(), CampaignData.BUILDINGS.towers.count[2], "tower count of the level")
 	T.eq(st.ladders, 3, "ladders")
-	T.eq(st.gate.hp, CampaignData.BUILDINGS.wall.gate_hp[2], "gate hit points of the wall level")
+	T.eq(st.gates[0].hp, CampaignData.BUILDINGS.wall.gate_hp[2], "gate hit points of the wall level")
 	st = Presets.built(s, "siege", { wall = 0, towers = 0, ladders = 0 }, 1)
-	T.ok(st.gate.is_empty(), "no wall, no gate")
+	T.ok(st.gates.is_empty(), "no wall, no gate")
 
 
 func test_the_builder_makes_the_setup_it_shows() -> void:

@@ -95,7 +95,7 @@ func test_play06_door_progress() -> void:
 	var s := BattleSim.new(st)
 	var h: SimUnit = s.sides[1].hero
 	T.near(s.door_progress(h), 0.0, 0.001, "none before he goes to a door")
-	s._teleport(h, s.doors[0] + Vector2(8.0, 0.0))
+	s._teleport(h, s.doors[0] + Vector2(3.5, 0.0))
 	s.set_hero_move(1, Vector2.LEFT)
 	var peak := 0.0
 	while s.time < 20.0 and h.stair <= 0.0:

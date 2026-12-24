@@ -1,18 +1,14 @@
 class_name TownDress
 extends Node3D
-## What makes the ground behind a siege's wall a town (phase 10 Part 4b): trodden earth, a street from the gate to the
-## keep with a lane to every building, clutter against the buildings' walls and rows of houses beyond the field's edge.
-## Looks only: the sim knows none of it. Clutter therefore stands within CLUTTER_OUT of a blocked rect, where men
-## seldom walk, and the far houses stand outside the arena.
+## What makes the ground inside a siege's walls a town (phase 10 Part 4b): trodden earth, the paved square, a street from every
+## gate to it with a lane to every building, and clutter against the buildings' walls. Looks only: the sim knows none of
+## it. Clutter therefore stands within CLUTTER_OUT of a blocked rect, where men seldom walk.
 
 const STREET := 7.0 # metres wide, the main street
 const LANE := 3.5
 const CLUTTER_OUT := 1.1 # metres from a building's wall
 const CLUTTER_STEP := 3.2 # metres of wall per piece, about
-const ROWS := 4 # rows of houses beyond the edge
-const ROW_STEP := 13.0
-const HOUSE_STEP := 11.0
-const PLAIN: Array[String] = ["wall", "gate", "tower", "river"] # blocks that get no lane and no clutter
+const PLAIN: Array[String] = ["wall", "corner", "gate", "tower", "river"] # blocks that get no lane and no clutter
 const WOOD := Color("#6b4c30")
 const WOOD_DARK := Color("#4a3422")
 const STRAW := Color("#8f7a45")
@@ -20,40 +16,45 @@ const SACK := Color("#8a7a5c")
 const STONE := Color("#77766d")
 
 
-## `earth` draws the yard, `road` the streets (its edge frays: UV.x); `house` and `kit` are the town's own house and
-## material; `keep` is the keep's rect.
-func setup(sim: BattleSim, earth: Material, road: Material, house: Mesh, kit: Material) -> void:
-	var a := sim.arena
-	var keep := Rect2()
-	var buildings: Array[Rect2] = []
-	for b: Dictionary in sim.blocks:
-		if b.piece == "keep":
-			keep = b.rect
-		if not b.piece in PLAIN:
-			buildings.append(b.rect)
-	if not keep.has_area() or not sim.gate_rect.has_area():
+## `earth` draws the yard, `road` the streets and the square (their edges fray: UV.x).
+func setup(sim: BattleSim, earth: Material, road: Material) -> void:
+	if sim.gates.is_empty() or sim.keep.is_empty():
 		return
-	var gate := sim.gate_rect.get_center()
-	var into := 1.0 if keep.get_center().x > gate.x else -1.0
-	var inner := gate.x + into * sim.gate_rect.size.x * 0.5
-	var edge := a.end.x if into > 0.0 else a.position.x
 	var yard := PlaneMesh.new()
-	yard.size = Vector2(absf(edge - inner), a.size.y)
-	_show("Yard", yard, earth, Vector3((inner + edge) * 0.5, 0.012, a.get_center().y))
-	var door := Vector2(keep.position.x if into > 0.0 else keep.end.x, keep.get_center().y)
-	var roads: Array[PackedVector2Array] = [PackedVector2Array([gate, door])]
-	var widths: Array[float] = [STREET]
-	for r in buildings:
-		var c := r.get_center()
-		if r == keep:
+	yard.size = sim.inner.size
+	_show("Yard", yard, earth, Vector3(sim.inner.get_center().x, 0.012, sim.inner.get_center().y))
+	var square: Vector2 = sim.keep.pos
+	var out := Vector2(sim.keep.r + 1.0, 0.0)
+	var roads := streets(sim)
+	var widths: Array[float] = []
+	widths.resize(roads.size())
+	widths.fill(STREET)
+	roads.append(PackedVector2Array([square - out, square + out]))
+	widths.append(out.x * 2.0)
+	var main := roads.size()
+	for b: Dictionary in sim.blocks:
+		if b.piece in PLAIN or b.piece == "house" or b.piece == "keep":
 			continue
-		var x := clampf(c.x, minf(gate.x, door.x), maxf(gate.x, door.x))
-		roads.append(PackedVector2Array([c, Vector2(x, gate.y)]))
+		var c: Vector2 = b.rect.get_center()
+		var to := square
+		for i in main:
+			var on := Geometry2D.get_closest_point_to_segment(c, roads[i][0], roads[i][1])
+			if c.distance_squared_to(on) < c.distance_squared_to(to):
+				to = on
+		roads.append(PackedVector2Array([c, to]))
 		widths.append(LANE)
 	_show("Streets", _roads(roads, widths), road, Vector3(0.0, 0.024, 0.0))
 	_clutter(sim)
-	if house != null:
-		_far_houses(a, edge, into, house, kit)
+
+
+## Every gate's street, [gate, square].
+static func streets(sim: BattleSim) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for g in sim.gates:
+		var way := sim.out_at(g.pos)
+		var to: Vector2 = sim.keep.pos
+		out.append(PackedVector2Array([g.pos, Vector2(to.x, g.pos.y) if way.x != 0.0 else Vector2(g.pos.x, to.y)]))
+	return out
 
 
 func _show(title: String, mesh: Mesh, mat: Material, at: Vector3) -> void:
@@ -103,12 +104,12 @@ func _clutter(sim: BattleSim) -> void:
 		_many("Clutter%d" % k, kinds[k], mat, at[k])
 
 
-## Where the clutter stands: CLUTTER_OUT from the buildings' walls, clear of every block, the main street and the gate.
+## Where the clutter stands: CLUTTER_OUT from the buildings' walls, clear of every block and the gates' streets.
 static func clutter_spots(sim: BattleSim) -> PackedVector2Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var out := PackedVector2Array()
-	var gate := sim.gate_rect.get_center()
+	var ways := streets(sim)
 	for b: Dictionary in sim.blocks:
 		if b.piece in PLAIN:
 			continue
@@ -120,27 +121,11 @@ static func clutter_spots(sim: BattleSim) -> PackedVector2Array:
 			var side := from.distance_to(to)
 			for i in floori(side / CLUTTER_STEP):
 				var p := from.lerp(to, (i + rng.randf_range(0.2, 0.8)) * CLUTTER_STEP / side)
-				if rng.randf() < 0.45 or absf(p.y - gate.y) < STREET * 0.5 + 1.0 or not sim.arena.has_point(p):
+				if rng.randf() < 0.45 or ways.any(func(w: PackedVector2Array) -> bool: return p.distance_to(Geometry2D.get_closest_point_to_segment(p, w[0], w[1])) < STREET * 0.5 + 1.0):
 					continue
 				if not sim.blocks.any(func(o: Dictionary) -> bool: return o.rect.grow(0.4).has_point(p)):
 					out.append(p)
 	return out
-
-
-## Rows of the town's houses past the arena's edge, so the town goes on behind the keep.
-func _far_houses(a: Rect2, edge: float, into: float, house: Mesh, kit: Material) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 23
-	var at: Array = []
-	for row in ROWS:
-		var y := a.position.y + rng.randf() * HOUSE_STEP
-		while y < a.end.y:
-			if rng.randf() < 0.85:
-				var turn := Basis(Vector3.UP, roundi(rng.randf() * 3.0) * PI / 2.0 + rng.randf_range(-0.12, 0.12))
-				var size := Vector3(rng.randf_range(0.9, 1.3), rng.randf_range(0.9, 1.35), rng.randf_range(0.9, 1.4))
-				at.append(Transform3D(turn.scaled_local(size), Vector3(edge + into * (8.0 + row * ROW_STEP + rng.randf_range(-2.0, 2.0)), 0.0, y)))
-			y += HOUSE_STEP * rng.randf_range(0.85, 1.3)
-	_many("FarHouses", house, kit, at)
 
 
 func _many(title: String, mesh: Mesh, mat: Material, at: Array) -> void:

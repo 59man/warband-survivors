@@ -29,7 +29,7 @@ func ids_of(s: BattleSim, side: int) -> Array[int]:
 
 ## The defender's units `ids`, placed on the ground in the town (deployment) `back` metres behind the wall's inner face.
 func to_ground(s: BattleSim, ids: Array[int], back := 20.0) -> void:
-	var p := Vector2(s.gate_rect.end.x + back, s.gate_rect.get_center().y + 30.0)
+	var p := Vector2(s.gate_rect.end.x + back, s.gate_rect.get_center().y)
 	T.ok(s.deploy_line(1, ids, p, p), "placed on the ground")
 	for id in ids:
 		T.ok(not s.units[id].on_wall, "unit %d on the ground" % id)
@@ -53,12 +53,13 @@ func test_stair_spots() -> void:
 		var l: Dictionary = CityLayouts.BY_SIZE[size]
 		var spots := CityLayouts.stair_spots(l)
 		T.ok(spots.size() >= 2, "%s: %d doors" % [size, spots.size()])
-		var face: float = l.wall_x + CityLayouts.WALL_T / 2.0
+		var town := Rect2(l.size * -0.5, l.size)
 		for p in spots:
-			T.ok(p.x > face and p.x <= face + 3.0, "%s: door %s on the town side within 3 m of the wall" % [size, p])
-			T.ok(absf(p.y - l.gate_y) > CityLayouts.GATE_W / 2.0, "%s: door %s not in the gateway" % [size, p])
-			for y: float in l.towers:
-				T.ok(absf(p.y - y) > CityLayouts.TOWER_SIZE / 2.0, "%s: door %s not before a tower" % [size, p])
+			T.ok(town.has_point(p) and not town.grow(-3.0).has_point(p), "%s: door %s on the town side within 3 m of the wall" % [size, p])
+			for r in CityLayouts.gate_rects(l):
+				T.ok(not r.grow(2.0).has_point(p), "%s: door %s not in a gateway" % [size, p])
+			for t: Vector2 in l.towers:
+				T.ok(not CityLayouts.tower_rect(l, t).grow(1.9).has_point(p), "%s: door %s not before a tower" % [size, p])
 		var st := BattleSetup.new()
 		st.sides = [{ units = { recruit = 5 } }, { units = { recruit = 5 } }]
 		st.add_city(l, 1, 1, 3000.0)
@@ -80,7 +81,7 @@ func test_order_up_stairs() -> void:
 	var ids := ids_of(s, 1)
 	to_ground(s, ids)
 	var p := wall_point(s)
-	var k := nearest_door(s, p)
+	var used := { } # unit to the door it took
 	var want: Array[Vector2] = []
 	for q in s.wall_spots + s.tower_spots:
 		want.append(q)
@@ -95,12 +96,12 @@ func test_order_up_stairs() -> void:
 			var u := s.units[id]
 			if not at_door.has(id) and u.stair > 0.0:
 				at_door[id] = s.time
-				T.ok(u.pos.distance_to(s.doors[k]) <= GameData.STAIR_R, "unit %d at the door: %s" % [id, u.pos])
+				used[id] = nearest_door(s, u.pos)
+				T.ok(u.pos.distance_to(s.doors[used[id]]) <= GameData.STAIR_R, "unit %d at a door: %s" % [id, u.pos])
+				T.ok(s.doors[used[id]].distance_to(p) < 12.0, "unit %d took a door by the point: %s" % [id, u.pos])
 			if not up.has(id) and u.on_wall:
 				up[id] = s.time
-				var town := signf(s.keep.pos.x - s.gate_rect.get_center().x)
-				var top := Vector2(s.gate_rect.get_center().x + town * GameData.WALL_RANK_GAP, s.doors[k].y) # behind the ranks
-				T.ok(u.pos.distance_to(top) < 0.5, "unit %d comes out at the door's top: %s" % [id, u.pos])
+				T.ok(u.pos.distance_to(s._door_top(used[id])) < 0.5, "unit %d comes out at the door's top: %s" % [id, u.pos])
 	T.eq(up.size(), ids.size(), "all up within 60 s")
 	for id in ids:
 		T.ok(at_door.has(id), "unit %d used the door" % id)
@@ -173,6 +174,9 @@ func test_stair_blocked() -> void:
 	var p := wall_point(s)
 	T.ok(s.wall_order(1, ids, p, p), "a wall order")
 	while s.time < 30.0:
+		for k: int in at_k: # a foe in reach would draw them off the spot
+			for id: int in at_k[k]:
+				s._teleport(s.units[id], s.doors[k])
 		s.step()
 		for id in ids:
 			var u := s.units[id]
@@ -272,7 +276,7 @@ func captain_siege(k := 0) -> BattleSim:
 	var s := BattleSim.new(st)
 	var h: SimUnit = s.sides[1].hero
 	T.ok(h != null and not h.on_wall, "the Captain starts on the ground")
-	s._teleport(h, s.doors[k] + Vector2(8.0, 0.0))
+	s._teleport(h, s.doors[k] + Vector2(3.5, 0.0)) # on the street inside the wall
 	return s
 
 
@@ -407,9 +411,9 @@ func test_foe_at_the_door_stops_the_captain() -> void:
 func test_captain_walking_past_a_door_does_not_take_the_stairs() -> void:
 	for on_wall in [false, true]:
 		for off: float in [0.0, 0.8]:
-			var s := captain_siege()
+			var s := captain_siege(4) # a door with 8 m of wall street on both sides
 			var h: SimUnit = s.sides[1].hero
-			var spot: Vector2 = s._door_top(0) if on_wall else s.doors[0]
+			var spot: Vector2 = s._door_top(4) if on_wall else s.doors[4]
 			var from := spot + Vector2(off, -8.0)
 			if on_wall:
 				s._put_on_wall(h, from)

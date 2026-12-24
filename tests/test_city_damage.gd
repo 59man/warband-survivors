@@ -84,7 +84,7 @@ func test_siege_result_leaves_the_damage() -> void:
 	var c := with_siege()
 	var st := c.battle_setup(1.0)
 	T.eq(st.size, 1.0, "size 1")
-	T.near(st.gate.hp, gate(1), 0.001, "the setup carries the city's gate hp")
+	T.near(st.gates[0].hp, gate(1), 0.001, "the setup carries the city's gate hp")
 	c.apply_result(st, result_for(st, 1, 1200.0))
 	T.near(c.state.cities[0].gate_hp, 1200.0, 0.001, "defender won: damage stays")
 	T.eq(c.state.cities[0].owner, 0, "still the humans'")
@@ -96,9 +96,9 @@ func test_gate_scales_with_battle_size() -> void:
 	var c := with_siege()
 	var st := c.battle_setup(0.5)
 	T.eq(st.size, 0.5, "size 0.5")
-	T.near(st.gate.hp, gate(1) * 0.5, 0.001, "half the city's gate")
-	T.near(st.gate.max_hp, gate(1) * 0.5, 0.001, "and half its maximum")
-	c.apply_result(st, result_for(st, 1, st.gate.hp))
+	T.near(st.gates[0].hp, gate(1) * 0.5, 0.001, "half the city's gate")
+	T.near(st.gates[0].max_hp, gate(1) * 0.5, 0.001, "and half its maximum")
+	c.apply_result(st, result_for(st, 1, st.gates[0].hp))
 	T.eq(c.state.cities[0].gate_hp, gate(1), "an untouched gate maps back exactly")
 	c = with_siege()
 	st = c.battle_setup(0.5)
@@ -149,8 +149,8 @@ func test_taken_city_keeps_a_dead_gate_with_open_cells() -> void:
 	T.storm(c, 0)
 	T.eq(c.state.pending_battle.kind, "siege", "a siege of the taken city")
 	var next := c.battle_setup(1.0)
-	T.ok(not next.gate.is_empty(), "the gate is still in the setup")
-	T.near(next.gate.hp, 0.0, 0.001, "at 0 hp")
+	T.ok(not next.gates.is_empty(), "the gate is still in the setup")
+	T.near(next.gates[0].hp, 0.0, 0.001, "at 0 hp")
 	var sim := BattleSim.new(next)
 	T.ok(sim.gate.dead, "the sim starts it dead")
 	T.ok(not sim.nav.is_blocked(sim.gate_rect.get_center()), "its cells are open")
@@ -218,10 +218,12 @@ func test_sim_result_reports_the_gate() -> void:
 	var c := with_siege()
 	var sim := BattleSim.new(c.battle_setup(1.0))
 	T.near(sim.result().gate_hp, gate(1), 0.001, "whole")
-	sim.gate.hp = 1234.5 * GameData.GATE_HP_SCALE # battle units; the result is in the campaign's
+	for g in sim.gates:
+		g.hp = 1234.5 * GameData.GATE_HP_SCALE # battle units; the result is in the campaign's
 	T.near(sim.result().gate_hp, 1234.5, 0.001, "damaged")
-	sim.gate.hp = -40.0
-	sim.gate.dead = true
+	for g in sim.gates:
+		g.hp = -40.0
+		g.dead = true
 	T.near(sim.result().gate_hp, 0.0, 0.001, "broken is 0, never negative")
 	var field := Presets.make("last_stand", 1, 1.0)
 	T.near(BattleSim.new(field).result().gate_hp, -1.0, 0.0001, "no gate in a field battle")

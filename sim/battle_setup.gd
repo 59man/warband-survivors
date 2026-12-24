@@ -37,11 +37,10 @@ var rivers: Array[Rect2] = []
 var crossings: Array[Dictionary] = []
 var holder := -1
 
-## Siege (see add_city). kind "field" or "siege"; gate {rect, hp} (empty = none); keep {pos, r}, the yard in front of
-## the keep; defender the side index that holds the city; inner the ground inside the walls (the town: everything east
-## of the wall).
+## Siege (see add_city). kind "field" or "siege"; gates [{rect, hp, max_hp}], the main gate first (empty = none); keep
+## {pos, r}, the main square; defender the side index that holds the city; inner the ground inside the walls.
 var kind := "field"
-var gate := { }
+var gates: Array[Dictionary] = []
 var keep := { }
 var defender := -1
 var defender_kind := "" # the defender's faction kind: its building set (CampaignData.buildings_of) built the city (add_city)
@@ -52,9 +51,11 @@ var tower_hp := 0.0 # each tower's hit points, campaign units (CampaignData.buil
 ## (CampaignData.building(kind, "wall").section_hp of the wall level); only a Mangonel breaks one (phase 7 Task 14b).
 var sections: Array[Rect2] = []
 var section_hp := 0.0
-var ladder_spots := PackedVector2Array() # where a ladder can stand, on the wall's outer face (see add_city)
+var ladder_spots := PackedVector2Array() # the places where a ladder can stand, on the wall's outer face (see add_city)
 var stair_spots := PackedVector2Array() # stair doors' ground spots, inside the wall (CityLayouts.stair_spots, see add_city)
-var ladders := 0 # ladders the besieger built: the first min(ladders, ladder_spots.size()) spots get one
+var ladders_max := 0 # as many as the town's size allows (its layout's ladders_max)
+var ladders := 0 # ladders the besieger built: BattleSim stands them at the places nearest his climbers
+var fronts := false # a computer-played besieger spreads his regiments over the town's sides before the battle (SideAI.deploy_siege); a real battle sets it
 var _city_rect := Rect2() # everything the city is built of, for dropping terrain near it
 
 
@@ -182,11 +183,10 @@ func start_zones() -> Array[Rect2]:
 	return out
 
 
-## Turns this setup into a siege of the city `layout` (a CityLayouts entry) held by side `defender`: the arena grows to
-## at least layout.min_arena; the wall runs north-south across the whole arena, its inner face layout.depth metres
-## (rounded up to the nav grid, so the wall fills whole cells) in from the east edge, and everything east of it is
-## `inner`, the town. Buildings and the keep always block; the wall, the gate, the first `tower_count` of the layout's
-## tower places, the wall sections between them (`sections`) and the ladder spots only from `wall_level` 1. The
+## Turns this setup into a siege of the city `layout` (a CityLayouts entry) held by side `defender`: the arena becomes a
+## square with the town in its middle, open field on all four sides (CityLayouts.arena; the sides must be set before), walls all round it; `inner` is the ground inside them. Buildings and the keep always block; the wall, its corners, the gates, the
+## first `tower_count` of the layout's tower places, the wall sections between them (`sections`) and the ladder places only from
+## `wall_level` 1. Every gate has `gate_hp` hit points of the `gate_max` it has when whole (0: it is whole). The
 ## defender starts inside at layout.defend_at, every other side at layout.attack_at. Terrain near the city is dropped
 ## (again with drop_terrain_near_city after terrain is made).
 ## `standing` is the town's buildings that hold a place, building key to the index in layout.places (Campaign.place_of);
@@ -201,46 +201,44 @@ func add_city(
 	tower_count := 0,
 	standing: Dictionary = CityLayouts.DEFAULT_STANDING,
 	faction_kind := "",
+	gate_max := 0.0,
 ) -> void:
 	kind = "siege"
 	defender = defender_side
 	defender_kind = faction_kind
-	arena.size = arena.size.max(layout.min_arena)
-	var face: float = layout.wall_x + CityLayouts.WALL_T / 2.0 # the wall's inner face, from the city centre
-	var c := Vector2(
-		floorf((arena.end.x - layout.depth - face) / NavGrid.CELL) * NavGrid.CELL,
-		snappedf(arena.get_center().y, NavGrid.CELL),
-	)
-	inner = Rect2(c.x + face, arena.position.y, arena.end.x - c.x - face, arena.size.y)
+	arena = CityLayouts.arena(layout, field_units())
+	var half: Vector2 = layout.size * 0.5
+	var c := arena.get_center()
+	inner = Rect2(c - half, layout.size)
 	if wall_level >= 1:
-		for r in CityLayouts.wall_rects(layout, arena.position.y - c.y, arena.end.y - c.y):
+		for r in CityLayouts.wall_rects(layout):
 			_block(r, c, "wall")
-		var g := CityLayouts.gate_rect(layout)
-		_block(g, c, "gate")
-		gate = { rect = Rect2(g.position + c, g.size), hp = gate_hp }
+		for r in CityLayouts.corner_rects(layout):
+			_block(r, c, "corner")
+		for g in CityLayouts.gate_rects(layout):
+			_block(g, c, "gate")
+			gates.append({ rect = Rect2(g.position + c, g.size), hp = gate_hp, max_hp = maxf(gate_hp, gate_max) })
 		tower_hp = CampaignData.building(faction_kind, "towers").tower_hp[wall_level]
-		for y: float in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
-			var t := CityLayouts.tower_rect(layout, y)
-			_block(t, c, "tower")
-			towers.append(c + t.get_center())
+		for t: Vector2 in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
+			var r := CityLayouts.tower_rect(layout, t)
+			_block(r, c, "tower")
+			towers.append(c + r.get_center())
 		section_hp = CampaignData.building(faction_kind, "wall").section_hp[wall_level]
-		for r in CityLayouts.section_rects(layout, arena.position.y - c.y, arena.end.y - c.y, towers.size()):
+		for r in CityLayouts.section_rects(layout, towers.size()):
 			sections.append(Rect2(r.position + c, r.size))
-		for y: float in layout.ladders:
-			ladder_spots.append(c + Vector2(g.position.x, y))
+		ladders_max = layout.ladders_max
+		for p in CityLayouts.ladder_places(layout):
+			ladder_spots.append(c + p)
 		for p in CityLayouts.stair_spots(layout):
 			stair_spots.append(c + p)
 	for b: Dictionary in layout.buildings:
-		if b.piece == "house":
-			_block(b.rect, c, "house")
+		_block(b.rect, c, "house")
 	for key: String in standing:
 		if standing[key] >= 0 and standing[key] < layout.places.size():
 			_block(layout.places[standing[key]], c, CampaignData.building(faction_kind, key).get("piece", key))
 	_block(layout.keep.rect, c, "keep")
 	keep = { pos = c + layout.keep.zone, r = layout.keep.r }
-	_city_rect = Rect2()
-	for b: Dictionary in blocks:
-		_city_rect = b.rect if _city_rect.size == Vector2.ZERO else _city_rect.merge(b.rect)
+	_city_rect = inner.grow(CityLayouts.TOWER_SIZE if wall_level >= 1 else 0.0)
 	for i in sides.size():
 		sides[i].at = c + (layout.defend_at if i == defender else layout.attack_at)
 	drop_terrain_near_city()

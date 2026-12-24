@@ -92,7 +92,8 @@ func test_riders_wait_outside_while_the_gate_stands() -> void:
 				)
 				break
 	T.eq(living(s, 0, "cav").size(), 10, "none lost")
-	T.near(s.anchor_of(0, "cav").distance_to(s.gate_outside(SideAI.CAV_WAIT)), 0.0, 0.5, "the cavalry post")
+	var post := s.gate_outside(SideAI.CAV_WAIT).clamp(s.arena.position + Vector2(9, 9), s.arena.end - Vector2(9, 9)) # HOLD_MARGIN
+	T.near(s.anchor_of(0, "cav").distance_to(post), 0.0, 0.5, "the cavalry post")
 
 
 func test_riders_ride_in_when_the_gate_breaks() -> void:
@@ -156,7 +157,7 @@ func test_gate_post_plugs_the_gap_after_the_break() -> void:
 
 
 func test_overflow_archers_follow_the_gate_post() -> void:
-	var s := siege({ spearman = 3 }, { archer = 400 })
+	var s := siege({ spearman = 3 }, { archer = 700 })
 	run(s, 40)
 	T.ok(s.group_ids(1, "rng").size() > 0, "some stand on the ground")
 	T.near(s.anchor_of(1, "rng").distance_to(s.gate_inside(SideAI.GATE_INFANTRY)), 0.0, 0.5, "the gate post, not gate_inside(16)")
@@ -277,7 +278,7 @@ func test_defender_sends_wall_infantry_to_a_threatened_ladder() -> void:
 	s.sides[0].controller = "human"
 	iron_gate(s)
 	var ids := s.group_ids(0, "inf")
-	var at := s._foot(0) + s._out * 6.0 # outside LADDER_R: they wait at the foot, nobody climbs
+	var at := s._foot(0) + s.out_at(s.ladder_spots[0]) * 6.0 # outside LADDER_R: they wait at the foot, nobody climbs
 	for id in ids:
 		s.units[id].pos = at
 	s.order_units(0, ids, BattleSim.Order.HOLD, at)

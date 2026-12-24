@@ -35,11 +35,17 @@ func test_field_arena_is_twice_as_big() -> void:
 	T.eq(st.arena.size, BattleSetup.arena_for(st.total_units(), true).size, "the field preset")
 
 
-func test_siege_arena_keeps_its_size() -> void:
-	for name in ["siege", "defence"]:
-		var st := Presets.make(name, 1)
-		var old := BattleSetup.arena_for(st.total_units()).size.max(CityLayouts.TOWN.min_arena)
-		T.eq(st.arena.size, old, name + " arena as before")
+func test_siege_arena_is_a_square_round_the_town() -> void:
+	var before := 0.0
+	for size in [1.0, 2.6]:
+		for name in ["siege", "defence"]:
+			var st := Presets.make(name, 1, size)
+			T.eq(st.arena.size.x, st.arena.size.y, name + ": a square")
+			T.ok(st.inner.get_center().distance_to(st.arena.get_center()) < 0.01, name + ": the town in the middle")
+			T.ok(st.inner.position.x - CityLayouts.WALL_T >= CityLayouts.FIELD, name + ": open field on every side")
+		var side: float = Presets.make("siege", 1, size).arena.size.x
+		T.ok(side > before, "a bigger battle has more room: %.0f m" % side)
+		before = side
 
 
 func test_field_terrain_fills_the_bigger_arena() -> void:

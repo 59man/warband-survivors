@@ -29,9 +29,8 @@ func test_places_per_size() -> void:
 func test_places_clear_of_the_fixed_blocks_and_each_other() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		var l: Dictionary = CityLayouts.BY_SIZE[size]
-		var fixed: Array[Rect2] = [l.keep.rect, CityLayouts.gate_rect(l)]
-		for y: float in l.towers:
-			fixed.append(CityLayouts.tower_rect(l, y))
+		var fixed: Array[Rect2] = CityLayouts.gate_rects(l) + CityLayouts.wall_rects(l)
+		fixed.append(l.keep.rect)
 		for i in l.places.size():
 			var p: Rect2 = l.places[i]
 			T.ok(p.size.x >= 8.0 and p.size.y >= 6.0, "%s place %d is big enough" % [size, i])

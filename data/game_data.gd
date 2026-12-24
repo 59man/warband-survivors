@@ -3890,6 +3890,15 @@ const AI_LADDER_SHARE := 0.4
 const AI_LADDER_COLUMN := 8
 const AI_LADDER_HELP := 6
 const AI_LADDER_ALERT := 10.0
+## Several sides of a town (SideAI.deploy_siege, garrison_posts, _shift_walls). A computer-played besieger attacks one side for each AI_FRONT_MEN
+## of his infantry (at most AI_LEVELS siege_fronts, and only sides with a gate); the main front gets AI_MAIN_FRONT times the men of another.
+## The garrison counts the attackers within AI_SIEGE_NEAR metres of the town's inside; its shooters leave a quiet wall for a side with AI_WALL_FOES
+## or more, each regiment at most every AI_WALL_SHIFT seconds.
+const AI_FRONT_MEN := 120
+const AI_MAIN_FRONT := 1.5
+const AI_SIEGE_NEAR := 90.0
+const AI_WALL_FOES := 20
+const AI_WALL_SHIFT := 30.0
 
 ## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
 ## troop count; MAX_BATTLE_UNITS is the measured ceiling (docs/decisions.md "Battle size (phase 1)"), no battle ever

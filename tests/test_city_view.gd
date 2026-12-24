@@ -50,19 +50,20 @@ func wall_pieces_wanted() -> int:
 func test_siege_view_has_a_city() -> void:
 	T.ok(view.city != null, "BattleView builds a CityView when the sim has blocks")
 	T.eq(view.city.piece_count("wall"), wall_pieces_wanted(), "ceili(length / 4) per wall rect")
-	T.eq(view.city.piece_count("wall"), 40, "the town's wall: two 77 m stretches round the gate, 20 pieces each")
+	T.eq(view.city.piece_count("corner"), 4, "four corners")
 	T.eq(view.city.piece_count("keep"), 1, "one keep")
-	T.eq(view.city.piece_count("gate"), 1, "one gate, shut")
+	T.eq(view.city.piece_count("gate"), 2, "two gates, shut")
 	T.eq(view.city.piece_count("gate_broken"), 0, "the broken gate waits hidden")
-	T.eq(view.city.piece_count("house"), 4, "four houses")
+	T.eq(view.city.piece_count("house"), CityLayouts.TOWN.buildings.size(), "every house")
 	T.eq(view.city.piece_count("barracks"), 1, "barracks")
 	T.eq(view.city.piece_count("market"), 1, "market")
 	T.eq(view.city.piece_count("door"), sim.doors.size(), "a door arch at every stair door")
 	T.ok(sim.doors.size() >= 2, "the town has stair doors")
 	for t: Transform3D in view.city.piece_transforms("door"):
 		var face := Vector2(t.origin.x, t.origin.z)
-		T.ok(absf(face.x - sim.gate_rect.end.x) < 0.01, "a door stands in the wall's inner face: %s" % face)
-		T.ok((t.basis * Vector3(-1, 0, 0)).x > 0.99, "its front looks into the town")
+		T.ok(not sim.inner.grow(-0.01).has_point(face) and sim.inner.grow(0.01).has_point(face), "a door stands in the wall's inner face: %s" % face)
+		var front := t.basis * Vector3(-1, 0, 0)
+		T.ok(sim.inner.has_point(face + Vector2(front.x, front.z)), "its front looks into the town")
 
 
 func test_field_battle_has_no_city() -> void:
@@ -84,7 +85,7 @@ func test_gate_break_swaps_the_doors() -> void:
 		sim.step()
 	T.ok(sim.gate.dead, "the gate fell")
 	view.sync(1.0, 0.016) # plays the gate_break event of the last step
-	T.eq(view.city.piece_count("gate"), 0, "shut gate hidden")
+	T.eq(view.city.piece_count("gate"), 1, "shut gate hidden, the other stands")
 	T.eq(view.city.piece_count("gate_broken"), 1, "broken gate shown")
 	view.city.break_gate() # a second call changes nothing
 	T.eq(view.city.piece_count("gate_broken"), 1, "still one")
@@ -92,12 +93,12 @@ func test_gate_break_swaps_the_doors() -> void:
 
 ## The attacker's climbers opened the gate (BattleSim._open_gate): it is dead to the sim but drawn open, not broken.
 func test_opened_gate_drawn_open() -> void:
-	sim.gate_opened = true
-	sim._open_gate("gate_opened")
+	sim.gate_opened[0] = 1
+	sim._open_gate(0, "gate_opened")
 	view.sync(1.0, 0.016)
 	T.eq(view.city.piece_count("gate_open"), 1, "drawn open")
 	T.eq(view.city.piece_count("gate_broken"), 0, "not broken")
-	T.eq(view.city.piece_count("gate"), 0, "shut gate hidden")
+	T.eq(view.city.piece_count("gate"), 1, "shut gate hidden, the other stands")
 
 
 func test_gate_opens_for_its_own_side() -> void:
@@ -113,11 +114,11 @@ func test_gate_opens_for_its_own_side() -> void:
 	T.ok(sim.gate_open(), "a defender in the gateway")
 	view.sync(1.0, 0.016)
 	T.eq(view.city.piece_count("gate_open"), 1, "drawn open")
-	T.eq(view.city.piece_count("gate"), 0, "shut gate hidden")
+	T.eq(view.city.piece_count("gate"), 1, "shut gate hidden, the other stands")
 	d.pos = near + Vector2(GameData.GATE_OPEN_R + 1.0, 0.0)
 	T.ok(not sim.gate_open(), "the defender has walked on")
 	view.sync(1.0, 0.016)
-	T.eq(view.city.piece_count("gate"), 1, "shut again")
+	T.eq(view.city.piece_count("gate"), 2, "shut again")
 	T.eq(view.city.piece_count("gate_open"), 0, "open gate hidden")
 	sim.units[0].pos = near # an attacker at the gate opens nothing
 	T.ok(not sim.gate_open(), "not for the other side")
@@ -128,7 +129,7 @@ func test_pieces_stand_on_the_ground() -> void:
 	c.ground_height = func(_p: Vector2) -> float:
 		return 2.0
 	var blocks: Array[Dictionary] = [{ rect = Rect2(10, 20, 16, 16), piece = "keep" }]
-	c.setup(blocks, { })
+	c.setup(blocks, Rect2(-50, -50, 100, 100))
 	var t: Transform3D = c.piece_transforms("keep")[0]
 	T.near(t.origin.y, 2.0, 0.001, "lifted by the ground height")
 	T.near(t.origin.x, 18.0, 0.001, "centred on the rect")
@@ -139,7 +140,7 @@ func test_pieces_stand_on_the_ground() -> void:
 func test_wall_pieces_tile_a_rect_end_to_end() -> void:
 	var c := CityView.new()
 	var blocks: Array[Dictionary] = [{ rect = Rect2(0, 0, 29, 2), piece = "wall" }] # 8 pieces of 3.625 m
-	c.setup(blocks, { })
+	c.setup(blocks, Rect2(-50, -50, 100, 100))
 	var ts := c.piece_transforms("wall")
 	T.eq(ts.size(), 8, "ceili(29 / 4)")
 	var seg := 29.0 / 8.0
@@ -157,7 +158,7 @@ func test_wall_pieces_tile_a_rect_end_to_end() -> void:
 
 
 func test_every_kit_piece_loads() -> void:
-	for p in ["wall", "gate", "gate_open", "gate_broken", "keep", "house", "barracks", "market", "range", "stable", "smithy", "farm", "door"]:
+	for p in ["wall", "gate", "gate_open", "gate_broken", "keep", "house", "barracks", "market", "range", "stable", "smithy", "farm", "door", "corner"]:
 		var path := "res://assets/models/city/%s.glb" % p
 		T.ok(ResourceLoader.exists(path), "%s exists" % path)
 		var scene := load(path) as PackedScene
@@ -177,7 +178,7 @@ func city_of(city: String, standing: Dictionary) -> Array:
 	var cv := CityView.new()
 	var blocks: Array[Dictionary] = []
 	blocks.assign(sm.blocks)
-	cv.setup(blocks, { rect = sm.gate_rect })
+	cv.setup(blocks, sm.inner)
 	return [sm, cv]
 
 
@@ -280,14 +281,13 @@ func test_the_town_dressing_keeps_out_of_the_way() -> void:
 	v.setup(s, [Color.BLUE, Color.RED] as Array[Color])
 	var dress := v.get_node_or_null("TownDress")
 	T.ok(dress != null and dress.has_node("Yard") and dress.has_node("Streets"), "a yard and streets")
-	T.ok(dress.has_node("FarHouses"), "houses beyond the field")
 	var before := s.state_hash()
 	var spots := TownDress.clutter_spots(s)
 	T.ok(spots.size() > 10, "%d pieces of clutter" % spots.size())
 	for p in spots:
 		T.ok(s.arena.has_point(p), "%s in the field" % p)
 		T.ok(not s.blocks.any(func(b: Dictionary) -> bool: return b.rect.has_point(p)), "%s in no wall or building" % p)
-		T.ok(not s.gate_rect.grow(2.0).has_point(p), "%s not in the gateway" % p)
+		T.ok(not s.gate_rects.any(func(g: Rect2) -> bool: return g.grow(2.0).has_point(p)), "%s not in a gateway" % p)
 	T.eq(s.state_hash(), before, "looks only")
 	v.free()
 
@@ -299,7 +299,7 @@ func test_a_shot_over_the_wall_clears_it() -> void:
 	v._sim = s
 	var out: SimUnit = s.alive(0)[0]
 	var within: SimUnit = s.alive(1).filter(func(u: SimUnit) -> bool: return not u.structure and not u.on_wall)[0]
-	var y := s.inner.get_center().y + s.inner.size.y * 0.3 # beside the gate
+	var y := s.inner.get_center().y + 14.0 # beside the gate
 	out.pos = Vector2(s.inner.position.x - 20.0, y)
 	within.pos = Vector2(s.inner.position.x + 12.0, y)
 	var a := Vector3(out.pos.x, 1.3, y)
@@ -310,7 +310,7 @@ func test_a_shot_over_the_wall_clears_it() -> void:
 	var crossed := 0
 	for i in range(1, 100):
 		var p := Missiles.arc_point(a, b, lift, i / 100.0)
-		if nav.is_blocked(Vector2(p.x, p.z)):
+		if p.x < s.inner.position.x and nav.is_blocked(Vector2(p.x, p.z)): # houses are lower
 			crossed += 1
 			T.ok(p.y > GameData.WALL_HEIGHT + 0.5, "above the merlons at %d %% of its way (%.1f m)" % [i, p.y])
 	T.ok(crossed > 0, "the wall is in its way")

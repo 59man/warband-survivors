@@ -90,7 +90,7 @@ var _slot_press_ms := 0
 var _acc := 0.0
 var _size := 1.0 # the setup's battle size multiplier
 const ALARM_TIME := 4.0 # seconds the mark over the gate stays after a blow
-var _gate_struck := -INF # when the gate was last struck
+var _gate_struck := { } # a gate's unit id to when it was last struck
 var spell_sums := { } # band_key to [spell events, their amount] of its mages: what their spell has done so far (UnitStats.spell_done)
 var _frame_events: Array[Dictionary] = [] # the sim events of the steps run since the last view sync
 var _mid := Vector2.ZERO # middle of the sides' starting points
@@ -198,7 +198,7 @@ func start(setup: BattleSetup) -> void:
 	select_group("all")
 	if human >= 0:
 		deploying = true
-		view.show_deploy_zone(sim.deploy_zone(human))
+		view.show_deploy_zone(sim.deploy_zone(human), sim.deploy_hole(human))
 		hud.deploy_done.connect(_deploy_done)
 		hud.show_deploy() # it shows the deploy tip beside Start
 
@@ -229,7 +229,7 @@ func _process(delta: float) -> void:
 			_frame_events.append_array(sim.events) # BUG-56: the view plays the events of every step of the frame
 			for e in sim.events:
 				if e.kind == "gate_hit":
-					_gate_struck = sim.time
+					_gate_struck[e.id] = sim.time
 				elif e.kind == "spell":
 					count_spell(e)
 				if e.kind in ["gate_break", "tower_break", "wall_break"]:
@@ -824,9 +824,7 @@ func structure_at(px: Vector2) -> SimUnit:
 	var from := camera.camera.global_position
 	var best: SimUnit = null
 	var best_d := INF
-	var all: Array[SimUnit] = sim.towers + sim.sections
-	if sim.gate != null:
-		all.append(sim.gate)
+	var all: Array[SimUnit] = sim.towers + sim.sections + sim.gates
 	for t in all:
 		if t.dead or t.side == human:
 			continue
@@ -1421,15 +1419,16 @@ func count_spell(e: Dictionary) -> void:
 
 
 ## What a defender is shown over his own wall (playtest round 3: from inside the town it hides them): every ladder with men on
-## it, and the gate while it is struck. Nothing once the town stands open.
+## it, and a gate while it is struck. Nothing once the town stands open.
 func _alarms() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if human < 0 or human != sim.defender or not sim.town_shut():
 		return out
 	for k in sim.ladders_climbed():
 		out.append({ icon = "ladder", pos = sim.ladder_spots[k] })
-	if sim.time - _gate_struck < ALARM_TIME:
-		out.append({ icon = "ram", pos = sim.gate_rect.get_center() + Vector2(0.0, sim.gate_rect.size.y) }) # beside the flag of its men
+	for g in sim.gates:
+		if sim.time - _gate_struck.get(g.id, -INF) < ALARM_TIME:
+			out.append({ icon = "ram", pos = g.pos + sim.out_at(g.pos).orthogonal().abs() * CityLayouts.GATE_W }) # beside the flag of its men
 	return out
 
 

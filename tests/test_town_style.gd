@@ -70,7 +70,7 @@ func test_siege_view_uses_the_defenders_kit() -> void:
 	var meshes := { }
 	for kind: String in ["humans", "dead", "beasts", "cult"]:
 		var cv := CityView.new()
-		cv.setup(blocks, { }, PackedVector2Array(), kind)
+		cv.setup(blocks, Rect2(-50, -50, 100, 100), PackedVector2Array(), kind)
 		meshes[kind] = cv._mesh_of("keep")
 		cv.free()
 	T.ok(meshes.humans != meshes.dead and meshes.dead != meshes.beasts and meshes.beasts != meshes.cult, "each kind's siege keep is its own model")

@@ -61,8 +61,8 @@ func test_towers_follow_the_setup() -> void:
 	)
 	T.eq(_tower_blocks(_setup(2, 0)), 0, "no wall, no tower blocks")
 	T.eq(_setup(2, 0).towers.size(), 0, "no wall, no towers")
-	T.eq(_tower_blocks(_setup(9)), 4, "capped at the layout's places")
-	T.eq(_setup(9).towers.size(), 4, "capped, entries too")
+	T.eq(_tower_blocks(_setup(9)), CityLayouts.TOWN.towers.size(), "capped at the layout's places")
+	T.eq(_setup(9).towers.size(), CityLayouts.TOWN.towers.size(), "capped, entries too")
 	T.eq(_tower_blocks(_setup(0)), 0, "none asked, none built")
 
 

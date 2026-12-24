@@ -306,7 +306,7 @@ func step_towers(d: int) -> String:
 
 func step_ladders(d: int) -> String:
 	var to := ladders + d
-	if ground != "siege" or to < 0 or to > CityLayouts.BY_SIZE.town.ladders.size():
+	if ground != "siege" or to < 0 or to > CityLayouts.BY_SIZE.town.ladders_max:
 		return "No room for more ladders."
 	if d > 0 and wall == 0:
 		return "A ladder needs a wall."

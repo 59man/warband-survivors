@@ -87,8 +87,8 @@ func test_assault_needs_ladders() -> void:
 	c.state.cities[TOWN].siege.ladder_points = 100000.0
 	T.eq(
 		c.ladders(TOWN),
-		CityLayouts.BY_SIZE.town.ladders.size(),
-		"capped at the layout's ladder spots",
+		CityLayouts.BY_SIZE.town.ladders_max,
+		"capped at the layout's ladders",
 	)
 	T.ok(not c.can_assault(0), "not a siege")
 
@@ -513,7 +513,7 @@ func test_sally_makes_a_field_battle_of_garrison_and_army_against_the_besiegers(
 	T.eq(c.state.pending_battle, pb, "pending")
 	var st := c.battle_setup(1.0)
 	T.eq(st.kind, "field", "no walls")
-	T.ok(st.gate.is_empty(), "no gate")
+	T.ok(st.gates.is_empty(), "no gate")
 	T.eq(st.sides[0].faction, c.state.factions[1].key, "side 0 is the city's owner")
 	T.eq(st.sides[1].faction, "humans", "side 1 the besiegers")
 	var want := garrison.duplicate()

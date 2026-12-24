@@ -1357,9 +1357,9 @@ static func sortie_odds(
 	]
 	var wall: int = known.get("wall", 0)
 	if wall > 0 and known.owner >= 0:
-		st.gate = { hp = known.get("gate_hp", ct.gate_hp) }
+		st.gates = [{ hp = known.get("gate_hp", ct.gate_hp) }]
 		st.towers.resize(CampaignData.buildings_of(c.state.factions[known.owner].key).towers.count[known.get("towers", 0)])
-		st.ladder_spots.resize(CityLayouts.BY_SIZE[known.size].ladders.size())
+		st.ladders_max = CityLayouts.BY_SIZE[known.size].ladders_max
 		if c.siege_of(city).get("faction", -1) == faction: # already besieging: its ladders count
 			st.ladders = c.ladders(city)
 	if ct.food <= 0 and c.siege_of(city).get("faction", -1) == faction: # a besieger knows the town starves

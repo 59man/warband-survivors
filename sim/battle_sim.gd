@@ -44,6 +44,8 @@ const WAVE_TIME := 25.0 # a wave's groups arrive spread over this many seconds
 const WAVE_DIST := 42.5
 const WAVE_SPREAD := 0.35 # radians, standard deviation of a group's direction
 const SPACING := 1.5
+const DEPLOY_NEAR := 0.9 # metres between two men put somewhere else than their slot (_deploy_band)
+const DEPLOY_RINGS := 40 # rings of SPACING searched for a free spot
 const PLACE_JITTER := 0.2
 const PLACE_EDGE := 0.7 # metres kept free along the walls when a siege garrison is laid out
 const GATE_HOLD_OFF := 3.0 # metres inside the gate a hold ordered into its cells stands (so the band is not shoved back into them)
@@ -78,16 +80,22 @@ var river := Rect2()
 var crossings: Array[Dictionary] = []
 ## The side that waits on its ground for the other to come (-1: none); the computer's plan prefers a hill then (BattleSetup.holder).
 var holder := -1
-## Siege (see BattleSetup.add_city); kind is "field" without one. The gate is a structure on the defender's side: it is
-## in `units` (last of the starting ones) but in no count, group, grid or result. Its cells block until it dies or the
+## Siege (see BattleSetup.add_city); kind is "field" without one. A gate is a structure on the defender's side: it is
+## in `units` (after the starting ones) but in no count, group, grid or result. Its cells block until it dies or the
 ## attacker's climbers open it (_open_gate): either way it is `dead` for every rule from then on.
 var kind := "field"
 var defender := -1
 var defender_kind := "" # the defender's faction kind (BattleSetup.defender_kind): its building set built the city
-var gate: SimUnit # null without walls
-var gate_opened := false # opened from inside by the attacker's climbers (not broken): drawn open, keeps its hit points
-var gate_rect := Rect2()
-var keep := { } # {pos, r}: the yard in front of the keep
+var gates: Array[SimUnit] = [] # the main gate first; empty without walls
+var gate_rects: Array[Rect2] = [] # their blocks, same order
+var gate_opened := PackedByteArray() # per gate, 1 when the attacker's climbers opened it from inside (not broken): drawn open, keeps its hit points
+var gate: SimUnit: # the main gate, null without walls
+	get:
+		return null if gates.is_empty() else gates[0]
+var gate_rect: Rect2: # its block
+	get:
+		return Rect2() if gate_rects.is_empty() else gate_rects[0]
+var keep := { } # {pos, r}: the main square
 var inner := Rect2() # the ground inside the walls
 var keep_hold := 0.0 # seconds that attackers of one side alone have stood in the keep's yard
 var keep_taken_by := -1
@@ -107,7 +115,7 @@ var section_rects: Array[Rect2] = []
 var breaches: Array[Rect2] = []
 ## Per ladder of ladder_spots, 1 once a breach took it down (_breach): nobody climbs it, the view hides it.
 var ladder_down := PackedByteArray()
-## The besieger's ladders (BattleSetup.ladders): the first of the setup's ladder spots, on the wall's outer face. See
+## The besieger's ladders (BattleSetup.ladders), on the wall's outer face: at the setup's ladder places nearest his climbers (_place_ladders). See
 ## GameData.CLIMB_TIME for the rules.
 var ladder_spots := PackedVector2Array()
 ## Stair doors (BattleSetup.stair_spots): ground spots just inside the wall, where troops go up to the wall-top and come
@@ -199,11 +207,13 @@ var _ter_edge: Array[PackedFloat32Array] = [] # TerrainShape.outline of each
 var _ter_kind := PackedStringArray()
 var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array of regiments (pop_back order)}
 var _nav_own: NavGrid # the defender's grid while its gate stands: every block but the gate; null otherwise
-var _out := Vector2.ZERO # with a gate: the wall's outward normal, towards the besiegers (Phase B walls run north-south)
+var _ladder_places := PackedVector2Array() # every place a ladder can stand
+var _ladder_count := 0
+var _redeployed := false # a person's besieger moved troops before the first step: the computer's garrison takes its posts anew
 var _ladder_load := PackedInt32Array() # per ladder, units on it now
 var _ladder_want := PackedInt32Array() # per ladder, charging units on their way to its foot (SimUnit.ladder)
 var _ladder_of := { } # climbing unit id to its ladder
-var _open_hold := 0.0 # seconds the attacker's climbers have stood unopposed at the inner gate point (_gate_phase)
+var _open_hold := PackedFloat32Array() # per gate, seconds the attacker's climbers have stood unopposed at its inner point (_gate_phase)
 var _top_only := false # set while a wall-top melee unit searches: _scan skips units on the ground
 var _plain := false # set by _nearest_foe: _nearest does not prefer ranged foes for cavalry
 var _band_men := { } # band_key to the ids of its living men, filed by _aim each think cycle while a band charges or one is `_marked`
@@ -222,10 +232,10 @@ func _init(setup: BattleSetup) -> void:
 		nav = NavGrid.new(arena)
 		for b: Dictionary in setup.blocks:
 			nav.set_blocked(b.rect, true)
-		if not setup.gate.is_empty() and setup.gate.hp > 0.0:
+		if setup.gates.any(func(g: Dictionary) -> bool: return g.hp > 0.0):
 			_nav_own = NavGrid.new(arena)
 			for b: Dictionary in setup.blocks:
-				if b.rect != setup.gate.rect:
+				if b.piece != "gate":
 					_nav_own.set_blocked(b.rect, true)
 	_tw = int(arena.size.x / TARGET_CELL) + 1 # positions stay inside the arena, so every cell index fits
 	_th = int(arena.size.y / TARGET_CELL) + 1
@@ -287,15 +297,18 @@ func _init(setup: BattleSetup) -> void:
 		_place(i, field, at)
 		ats.append(at)
 	keep = setup.keep
-	if not setup.gate.is_empty():
-		gate_rect = setup.gate.rect
-		gate = spawn("gate", defender, gate_rect.get_center())
-		gate.hp = setup.gate.hp * GameData.GATE_HP_SCALE # the battle pace; r.gate_hp scales it back to the campaign's
-		gate.max_hp = setup.gate.get("max_hp", setup.gate.hp) * GameData.GATE_HP_SCALE
-		if gate.hp <= 0.0: # broken in an earlier battle: starts dead, cells open, no gate_break event
-			gate.dead = true
-			_dead[gate.id] = 1
-			nav.set_blocked(gate_rect, false)
+	for d: Dictionary in setup.gates:
+		var g := spawn("gate", defender, d.rect.get_center())
+		g.hp = d.hp * GameData.GATE_HP_SCALE # the battle pace; r.gate_hp scales it back to the campaign's
+		g.max_hp = d.max_hp * GameData.GATE_HP_SCALE
+		if g.hp <= 0.0: # broken in an earlier battle: starts dead, cells open, no gate_break event
+			g.dead = true
+			_dead[g.id] = 1
+			nav.set_blocked(d.rect, false)
+		gates.append(g)
+		gate_rects.append(d.rect)
+	gate_opened.resize(gates.size())
+	_open_hold.resize(gates.size())
 	for p in setup.towers:
 		var t := spawn("tower", defender, p)
 		t.hp = setup.tower_hp * GameData.GATE_HP_SCALE * _size # as the gate's (scaled by the caller); a mangonel's blow scales too
@@ -307,17 +320,19 @@ func _init(setup: BattleSetup) -> void:
 		w.max_hp = w.hp
 		sections.append(w)
 		section_rects.append(r)
-	ladder_spots = setup.ladder_spots.slice(0, mini(setup.ladders, setup.ladder_spots.size()))
-	ladder_down.resize(ladder_spots.size())
 	doors = setup.stair_spots
-	if gate != null:
-		_out = Vector2(signf(gate_rect.get_center().x - keep.pos.x), 0.0)
-	if not ladder_spots.is_empty():
-		_ladder_load.resize(ladder_spots.size())
-		_ladder_load.fill(0)
-		_ladder_want.resize(ladder_spots.size())
-		_ladder_want.fill(0)
+	_ladder_places = setup.ladder_spots
+	_ladder_count = mini(setup.ladders, setup.ladder_spots.size())
+	ladder_down.resize(_ladder_count)
+	_ladder_load.resize(_ladder_count)
+	_ladder_want.resize(_ladder_count)
 	if kind == "siege" and defender >= 0:
+		if setup.fronts:
+			for i in sides.size():
+				if i != defender and sides[i].controller == "ai":
+					SideAI.deploy_siege(self, i)
+			_redeployed = false
+		_place_ladders()
 		_take_posts()
 	for w: Dictionary in setup.waves: # a regiment at a time, the last first (pop_back), spread over WAVE_TIME
 		var regs := BattleSetup.regiments_of(w)
@@ -347,6 +362,10 @@ func _notification(what: int) -> void:
 
 func step() -> void:
 	events.clear()
+	if _redeployed: # only before the first step (deploy_line)
+		_redeployed = false
+		if sides[defender].controller == "ai":
+			_take_posts()
 	_fx_step()
 	_spawn_waves()
 	_spawn_summons()
@@ -372,8 +391,9 @@ func step() -> void:
 			_update_tower(t)
 	if not keep.is_empty() and keep_taken_by < 0:
 		_keep_phase()
-	if gate != null and not gate.dead:
-		_gate_phase()
+	for k in gates.size():
+		if not gates[k].dead:
+			_gate_phase(k)
 	if _summoned_alive > 0:
 		_vanish_summons()
 	if morale_on and _step_index % THINK_EVERY == THINK_EVERY - 1: # every man has thought once since the last (phase E Task 5)
@@ -534,10 +554,11 @@ func order_units(
 	if order == Order.HOLD:
 		var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
 		p = point.clamp(arena.position + m, arena.end - m)
-		if side == defender and gate != null and not gate.dead and gate_rect.has_point(p):
+		var in_gate := gate_at(p)
+		if side == defender and in_gate >= 0 and not gates[in_gate].dead:
 			# the standing gate's cells are open ground to its own side, but a band held there cannot be hit by
 			# melee or flat fire: hold just inside the town instead
-			p = nav.nearest_free(gate_inside(GATE_HOLD_OFF))
+			p = nav.nearest_free(gate_inside(GATE_HOLD_OFF, in_gate))
 		elif river.has_area() and nav.is_blocked(p): # in the water: on the nearest bank
 			p = nav.nearest_free(p)
 		var t := nearest_enemy(side, p) if facing == Vector2.ZERO else null
@@ -1598,15 +1619,17 @@ func nav_for(side: int) -> NavGrid:
 	return _nav_own if side == defender and _nav_own != null else nav
 
 
-## True once the attacker's climbers opened the gate, or while it stands and a living defender on the ground is within
+## True once the attacker's climbers opened gate `k`, or while it stands and a living defender on the ground is within
 ## GATE_OPEN_R of its centre. For the view only (the gate is drawn open); no rule reads it. ponytail: scans every unit,
 ## the crowd grid if a frame ever feels it.
-func gate_open() -> bool:
-	if gate_opened:
-		return true
-	if gate == null or gate.dead:
+func gate_open(k := 0) -> bool:
+	if k >= gates.size():
 		return false
-	var c := gate_rect.get_center()
+	if gate_opened[k] == 1:
+		return true
+	if gates[k].dead:
+		return false
+	var c := gate_rects[k].get_center()
 	var r2 := GameData.GATE_OPEN_R * GameData.GATE_OPEN_R
 	for u in units:
 		if (
@@ -1617,13 +1640,33 @@ func gate_open() -> bool:
 	return false
 
 
-## `d` metres outside the gate, away from the keep (see gate_inside).
-func gate_outside(d: float) -> Vector2:
-	if gate == null:
+## The gate whose block holds `p`, -1 for none.
+func gate_at(p: Vector2) -> int:
+	for k in gate_rects.size():
+		if gate_rects[k].has_point(p):
+			return k
+	return -1
+
+
+## The standing gate nearest `p`, -1 when none stands.
+func gate_near(p: Vector2) -> int:
+	var best := -1
+	for k in gates.size():
+		if not gates[k].dead and (best < 0 or p.distance_squared_to(gates[k].pos) < p.distance_squared_to(gates[best].pos)):
+			best = k
+	return best
+
+
+## The way out over the wall at `p` (the side of the town it is at); zero without walls.
+func out_at(p: Vector2) -> Vector2:
+	return Vector2.ZERO if gates.is_empty() else CityLayouts.OUT[CityLayouts.side_at(inner, p)]
+
+
+## `d` metres outside gate `k`; the main square when the town has no gate.
+func gate_outside(d: float, k := 0) -> Vector2:
+	if k >= gates.size():
 		return keep.get("pos", arena.get_center())
-	var c := gate_rect.get_center()
-	var n := (c - gate_inside(0.0)).normalized()
-	return c + n * (d + gate_rect.size.x * 0.5)
+	return gates[k].pos + out_at(gates[k].pos) * (d + CityLayouts.WALL_T * 0.5)
 
 
 func result() -> BattleResult:
@@ -1635,8 +1678,10 @@ func result() -> BattleResult:
 		r.losses.append({ })
 		r.regiment_losses.append({ })
 		r.raised.append(0)
-	if gate != null:
-		r.gate_hp = maxf(gate.hp, 0.0) / GameData.GATE_HP_SCALE # 0 once broken; an opened gate was not; campaign units
+	if not gates.is_empty(): # the campaign keeps one number for a town's gates: their mean (0 for a broken one, an opened one was not)
+		r.gate_hp = 0.0
+		for g in gates:
+			r.gate_hp += maxf(g.hp, 0.0) / GameData.GATE_HP_SCALE / gates.size()
 	for u in units:
 		if u.structure or u.summoned: # summoned troops are never a loss and never join an army (phase 7 Ruling 1b)
 			continue
@@ -1810,8 +1855,8 @@ func _update(u: SimUnit) -> void:
 ## A unit on a ladder climbs; a shooter on a wall shoots from its place and walks only to a new one (or a stair door);
 ## a melee unit on the wall-top walks it (_walk_wall).
 func _update_up(u: SimUnit, t: SimUnit) -> void:
-	if t == null and u.side == defender and u.mode != Mode.HERO and _out != Vector2.ZERO:
-		u.facing = _out # no foe: he looks out over the wall (a walk turns him, _walk_wall)
+	if t == null and u.side == defender and u.mode != Mode.HERO and not gates.is_empty():
+		u.facing = out_at(u.pos) # no foe: he looks out over the wall (a walk turns him, _walk_wall)
 	if _wall[u.id] == 2:
 		_climb_step(u)
 	elif not u.ranged or u.mode == Mode.HERO: # the Captain's long reach counts as ranged, but the person walks him
@@ -1843,7 +1888,7 @@ func _walk_wall(u: SimUnit, t: SimUnit) -> void:
 	elif t != null:
 		var dist := u.pos.distance_to(t.pos)
 		if dist > _reach[u.id] * STOP_AT:
-			vel = u.pos.direction_to(t.pos) * speed
+			vel = u.pos.direction_to(_wall_way(u.pos, t.pos)) * speed
 		if (
 			u.cooldown <= 0.0 and dist <= _reach[u.id] + t.radius
 			and t.climb <= GameData.CLIMB_EXPOSED
@@ -1852,7 +1897,7 @@ func _walk_wall(u: SimUnit, t: SimUnit) -> void:
 	else:
 		var d := u.pos.distance_to(u.slot)
 		if d > GameData.SLOT_TOLERANCE:
-			vel = u.pos.direction_to(u.slot) * minf(speed, d / STEP)
+			vel = u.pos.direction_to(_wall_way(u.pos, u.slot)) * minf(speed, d / STEP)
 	if vel != Vector2.ZERO:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
@@ -1861,9 +1906,54 @@ func _walk_wall(u: SimUnit, t: SimUnit) -> void:
 	var mv := (vel + _push[u.id] * PUSH) * STEP
 	_moved2 = maxf(_moved2, mv.length_squared())
 	var before := u.pos # the ground it really covered this step, for the charge impact (phase E Ruling 7)
-	u.pos = (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
+	u.pos = _on_wall_top((u.pos + mv).clamp(_lo[u.id], _hi[u.id]), u.radius)
 	_pos[u.id] = u.pos
 	u.speed_now = before.distance_to(u.pos) / STEP
+
+
+## The next point on the way along the wall-top from `from` to `to`: `to` itself on the same side of the town, else the corner
+## on the shorter way round.
+func _wall_way(from: Vector2, to: Vector2) -> Vector2:
+	var mid := inner.grow(CityLayouts.WALL_T * 0.5) # the middle line of the wall
+	var a := CityLayouts.side_at(inner, from)
+	var b := CityLayouts.side_at(inner, to)
+	if a == b:
+		return to
+	var corners: Array[Vector2] = [Vector2(mid.position.x, mid.end.y), mid.position, Vector2(mid.end.x, mid.position.y), mid.end] # corner k: where side k begins, clockwise
+	var total := 2.0 * (mid.size.x + mid.size.y)
+	var ahead := fposmod(_round(corners, b, to) - _round(corners, a, from), total)
+	var clockwise := ahead <= total * 0.5
+	var next := corners[(a + 1) % 4 if clockwise else a]
+	if from.distance_to(next) > CityLayouts.WALL_T * 0.25:
+		return next
+	a = (a + (1 if clockwise else 3)) % 4 # he stands in the corner: on along the next side
+	return to if a == b else corners[(a + 1) % 4 if clockwise else a]
+
+
+## How far round the wall, clockwise from corner 0, `p` on side `s` is.
+func _round(corners: Array[Vector2], s: int, p: Vector2) -> float:
+	var d := 0.0
+	for k in s:
+		d += corners[k].distance_to(corners[k + 1])
+	return d + (p - corners[s]).dot(corners[s].direction_to(corners[(s + 1) % 4]))
+
+
+## `p` moved off the town side of the wall-top onto it, `r` metres in from its inner face.
+func _on_wall_top(p: Vector2, r: float) -> Vector2:
+	var hole := inner.grow(r)
+	return _out_of(hole, p) if hole.has_point(p) else p
+
+
+## The point on the nearest edge of `hole` to `p` inside it.
+static func _out_of(hole: Rect2, p: Vector2) -> Vector2:
+	match CityLayouts.side_at(hole, p):
+		CityLayouts.WEST:
+			return Vector2(hole.position.x, p.y)
+		CityLayouts.EAST:
+			return Vector2(hole.end.x, p.y)
+		CityLayouts.NORTH:
+			return Vector2(p.x, hole.position.y)
+	return Vector2(p.x, hole.end.y)
 
 
 ## A tower shoots the nearest enemy within reach of its centre; it never moves and only a mangonel hits it (_engine_mark).
@@ -1994,8 +2084,8 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			impact = imp,
 		}
 	)
-	if t == gate:
-		events.append({ kind = "gate_hit", attacker = u.id })
+	if t.key == "gate":
+		events.append({ kind = "gate_hit", attacker = u.id, id = t.id })
 	t.hp -= dmg
 	if t.hp <= 0.0:
 		_die(t)
@@ -2112,8 +2202,8 @@ func _die(t: SimUnit) -> void:
 	if _wall[t.id] == 2: # fell off its ladder: room for the next climber
 		_ladder_load[_ladder_of[t.id]] -= 1
 		_ladder_of.erase(t.id)
-	if t == gate:
-		_open_gate("gate_break")
+	if t.key == "gate":
+		_open_gate(gates.find(t), "gate_break")
 	elif t.key == "section":
 		_breach(t)
 	elif t.structure:
@@ -2122,15 +2212,16 @@ func _die(t: SimUnit) -> void:
 		_raise_fallen(t) # phase 8 Part 2: a raiser of either side near the spot may bring him back
 
 
-## The way through the gate is open for good, to everyone on one grid: battered down ("gate_break", from _die) or opened
+## The way through gate `k` is open for good to everyone: battered down ("gate_break", from _die) or opened
 ## from inside by the attacker's climbers ("gate_opened", from _gate_phase). The gate is dead for every rule after.
-func _open_gate(cause: String) -> void:
-	gate.dead = true
-	_dead[gate.id] = 1
+func _open_gate(k: int, cause: String) -> void:
+	gates[k].dead = true
+	_dead[gates[k].id] = 1
 	_columns_charge()
-	nav.set_blocked(gate_rect, false)
-	_nav_own = null
-	events.append({ kind = cause })
+	nav.set_blocked(gate_rects[k], false)
+	if gates.all(func(g: SimUnit) -> bool: return g.dead):
+		_nav_own = null # one grid for all again
+	events.append({ kind = cause, id = gates[k].id })
 
 
 ## The ladder columns charge through the way that just opened; nobody waiting at a foot climbs any more (_think).
@@ -2145,12 +2236,15 @@ func _columns_charge() -> void:
 ## True when `p` is in a siege's town: inside the walls, in the gateway or in a breach. Men there stand loose (phase E,
 ## Formations.in_ranks).
 func in_town(p: Vector2) -> bool:
-	return kind == "siege" and (inner.has_point(p) or gate_rect.has_point(p) or (not breaches.is_empty() and _in_breach(p)))
+	return kind == "siege" and (inner.has_point(p) or gate_at(p) >= 0 or (not breaches.is_empty() and _in_breach(p)))
 
 
-## True while the town is shut: its gate stands and no wall section is broken. Without walls false.
+## True while the town is shut: every gate stands and no wall section is broken. Without walls false.
 func town_shut() -> bool:
-	return gate != null and not gate.dead and breaches.is_empty()
+	for g in gates:
+		if g.dead:
+			return false
+	return breaches.is_empty() and not gates.is_empty()
 
 
 ## Wall section `w` broke (phase 7 Task 14b): a breach, open ground to everyone as an open gate. Its cells open on both
@@ -2164,7 +2258,7 @@ func _breach(w: SimUnit) -> void:
 	if _nav_own != null:
 		_nav_own.set_blocked(r, false)
 	for k in ladder_spots.size():
-		if ladder_down[k] == 0 and ladder_spots[k].y >= r.position.y and ladder_spots[k].y <= r.end.y:
+		if ladder_down[k] == 0 and r.grow(0.1).has_point(ladder_spots[k]):
 			ladder_down[k] = 1
 	for u in units:
 		if u.dead:
@@ -2480,13 +2574,32 @@ func _flee_field(u: SimUnit) -> void:
 	events.append({ kind = "fled", id = u.id })
 
 
-## `d` metres inside the gate, on the keep's side of it (the wall always runs north-south, so the gate opens east or west;
-## it is WALL_T deep along x and wider than that along y); the gate's own centre when the city has none.
-func gate_inside(d: float) -> Vector2:
-	if gate == null:
+## `d` metres inside gate `k`; the main square when the town has no gate.
+func gate_inside(d: float, k := 0) -> Vector2:
+	if k >= gates.size():
 		return keep.get("pos", arena.get_center())
-	var c := gate_rect.get_center()
-	return c + Vector2(signf(keep.pos.x - c.x), 0.0) * (d + gate_rect.size.x * 0.5)
+	return gates[k].pos - out_at(gates[k].pos) * (d + CityLayouts.WALL_T * 0.5)
+
+
+## Before the first step: the ladders stand where the besieger's climbers are: each side of the town gets its share by the
+## climbers before it, at that side's places nearest its gate first.
+func _place_ladders() -> void:
+	var men := PackedInt32Array([0, 0, 0, 0])
+	for u in units:
+		if u.side != defender and not u.dead and u.cls in GameData.CLIMB_GROUPS and not u.no_climb:
+			men[CityLayouts.side_at(inner, u.pos)] += 1
+	var free := [[], [], [], []] # per side of the town, its places
+	for p in _ladder_places:
+		free[CityLayouts.side_at(inner, p)].append(p)
+	var given := PackedInt32Array([0, 0, 0, 0])
+	ladder_spots = PackedVector2Array()
+	while ladder_spots.size() < _ladder_count:
+		var best := -1
+		for s in 4:
+			if not free[s].is_empty() and (best < 0 or men[s] * (given[best] + 1) > men[best] * (given[s] + 1)):
+				best = s
+		given[best] += 1
+		ladder_spots.append(free[best].pop_front())
 
 
 ## Siege, at the start: the defender's groups take GameData.DEFAULT_POSTS. Units of a WALL_GROUPS group posted on
@@ -2494,6 +2607,10 @@ func gate_inside(d: float) -> Vector2:
 ## posted on the walls, take the gate post. The gate post holds just inside the gate (the keep's yard without one), the
 ## keep post holds the keep's yard. A person's defender moves them with deploy_line before the first step.
 func _take_posts() -> void:
+	for u in units: # taken anew (_redeployed)
+		if u.side == defender and u.on_wall:
+			_take_off_wall(u)
+	tower_spots = PackedVector2Array()
 	wall_spots = _wall_spots()
 	for b: Dictionary in blocks:
 		if b.piece == "tower":
@@ -2532,8 +2649,9 @@ func _take_posts() -> void:
 		else:
 			at_gate.append(u.id)
 	_wall_bands(defender, up)
-	order_units(defender, at_gate, Order.HOLD, gate_inside(SideAI.GATE_INFANTRY))
 	order_units(defender, at_keep, Order.HOLD, keep.pos)
+	if gates.size() < 2 or not SideAI.garrison_posts(self, defender, at_gate): # several gates: the regiments share them
+		order_units(defender, at_gate, Order.HOLD, gate_inside(SideAI.GATE_INFANTRY))
 
 
 ## Per class of GameData.LADDER_GUARDS, the wall places its guards take: for each ladder in turn, that many of the
@@ -2565,11 +2683,11 @@ func _guard_spots() -> Dictionary:
 ## Where ladder `k` stands on the ground (GameData.LADDER_FOOT out from the wall) and where it reaches the wall-top
 ## (the wall's middle line).
 func _foot(k: int) -> Vector2:
-	return ladder_spots[k] + _out * GameData.LADDER_FOOT
+	return ladder_spots[k] + out_at(ladder_spots[k]) * GameData.LADDER_FOOT
 
 
 func _top(k: int) -> Vector2:
-	return Vector2(gate_rect.get_center().x, ladder_spots[k].y)
+	return ladder_spots[k] - out_at(ladder_spots[k]) * CityLayouts.WALL_T * 0.5
 
 
 ## The ladder a stuck melee unit of a besieger (its target walled off, or none) goes to: the nearest with a free place
@@ -2588,7 +2706,8 @@ func _ladder_for(u: SimUnit) -> int:
 		if _ladder_load[k] + _ladder_want[k] < GameData.LADDER_CLIMBERS and ladder_down[k] == 0 and d < bd:
 			best = k
 			bd = d
-	if gate != null and not gate.dead and u.pos.distance_squared_to(gate_outside(0.0)) < bd:
+	var g := gate_near(u.pos)
+	if g >= 0 and u.pos.distance_squared_to(gate_outside(0.0, g)) < bd:
 		return -1
 	return best
 
@@ -2668,7 +2787,14 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	for k in n:
 		want += by[k].size()
 	want = SideAI.column_men(n, want)
+	var ways := PackedByteArray([0, 0, 0, 0]) # per side of the town, 1 with a ladder up or a gate: its men go in there
+	for g in gates:
+		ways[CityLayouts.side_at(inner, g.pos)] = 1
 	for k in n:
+		if ladder_down[k] == 0:
+			ways[CityLayouts.side_at(inner, ladder_spots[k])] = 1
+	for k in n:
+		var at := CityLayouts.side_at(inner, ladder_spots[k])
 		var cap := want / n + (1 if k < want % n else 0)
 		var foot := _foot(k)
 		var col: Array[int] = by[k]
@@ -2689,12 +2815,15 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 			# so the first of equal distances is the lowest id
 			var d := PackedFloat32Array()
 			for id in free:
-				d.append(units[id].pos.distance_squared_to(foot))
+				var s := CityLayouts.side_at(inner, units[id].pos)
+				d.append(units[id].pos.distance_squared_to(foot) if s == at or ways[s] == 0 else INF)
 			for i in mini(cap - col.size(), free.size()):
 				var best := 0
 				for j in range(1, d.size()):
 					if d[j] < d[best]:
 						best = j
+				if d[best] == INF: # the others have a way in on their own side
+					break
 				col.append(free[best])
 				free.remove_at(best)
 				d.remove_at(best)
@@ -2744,11 +2873,11 @@ func _climb_step(u: SimUnit) -> void:
 
 func _climb_place(u: SimUnit) -> void:
 	var k: int = _ladder_of[u.id]
-	var p := ladder_spots[k] + _out * (u.radius
-	+ GameData.LADDER_FOOT * u.climb / GameData.CLIMB_TIME)
+	var out := out_at(ladder_spots[k])
+	var p := ladder_spots[k] + out * (u.radius + GameData.LADDER_FOOT * u.climb / GameData.CLIMB_TIME)
 	_moved2 = maxf(_moved2, u.pos.distance_squared_to(p))
 	u.pos = p
-	u.facing = -_out
+	u.facing = -out
 	_pos[u.id] = p
 
 
@@ -2863,7 +2992,7 @@ func _door_free(k: int, side: int, on_wall := false) -> bool:
 
 ## Where door `k`'s stairs come out on the wall-top: at its town side, behind the ranks.
 func _door_top(k: int) -> Vector2:
-	return Vector2(gate_rect.get_center().x, doors[k].y) - _out * GameData.WALL_RANK_GAP
+	return doors[k] + out_at(doors[k]) * (CityLayouts.DOOR_IN + CityLayouts.WALL_T * 0.5 - GameData.WALL_RANK_GAP)
 
 
 ## `u` on the wall-top heads down: it walks to the top of the nearest clear door (_door_for) and, there with the door
@@ -2967,19 +3096,18 @@ func _stair_end(u: SimUnit) -> void:
 
 
 ## Where `side` may deploy: in a field battle the strip DEPLOY_DEPTH deep (east-west) across the whole arena, centred
-## on the side's start; in a siege the defender's is `inner`, an attacker's the ground west of the wall line less
-## DEPLOY_WALL_GAP. Always cut to the arena.
+## on the side's start; in a siege the defender's is `inner`, an attacker's the whole arena but deploy_hole. Always cut to the arena.
 func deploy_zone(side: int) -> Rect2:
 	if kind == "siege" and defender >= 0:
-		if side == defender:
-			return inner
-		var x := inner.position.x
-		for b: Dictionary in blocks:
-			if b.piece in ["wall", "gate", "tower"]:
-				x = minf(x, b.rect.position.x)
-		var w := maxf(x - GameData.DEPLOY_WALL_GAP - arena.position.x, 0.0)
-		return Rect2(arena.position, Vector2(w, arena.size.y))
+		return inner if side == defender else arena
 	return BattleSetup.field_zone(arena, sides[side].start)
+
+
+## The town and DEPLOY_WALL_GAP metres round it, where no besieger may deploy; empty for anyone else.
+func deploy_hole(side: int) -> Rect2:
+	if kind != "siege" or defender < 0 or side == defender:
+		return Rect2()
+	return inner.grow(GameData.DEPLOY_WALL_GAP + (0.0 if gates.is_empty() else CityLayouts.TOWER_SIZE))
 
 
 ## Before the first step: the whole bands of `side`'s units `ids` (living, of a class group; units on a wall come down
@@ -3013,6 +3141,9 @@ func deploy_line(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 		own = _deploy_on_wall(own, a, b)
 	if not own.is_empty():
 		_deploy_ground(side, own, a, b)
+	if kind == "siege" and side != defender and defender >= 0:
+		_place_ladders()
+		_redeployed = true
 	return true
 
 
@@ -3036,7 +3167,7 @@ func deploy_shape(side: int, ids: Array[int], shape: String) -> bool:
 
 ## Before the first step: band `b` of `side` stands at its goal at once, its ground men in ranks in id order, or as a
 ## block there when they stand loose (in a town), kept in `zone` and on free ground.
-func _deploy_band(side: int, b: int, zone: Rect2) -> void:
+func _deploy_band(side: int, b: int, zone: Rect2, taken := { }) -> void:
 	var band: Dictionary = sides[side].bands[b]
 	band.anchor = band.goal
 	band.facing = band.goal_facing
@@ -3047,18 +3178,53 @@ func _deploy_band(side: int, b: int, zone: Rect2) -> void:
 	Formations.form(self, sides[side], b, list) # loose men (in a town) get a block at the goal
 	if not band.ranks.is_empty():
 		Formations.rank_slots(self, sides[side], b)
+	var hole := deploy_hole(side)
+	var moved: Array[SimUnit] = []
 	for u: SimUnit in list:
-		if not u.on_wall:
-			_teleport(u, _deploy_point(u.slot, zone))
-			u.facing = band.facing
+		if u.on_wall:
+			continue
+		u.facing = band.facing
+		var p := _deploy_point(u.slot, zone, hole)
+		if p.distance_squared_to(u.slot) > 0.01 or not _clear_of(taken, p, DEPLOY_NEAR):
+			moved.append(u)
+		else:
+			_teleport(u, p)
+			taken.get_or_add(Vector2i(p.floor()), []).append(p)
+	for u in moved: # his place is in a house, out of the zone or taken
+		var p := _deploy_point(u.slot, zone, hole)
+		var at := p
+		var ring := 0
+		while not _clear_of(taken, at, DEPLOY_NEAR) and ring < DEPLOY_RINGS:
+			ring += 1
+			var best := INF
+			for x in range(-ring, ring + 1):
+				for y in [-ring, ring] if absi(x) < ring else range(-ring, ring + 1):
+					var q: Vector2 = p + Vector2(x, y) * SPACING
+					var d := q.distance_squared_to(p)
+					if d < best and zone.has_point(q) and not hole.has_point(q) and (nav == null or not nav.is_blocked(q)) and _clear_of(taken, q, DEPLOY_NEAR):
+						best = d
+						at = q
+		_teleport(u, at)
+		taken.get_or_add(Vector2i(at.floor()), []).append(at)
+
+
+## No man in `taken` (1 m squares to places) stands within `r` (1 m at most) of `p`.
+func _clear_of(taken: Dictionary, p: Vector2, r: float) -> bool:
+	var c := Vector2i(p.floor())
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for q: Vector2 in taken.get(c + Vector2i(x, y), []):
+				if q.distance_squared_to(p) < r * r:
+					return false
+	return true
 
 
 ## The ground a gate, tower or wall section `t` stands on (no area for null).
 func block_of(t: SimUnit) -> Rect2:
 	if t == null:
 		return Rect2()
-	if t == gate:
-		return gate_rect
+	if t in gates:
+		return gate_rects[gates.find(t)]
 	if t in sections:
 		return section_rects[sections.find(t)]
 	for b: Dictionary in blocks:
@@ -3149,21 +3315,22 @@ func _free_places(n: int, a: Vector2, b: Vector2, skip: Array[int]) -> Array[Vec
 ## deploy_line).
 func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
 	var zone := deploy_zone(side)
-	a = _deploy_point(a, zone)
-	b = _deploy_point(b, zone)
+	var hole := deploy_hole(side)
+	a = _deploy_point(a, zone, hole)
+	b = _deploy_point(b, zone, hole)
 	var mid := (a + b) / 2.0
 	var width := floori(a.distance_to(b) / SPACING) # 0 for a point: each band keeps its width
 	var f := line_facing(side, a, b)
 	# The ranks stand FORMATION_ROW apart behind the line: widen it until ceil(n / width) ranks fit the zone.
-	# ponytail: ceiling = one block's depth; class offsets and a zone narrower than the widened line are not counted
-	# (the clamp below then stacks the overflow at the edge). Upgrade: free-cell fill.
+	# (one block's depth; class offsets and a zone narrower than the widened line are not counted: the men too many, and
+	# those whose place a house takes, go to the nearest free spots, _deploy_band.)
 	# PLAY-10: a line dragged against the back of the zone moves forward until its ranks fit, instead of the overflow
 	# ranks being clamped onto the edge and stacked.
 	var rows := ceili(ids.size() / float(width)) if width > 0 else 1
 	var deficit := (rows - 1) * GameData.FORMATION_ROW - _depth_behind(mid, f, zone)
 	if deficit > 0.0 and deficit <= _depth_behind(mid, -f, zone): # only when the ranks then fit; a zone too shallow keeps the widening below
-		a = _deploy_point(a + f * deficit, zone)
-		b = _deploy_point(b + f * deficit, zone)
+		a = _deploy_point(a + f * deficit, zone, hole)
+		b = _deploy_point(b + f * deficit, zone, hole)
 		mid = (a + b) / 2.0
 	var ranks := maxi(floori(_depth_behind(mid, f, zone) / GameData.FORMATION_ROW) + 1, 1)
 	var need := ceili(ids.size() / float(ranks))
@@ -3184,8 +3351,9 @@ func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
 			wider = true
 	if wider:
 		Formations.lay_bands(self, sides[side], bs, men, mid, f)
+	var taken := { } # 1 m squares to the men deployed there
 	for bid in bs:
-		_deploy_band(side, bid, zone)
+		_deploy_band(side, bid, zone, taken)
 
 
 ## The way a line from `a` to `b` of `side` faces: away from the line, towards the nearest enemy; a point faces the
@@ -3217,9 +3385,11 @@ func _depth_behind(p: Vector2, f: Vector2, zone: Rect2) -> float:
 	return maxf(d, 0.0)
 
 
-## `p` inside `zone` and on free ground (`nav`, not nav_for: nobody starts in the gateway).
-func _deploy_point(p: Vector2, zone: Rect2) -> Vector2:
+## `p` inside `zone`, outside `hole` and on free ground (`nav`, not nav_for: nobody starts in the gateway).
+func _deploy_point(p: Vector2, zone: Rect2, hole := Rect2()) -> Vector2:
 	p = p.clamp(zone.position, zone.end)
+	if hole.has_point(p):
+		p = _out_of(hole, p)
 	if nav != null and nav.is_blocked(p):
 		p = nav.nearest_free(p)
 	return p
@@ -3263,16 +3433,16 @@ func _put_on_wall(u: SimUnit, p: Vector2) -> void:
 	_wall_bounds(u)
 
 
-## A unit walks the wall-top: its centre stays between the wall's faces (the gate's x, the wall runs north-south), or
-## as far out as its place on a tower.
+## A unit walks the wall-top: its centre stays inside the wall's outer face, or as far out as its place on a tower (and off the
+## town side: _on_wall_top).
 func _wall_bounds(u: SimUnit) -> void:
-	_lo[u.id] = Vector2(minf(gate_rect.position.x + u.radius, u.slot.x), arena.position.y + u.radius)
-	_hi[u.id] = Vector2(maxf(gate_rect.end.x - u.radius, u.slot.x), arena.end.y - u.radius)
+	var top := inner.grow(CityLayouts.WALL_T - u.radius).expand(u.slot)
+	_lo[u.id] = top.position
+	_hi[u.id] = top.end
 
 
 ## Places along every wall block, WALL_SPACING apart, in GameData.WALL_RANKS lines side by side across its thickness
-## (a place nearer than that to one already taken, where two walls meet, or inside a tower's block, is left out),
-## sorted by distance to the gate's centre (the keep without a gate).
+## (a place inside a tower's block is left out), sorted by distance to the nearest gate.
 func _wall_spots() -> PackedVector2Array:
 	var spots: Array[Vector2] = []
 	var tower_rects: Array[Rect2] = []
@@ -3285,7 +3455,7 @@ func _wall_spots() -> PackedVector2Array:
 		var r: Rect2 = b.rect
 		var along := Vector2.RIGHT if r.size.x >= r.size.y else Vector2.DOWN
 		var across := along.orthogonal()
-		if across.dot(_out) < 0.0: # towards the besiegers
+		if across.dot(out_at(r.get_center())) < 0.0: # towards the besiegers
 			across = -across
 		var length := maxf(r.size.x, r.size.y)
 		var thick := minf(r.size.x, r.size.y)
@@ -3299,15 +3469,17 @@ func _wall_spots() -> PackedVector2Array:
 					func(tr: Rect2) -> bool:
 						return tr.has_point(p),
 				)
-				for q in spots:
-					free = free and q.distance_to(p) >= GameData.WALL_SPACING * 0.9
 				if free:
 					spots.append(p)
-	var c: Vector2 = gate_rect.get_center() if gate != null else keep.get("pos", arena.get_center())
+	var far := { } # place to its distance from the nearest gate
+	for p in spots:
+		far[p] = INF
+		for r in gate_rects:
+			far[p] = minf(far[p], p.distance_squared_to(r.get_center()))
 	spots.sort_custom(
 		func(a: Vector2, b: Vector2) -> bool:
-			var da := a.distance_squared_to(c)
-			var db := b.distance_squared_to(c)
+			var da: float = far[a]
+			var db: float = far[b]
 			return da < db or (da == db and (a.y < b.y or (a.y == b.y and a.x < b.x))),
 	)
 	return PackedVector2Array(spots)
@@ -3335,12 +3507,12 @@ func _keep_phase() -> void:
 		keep_taken_by = alone
 
 
-## Climbers open the standing gate from inside (GameData.GATE_OPENERS): that many attackers who came down off the
+## Climbers open the standing gate `k` from inside (GameData.GATE_OPENERS): that many attackers who came down off the
 ## wall-top (SimUnit.went_down) on the ground within GATE_OPEN_R of the inner gate point, with no defender on the ground
 ## there, for GATE_OPEN_TIME seconds in a row.
-func _gate_phase() -> void:
+func _gate_phase(k: int) -> void:
 	var openers := 0
-	for o in _ids_near(gate_inside(GATE_HOLD_OFF), GameData.GATE_OPEN_R):
+	for o in _ids_near(gate_inside(GATE_HOLD_OFF, k), GameData.GATE_OPEN_R):
 		if _wall[o] or units[o].routed: # BUG-40: a routed man contests nothing
 			continue
 		if _side[o] == defender:
@@ -3349,12 +3521,12 @@ func _gate_phase() -> void:
 		if units[o].went_down:
 			openers += 1
 	if openers < GameData.GATE_OPENERS:
-		_open_hold = 0.0
+		_open_hold[k] = 0.0
 		return
-	_open_hold += STEP
-	if _open_hold >= GameData.GATE_OPEN_TIME - STEP * 0.5: # 150 steps of 1/30 s add up to a hair under 5
-		gate_opened = true
-		_open_gate("gate_opened")
+	_open_hold[k] += STEP
+	if _open_hold[k] >= GameData.GATE_OPEN_TIME - STEP * 0.5: # 150 steps of 1/30 s add up to a hair under 5
+		gate_opened[k] = 1
+		_open_gate(k, "gate_opened")
 
 
 ## Ids of the living units within `r` of `c`, in crowd grid order; looks only at the grid cells around it.
@@ -3455,7 +3627,7 @@ func _think(u: SimUnit) -> void:
 		for k in ladder_spots.size():
 			if (
 				_ladder_load[k] < GameData.LADDER_CLIMBERS and ladder_down[k] == 0
-				and (gate == null or town_shut() or was == k) # a way in open: only one cut off and sent there
+				and (gates.is_empty() or town_shut() or was == k) # a way in open: only one cut off and sent there
 				and u.pos.distance_squared_to(_foot(k)) <= GameData.LADDER_R * GameData.LADDER_R
 			):
 				_start_climb(u, k)
@@ -3493,11 +3665,11 @@ func _think(u: SimUnit) -> void:
 			var d := t.pos.direction_to(u.pos)
 			u.slot = t.pos + d * rch * STOP_AT + d.orthogonal() * ENGINE_GAP * (_engine_lane(u) - 2)
 	elif (
-		gate != null and not gate.dead and u.side != defender
+		u.side != defender and gate_near(u.pos) >= 0
 		and GameData.CLASSES.get(u.cls, { }).get("gate_first", false) and _charging(u)
 	): # phase 7 Ruling 12: under Charge a besieger's siege troops go for the standing gate first
 		u.mode = Mode.FREE
-		u.target = gate
+		u.target = gates[gate_near(u.pos)]
 	elif u.engine: # hits only structures: holds its slot, and under Charge with no gate to batter stands where it is
 		u.mode = Mode.FORMATION
 		u.target = null
@@ -3506,7 +3678,7 @@ func _think(u: SimUnit) -> void:
 	elif u.went_down and town_shut():
 		# in the town with the gate shut: fights the foe nearest the inner gate point within GATE_OPEN_R of it (or within
 		# its own distance from it, on the way there), else goes there to open it
-		var p := gate_inside(GATE_HOLD_OFF)
+		var p := gate_inside(GATE_HOLD_OFF, gate_near(u.pos))
 		var lim := maxf(u.pos.distance_to(p), GameData.GATE_OPEN_R)
 		var t := _nearest(u, p, lim)
 		u.target = t if t != null and p.distance_squared_to(t.pos) <= lim * lim else null
@@ -3536,7 +3708,7 @@ func _think(u: SimUnit) -> void:
 			u.target = t if t != null and u.slot.distance_squared_to(t.pos) <= lim * lim else null
 		if u.target == null and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE:
 			var b: Dictionary = s.bands[u.band] # at its slot with nothing to fight: faces the way its formation does
-			u.facing = -_out if u.column >= 0 else b.facing
+			u.facing = -out_at(u.pos) if u.column >= 0 else b.facing
 			if u.shape != "line" and GameData.SHAPES[u.shape].get("all_round", false):
 				u.facing = u.slot_face # a hollow square or ring faces out (Formations)
 	else:
@@ -3575,8 +3747,8 @@ func _think(u: SimUnit) -> void:
 				u.mode = Mode.FORMATION
 				u.slot = _foot(k)
 				w = _way(u)
-			elif gate != null and not gate.dead:
-				u.target = gate
+			elif gate_near(u.pos) >= 0:
+				u.target = gates[gate_near(u.pos)]
 				w = _way(u)
 		_via[u.id] = w
 
@@ -3788,8 +3960,8 @@ func _engine_mark(u: SimUnit) -> SimUnit:
 	if best == null and breaches.is_empty():
 		var kept := u.target
 		best = kept if kept != null and not kept.dead and kept.key == "section" else _nearest_standing(sections, u.pos)
-	if best == null and gate != null and not gate.dead:
-		best = gate
+	if best == null:
+		best = _nearest_standing(gates, u.pos)
 	if best == null:
 		best = _nearest_standing(sections, u.pos)
 	return best

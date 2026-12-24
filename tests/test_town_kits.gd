@@ -62,7 +62,7 @@ func test_every_building_of_a_town_has_a_model_in_a_battle() -> void:
 				"%s: %s stands as '%s'" % [kind, key, piece],
 			)
 			var view := CityView.new()
-			view.setup(st.blocks, { }, PackedVector2Array(), kind)
+			view.setup(st.blocks, Rect2(-50, -50, 100, 100), PackedVector2Array(), kind)
 			var place: Vector2 = CityLayouts.TOWN.places[0].size
 			var foot: Vector3 = view._mesh_of(piece).get_aabb().size * view.piece_transforms(piece)[0].basis.get_scale()
 			T.near(foot.x, place.x, 0.01, "%s fills its place, x" % key)

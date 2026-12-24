@@ -33,10 +33,10 @@ static func think(sim: BattleSim, side: int) -> void:
 
 
 ## Behind walls the defenders never charge out. The computer leaves its wall posts alone; every ground group follows its post
-## (GameData.DEFAULT_POSTS): the keep post holds the keep's yard, any other the gate post, just inside the gate (GATE_PLUG
-## once it is broken). When the attackers inside the walls outnumber the ground defenders, or already hold the
-## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges. While the gate
-## stands, a breach (phase 7 Task 14b) takes the gate post's place, just inside the first one (with several, the groups share them). While the town is shut, infantry goes up the stairs to a ladder with
+## (GameData.DEFAULT_POSTS): the keep post holds the main square, any other a gate post, just inside a gate (GATE_PLUG
+## once it is broken); with several gates the regiments share the posts by the attackers before each (garrison_posts), and once
+## a way in is open the open ways are the posts. When the attackers inside the walls outnumber the ground defenders, or already hold the
+## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges. While the town is shut, infantry goes up the stairs to a ladder with
 ## attackers at its foot (_help_ladders).
 ## The keep fall-back has hysteresis: it is left only when the ground defenders outnumber the attackers inside by a quarter.
 static func _defend(sim: BattleSim, side: int) -> void:
@@ -54,29 +54,199 @@ static func _defend(sim: BattleSim, side: int) -> void:
 			inner += 1
 	var fall_back := inner > ground or sim.keep_hold > 0.0 # or attackers stand alone in the yard, the keep clock running
 	var pl: Dictionary = sim.sides[side].plan
-	if pl.is_empty():
-		pl = { helped = { } }
-		sim.sides[side].plan = pl
 	if not fall_back and pl.get("fell_back", false): # hysteresis (BUG-25): back out of the keep only when clearly ahead
 		fall_back = ground < inner * 1.25
 	pl.fell_back = fall_back
-	var gate_post := sim.gate_inside(
-		GATE_PLUG if sim.gate != null and sim.gate.dead else GATE_INFANTRY
-	)
-	var posts: Array[Vector2] = [gate_post] # BUG-25: with the gate standing every breach gets a post, the groups share them
-	if sim.gate != null and not sim.gate.dead and not sim.breaches.is_empty():
-		posts.clear()
-		for b: Rect2 in sim.breaches:
-			posts.append(b.get_center() + Vector2(signf(sim.keep.pos.x - b.get_center().x), 0.0) * (b.size.x * 0.5 + GATE_PLUG))
-	var gi := 0
+	var posts := _gate_posts(sim)
+	var to_posts: Array[int] = []
 	for g: String in GameData.GROUPS:
-		var keep: bool = fall_back or GameData.DEFAULT_POSTS.get(g, "gate") == "keep"
-		_hold(sim, side, g, sim.keep.pos if keep else posts[gi % posts.size()])
-		gi += 0 if keep else 1
+		if fall_back or GameData.DEFAULT_POSTS.get(g, "gate") == "keep":
+			_hold(sim, side, g, sim.keep.pos)
+		elif posts.size() == 1:
+			_hold(sim, side, g, posts[0].at)
+		else:
+			to_posts.append_array(sim.group_ids(side, g))
+	if fall_back:
+		pl.erase("post") # shared out anew when they come back out
+	elif not to_posts.is_empty():
+		garrison_posts(sim, side, to_posts)
+	if not fall_back and sim.gates.size() > 1:
+		_shift_walls(sim, side)
 	if int(knobs(sim, side).get("ability_bands", 0)) > 0:
 		use_abilities(sim, side, int(knobs(sim, side).ability_bands))
 	if not fall_back and sim.town_shut():
 		_help_ladders(sim, side)
+
+
+## Where the garrison's ground regiments stand: {key, at, weight}. Every open way in (a broken or opened gate, a breach), or, while the town is
+## shut, every gate. The weight is the attackers on that side of the town, shared by the posts there.
+static func _gate_posts(sim: BattleSim) -> Array[Dictionary]:
+	var open: Array[Dictionary] = []
+	var shut: Array[Dictionary] = []
+	for k in sim.gates.size():
+		var dead: bool = sim.gates[k].dead
+		(open if dead else shut).append({ key = k, at = sim.gate_inside(GATE_PLUG if dead else GATE_INFANTRY, k) })
+	for i in sim.breaches.size():
+		var c := sim.breaches[i].get_center()
+		open.append({ key = 100 + i, at = c - sim.out_at(c) * (CityLayouts.WALL_T * 0.5 + GATE_PLUG) })
+	var out := open if not open.is_empty() else shut
+	var men := _before_walls(sim)
+	var here := PackedInt32Array([0, 0, 0, 0])
+	for p in out:
+		here[CityLayouts.side_at(sim.inner, p.at)] += 1
+	for p in out:
+		var s := CityLayouts.side_at(sim.inner, p.at)
+		p.weight = 1.0 + float(men[s]) / here[s]
+	return out
+
+
+## Per side of the town, the attackers on the ground before its wall (or on its ladders).
+static func _before_walls(sim: BattleSim) -> PackedInt32Array:
+	var out := PackedInt32Array([0, 0, 0, 0])
+	var near := sim.inner.grow(GameData.AI_SIEGE_NEAR)
+	for u in sim.units:
+		if u.side != sim.defender and not u.dead and not u.routed and not u.structure and near.has_point(u.pos) and not sim.inner.has_point(u.pos):
+			out[CityLayouts.side_at(sim.inner, u.pos)] += 1
+	return out
+
+
+## The regiments of `ids` share the posts (_gate_posts) by their weights; one keeps its post while that post is due a regiment.
+## False, and nothing changes, when there is no post.
+static func garrison_posts(sim: BattleSim, side: int, ids: Array[int]) -> bool:
+	var posts := _gate_posts(sim)
+	if posts.is_empty():
+		return false
+	var bands := _by_band(sim, ids)
+	var due := { } # post key to the regiments it is still due
+	for p in posts:
+		due[p.key] = 0
+	for i in bands.size(): # one after the other to the post with the most weight for each regiment
+		var best: Dictionary = posts[0]
+		for p in posts:
+			if p.weight / (due[p.key] + 1) > best.weight / (due[best.key] + 1):
+				best = p
+		due[best.key] += 1
+	var plan: Dictionary = sim.sides[side].plan
+	var had: Dictionary = plan.get_or_add("post", { })
+	var now := { }
+	for b: int in bands:
+		if due.get(had.get(b, -1), 0) > 0:
+			now[b] = had[b]
+			due[had[b]] -= 1
+	for b: int in bands:
+		if not now.has(b):
+			for p in posts:
+				if due[p.key] > 0:
+					now[b] = p.key
+					due[p.key] -= 1
+					break
+	plan.post = now
+	for p in posts:
+		var men: Array[int] = []
+		for b: int in bands:
+			if now[b] == p.key:
+				men.append_array(bands[b])
+		_hold_at(sim, side, men, p.at)
+	return true
+
+
+## `ids` by their regiment, in the order of the regiments' numbers: band to its ids.
+static func _by_band(sim: BattleSim, ids: Array[int]) -> Dictionary:
+	var out := { }
+	for id in ids:
+		(out.get_or_add(sim.units[id].band, [] as Array[int]) as Array[int]).append(id)
+	out.sort()
+	return out
+
+
+## The regiments of `ids` hold side by side at `point`; the order is given again only when one of them is not under it.
+static func _hold_at(sim: BattleSim, side: int, ids: Array[int], point: Vector2) -> void:
+	var plan: Dictionary = sim.sides[side].plan
+	var held: Dictionary = plan.get_or_add("held", { }) # band to the point it was sent to
+	var bands := _by_band(sim, ids)
+	if bands.keys().all(func(b: int) -> bool: return held.get(b, Vector2.INF) == point and sim.sides[side].bands[b].order == BattleSim.Order.HOLD):
+		return
+	for b: int in bands:
+		held[b] = point
+	ids.sort()
+	sim.order_units(side, ids, BattleSim.Order.HOLD, point)
+
+
+## A regiment of shooters on a wall with no attacker before it goes along the wall-top to the side with the fewest shooters for each
+## attacker there: one regiment at a time, each at most every AI_WALL_SHIFT seconds.
+static func _shift_walls(sim: BattleSim, side: int) -> void:
+	var foes := _before_walls(sim)
+	var men := PackedInt32Array([0, 0, 0, 0])
+	var up: Array[int] = []
+	for u in sim.units:
+		if u.side == side and not u.dead and u.on_wall and u.ranged and u.band >= 0:
+			men[CityLayouts.side_at(sim.inner, u.slot)] += 1
+			up.append(u.id)
+	var to := -1
+	for s in 4:
+		if foes[s] >= GameData.AI_WALL_FOES and (to < 0 or foes[s] * (men[to] + 1) > foes[to] * (men[s] + 1)):
+			to = s
+	if to < 0:
+		return
+	var moved: Dictionary = sim.sides[side].plan.get_or_add("moved", { })
+	var bands := _by_band(sim, up)
+	for b: int in bands:
+		var from := CityLayouts.side_at(sim.inner, sim.units[bands[b][0]].slot)
+		if from == to or foes[from] > 0 or sim.time < moved.get(b, -INF) + GameData.AI_WALL_SHIFT:
+			continue
+		moved[b] = sim.time
+		var mid := _before(sim, to, 0.0) - CityLayouts.OUT[to] * CityLayouts.WALL_T * 0.5
+		var along := CityLayouts.OUT[to].orthogonal() * 20.0
+		var from_gate := along.normalized() * CityLayouts.GATE_W # a wall order starts on a wall block, not over the gate
+		sim.wall_order(side, bands[b], mid + from_gate, mid + along)
+		return
+
+
+## `d` metres outside the wall of side `s` of the town, before its gate, or before its middle when it has none.
+static func _before(sim: BattleSim, s: int, d: float) -> Vector2:
+	for k in sim.gates.size():
+		if CityLayouts.side_at(sim.inner, sim.gates[k].pos) == s:
+			return sim.gate_outside(d, k)
+	var h := sim.inner.size * 0.5 + Vector2.ONE * (CityLayouts.WALL_T + d)
+	return sim.inner.get_center() + CityLayouts.OUT[s] * h
+
+
+## Before the battle a computer-played besieger spreads his regiments over the town's sides: one side for each GameData.AI_FRONT_MEN
+## of his infantry, as many as his level dares (AI_LEVELS siege_fronts), the sides with a gate first. The main gate's side, where he stands,
+## keeps the first regiment of every kind and the bigger share; the others march round before the first step (deploy_line).
+## `plan.front`: band to its side of the town.
+static func deploy_siege(sim: BattleSim, side: int) -> void:
+	var inf := sim.place_ids(side, "front")
+	var n := clampi(inf.size() / GameData.AI_FRONT_MEN, 1, int(knobs(sim, side).get("siege_fronts", 1)))
+	var at: Array[int] = []
+	for g in sim.gates:
+		at.append(CityLayouts.side_at(sim.inner, g.pos))
+	at.resize(mini(at.size(), n))
+	if at.size() < 2:
+		return
+	var front := { }
+	for place: String in ["front", "back", "flank", "rear"]:
+		var bands := _by_band(sim, sim.place_ids(side, place))
+		var men: Array[float] = []
+		men.resize(at.size())
+		men.fill(0.0)
+		var sent: Array = at.map(func(_s: int) -> Array[int]: return [] as Array[int])
+		for b: int in bands:
+			var to := 0
+			for i in range(1, at.size()):
+				if men[i] < men[to] / GameData.AI_MAIN_FRONT:
+					to = i
+			men[to] += bands[b].size()
+			front[b] = at[to]
+			sent[to].append_array(bands[b])
+		for i in range(1, at.size()): # the main front stays where it is
+			if sent[i].is_empty():
+				continue
+			var depth: float = GameData.DEPLOY_WALL_GAP + 4.0 + { front = 8.0, back = 16.0, flank = 24.0, rear = 0.0 }[place]
+			var mid := _before(sim, at[i], depth)
+			var half := CityLayouts.OUT[at[i]].orthogonal() * minf(sent[i].size() / 4.0 * BattleSim.SPACING, 30.0) * 0.5
+			sim.deploy_line(side, sent[i], mid - half, mid + half)
+	sim.sides[side].plan = { front = front }
 
 
 ## When an attacker stands on the ground within AI_LADDER_ALERT of a ladder's foot and no earlier helpers of it still
@@ -85,8 +255,7 @@ static func _defend(sim: BattleSim, side: int) -> void:
 ## (anchor_of reads the lowest id), always stays below (BUG-25: a second wave comes when the first has fallen).
 static func _help_ladders(sim: BattleSim, side: int) -> void:
 	var s := sim.sides[side]
-	if s.plan.is_empty():
-		s.plan = { helped = { } }
+	s.plan.get_or_add("helped", { })
 	var r2 := GameData.AI_LADDER_ALERT * GameData.AI_LADDER_ALERT
 	for k in sim.ladder_spots.size():
 		if s.plan.helped.has(k) and s.plan.helped[k].any(func(id: int) -> bool: return not sim.units[id].dead and not sim.units[id].routed):
@@ -160,19 +329,28 @@ static func _attack(sim: BattleSim, side: int) -> void:
 			outside += 0 if sim.units[id].went_down else 1
 		if outside > 0:
 			for g: String in GameData.class_of_place("flank"):
-				_hold(sim, side, g, sim.gate_outside(CAV_WAIT))
+				_hold_before(sim, side, g, CAV_WAIT)
 		else: # nobody left outside to batter the gate (climbers in the town too few to open it): the riders do it
 			_order_place(sim, side, "flank", BattleSim.Order.CHARGE)
 		if melee == 0:
 			_order_place(sim, side, "back", BattleSim.Order.CHARGE)
 		else:
 			for g: String in reach: # each class at a share of its own reach (to the wall-top, the middle of the wall)
-				_hold(
-					sim,
-					side,
-					g,
-					sim.gate_outside(maxf(0.0, RANGE_FRACTION * reach[g] - CityLayouts.WALL_T * 0.5)), # BUG-25: never inside the wall
-				)
+				_hold_before(sim, side, g, maxf(0.0, RANGE_FRACTION * reach[g] - CityLayouts.WALL_T * 0.5)) # BUG-25: never inside the wall
+
+
+## Class `group` of a besieger holds `d` metres before the gates, each regiment on its own side of the town (deploy_siege).
+static func _hold_before(sim: BattleSim, side: int, group: String, d: float) -> void:
+	var front: Dictionary = sim.sides[side].plan.get("front", { })
+	if front.is_empty():
+		_hold(sim, side, group, sim.gate_outside(d))
+		return
+	var main := CityLayouts.side_at(sim.inner, sim.gates[0].pos)
+	var by_side := { }
+	for id in sim.group_ids(side, group):
+		(by_side.get_or_add(front.get(sim.units[id].band, main), [] as Array[int]) as Array[int]).append(id)
+	for s: int in by_side:
+		_hold_at(sim, side, by_side[s], _before(sim, s, d))
 
 
 ## Men the ladder columns of `ladders` ladders take out of `inf` infantry on the ground: AI_LADDER_SHARE of them, at most

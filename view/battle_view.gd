@@ -197,6 +197,7 @@ func _lit_material() -> StandardMaterial3D:
 
 ## One node per ladder of a siege (sim.ladder_spots), leaning from its foot to the wall-top.
 var ladders: Array[MeshInstance3D] = []
+var _ladders_at := PackedVector2Array() # sim.ladder_spots as they are built
 ## The river's pieces: "Water_<i>" per strip between the crossings, "Bridge_<i>" and "Ford_<i>" per crossing. Empty without a river.
 var river_nodes: Array[Node3D] = []
 
@@ -280,7 +281,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		if f.kind == "hill":
 			_hills.append({ pos = f.pos, r = f.r, edge = TerrainShape.outline(f), h = _hill_height(f.r) })
 	for b: Dictionary in sim.blocks:
-		if b.piece == "wall":
+		if b.piece == "wall" or b.piece == "corner":
 			_walls.append(b.rect)
 		elif b.piece == "tower":
 			_towers.append(b.rect)
@@ -293,15 +294,12 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		city.name = "City"
 		city.ground_height = land_height_at # the town stands on the land, not on its own walls
 		add_child(city)
-		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { }, sim.doors, sim.defender_kind)
+		city.setup(sim.blocks, sim.inner, sim.doors, sim.defender_kind)
 		var dress := TownDress.new() # the town around the blocks, looks only
 		dress.name = "TownDress"
 		add_child(dress)
-		dress.setup(sim, _ground_material(TOWN_EARTH, -0.2, 1.0, 0.3), _patch_material(STREET_TINT, -1.0, 0.9, 0.4), city.house_mesh(), city.kit_material())
-	for p in sim.ladder_spots:
-		var l := _ladder_node(p, sim.ladder_spots[0].x - sim.gate_rect.get_center().x)
-		add_child(l)
-		ladders.append(l)
+		dress.setup(sim, _ground_material(TOWN_EARTH, -0.2, 1.0, 0.3), _patch_material(STREET_TINT, -1.0, 0.9, 0.4))
+	_build_ladders()
 	for i in sim.terrain.size():
 		var f: Dictionary = sim.terrain[i]
 		var n := _build_feature(f)
@@ -310,6 +308,19 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		add_child(n)
 		terrain_nodes.append(n)
 	_build_atmosphere()
+
+
+## The besieger's ladders where they stand now (they follow his troops during deployment).
+func _build_ladders() -> void:
+	for l in ladders:
+		remove_child(l)
+		l.queue_free()
+	ladders.clear()
+	_ladders_at = _sim.ladder_spots
+	for p in _ladders_at:
+		var l := _ladder_node(p, _sim.out_at(p))
+		add_child(l)
+		ladders.append(l)
 
 
 ## Height in metres where a unit at sim point `p` stands: the top of a tower block (GameData.TOWER_HEIGHT), the walkway
@@ -385,14 +396,16 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 				_smoke_start("tower%d" % i, _sim.towers[i].pos)
 		for r in _sim.breaches:
 			city.break_section(r)
+		if _ladders_at != _sim.ladder_spots:
+			_build_ladders()
 		for k in ladders.size():
 			ladders[k].visible = _sim.ladder_down[k] == 0
-	if city != null and _sim.gate != null:
-		if _sim.gate.dead and not _sim.gate_opened: # an opened gate is dead to the sim too, but drawn open
-			city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
-			_smoke_start("gate", _sim.gate.pos)
-		else:
-			city.set_gate_open(_sim.gate_open())
+		for k in _sim.gates.size():
+			if _sim.gates[k].dead and _sim.gate_opened[k] == 0: # an opened gate is dead to the sim too, but drawn open
+				city.break_gate(k) # state, not the gate_break event: a frame of several steps keeps only the last step's events
+				_smoke_start("gate%d" % k, _sim.gates[k].pos)
+			else:
+				city.set_gate_open(_sim.gate_open(k), k)
 	if step_events != null or new_step:
 		for i in evs.size():
 			var e: Dictionary = evs[i]
@@ -832,10 +845,24 @@ func banners_in_state(state: int) -> int:
 	return n
 
 
-## The deployment zone on the ground: a thin ink-red outline and a light wash. Replaces an earlier one.
-func show_deploy_zone(r: Rect2) -> void:
+## The deployment zone on the ground, `r` without `hole` (no area: none): a thin ink-red outline and a light wash. Replaces an earlier one.
+func show_deploy_zone(r: Rect2, hole := Rect2()) -> void:
 	hide_deploy_zone()
 	_zone = Node3D.new()
+	add_child(_zone)
+	_zone_outline(r)
+	if not hole.has_area():
+		_zone_wash(r)
+		return
+	hole = hole.intersection(r)
+	_zone_outline(hole)
+	_zone_wash(Rect2(r.position, Vector2(hole.position.x - r.position.x, r.size.y)))
+	_zone_wash(Rect2(hole.end.x, r.position.y, r.end.x - hole.end.x, r.size.y))
+	_zone_wash(Rect2(hole.position.x, r.position.y, hole.size.x, hole.position.y - r.position.y))
+	_zone_wash(Rect2(hole.position.x, hole.end.y, hole.size.x, r.end.y - hole.end.y))
+
+
+func _zone_outline(r: Rect2) -> void:
 	var loop := PackedVector2Array(
 		[
 			r.position,
@@ -846,6 +873,11 @@ func show_deploy_zone(r: Rect2) -> void:
 		],
 	)
 	_zone.add_child(_ribbon_node(_sampled(loop), ZONE_LINE, ZONE_COLOUR))
+
+
+func _zone_wash(r: Rect2) -> void:
+	if not r.has_area():
+		return
 	var wash := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = r.size
@@ -854,7 +886,6 @@ func show_deploy_zone(r: Rect2) -> void:
 	wash.position = Vector3(r.get_center().x, ZONE_LIFT * 0.5, r.get_center().y)
 	wash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_zone.add_child(wash)
-	add_child(_zone)
 
 
 func hide_deploy_zone() -> void:
@@ -1687,8 +1718,9 @@ func _scatter(
 
 ## A ladder against the wall: its top at sim point `spot` (on the wall's outer face) a little over the walkway, its foot
 ## GameData.LADDER_FOOT out from the wall on the side `out` points to (its sign). Two rails and a rung every LADDER_RUNG.
-func _ladder_node(spot: Vector2, out: float) -> MeshInstance3D:
-	var foot := Vector3(spot.x + signf(out) * GameData.LADDER_FOOT, 0.0, spot.y)
+func _ladder_node(spot: Vector2, out: Vector2) -> MeshInstance3D:
+	var at := spot + out * GameData.LADDER_FOOT
+	var foot := Vector3(at.x, 0.0, at.y)
 	var top := Vector3(spot.x, GameData.WALL_HEIGHT + LADDER_OVER, spot.y)
 	var length := foot.distance_to(top)
 	var st := SurfaceTool.new()
@@ -1702,7 +1734,7 @@ func _ladder_node(spot: Vector2, out: float) -> MeshInstance3D:
 	for i in range(1, floori(length / LADDER_RUNG)):
 		st.append_from(rung, 0, Transform3D(Basis(), Vector3(0.0, i * LADDER_RUNG, 0.0)))
 	var up := (top - foot).normalized()
-	var along := Vector3(0.0, 0.0, 1.0) # the rungs run along the wall (sim y)
+	var along := Vector3(absf(out.y), 0.0, absf(out.x)) # the rungs run along the wall
 	var mi := _mesh_node(st.commit(), _matte(LADDER_COLOUR))
 	mi.name = "ladder"
 	mi.transform = Transform3D(Basis(along, up, along.cross(up)), foot)
@@ -2039,7 +2071,7 @@ var _rock_flying := { } # attacker id -> boulders it flew this frame, whose `roc
 var _debris_pool: Array[CPUParticles3D] = [] # finished bursts, reused
 var _debris_all: Array[CPUParticles3D] = []
 var _debris_mesh: BoxMesh
-var _smoke_cols := { } # "tower<i>" / "gate" -> its column; one per broken thing, kept till the battle ends
+var _smoke_cols := { } # "tower<i>" / "gate<i>" -> its column; one per broken thing, kept till the battle ends
 var _smoke_mesh: SphereMesh
 var _smoke_fade: Gradient
 

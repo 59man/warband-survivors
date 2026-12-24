@@ -114,7 +114,7 @@ func test_attackers_go_for_the_gate() -> void:
 			for u in s.units:
 				if u.side == 0 and not u.dead and u.cls != "cav": # PLAY-01: riders wait past tower reach while the gate stands
 					n += 1
-					near += 1 if u.pos.distance_to(s.gate.pos) < close else 0
+					near += 1 if s.gates.any(func(g: SimUnit) -> bool: return u.pos.distance_to(g.pos) < close) else 0
 			T.ok(near >= n * 0.9, "attackers at the gate: %d of %d" % [near, n])
 	T.ok(s.gate.hp < s.gate.max_hp, "battered")
 	T.ok(not through, "nobody through the wall")
@@ -185,15 +185,15 @@ func test_defenders_hold_the_gate() -> void:
 	var s := ai_siege()
 	for i in 150:
 		s.step()
-	var sum := Vector2.ZERO
+	var at: Array[int] = [0, 0] # the infantry by either gate
 	var n := 0
 	for u in s.units:
 		if u.side == 1 and not u.dead and u.cls == "inf":
-			sum += u.pos
 			n += 1
-	T.ok(n > 0, "infantry")
-	var d := (sum / n).distance_to(s.gate_inside(0.0))
-	T.ok(d < 18.0, "defender infantry %.1f m from the inner gate" % d)
+			for k in 2:
+				at[k] += 1 if u.pos.distance_to(s.gate_inside(0.0, k)) < 30.0 else 0
+	T.ok(n > 0 and at[0] > 0 and at[1] > 0, "infantry at both gates: %s" % [at])
+	T.ok(at[0] + at[1] > n * 0.8, "most of it: %s of %d" % [at, n])
 
 
 func test_open_city_has_no_walls() -> void:
@@ -209,8 +209,8 @@ func test_open_city_has_no_walls() -> void:
 		{ faction = "dead", controller = "ai", hero = "", units = { swarm = 5 }, at = Vector2.ZERO },
 	]
 	st.add_city(CityLayouts.TOWN, 1, 0, 3000.0)
-	T.ok(st.gate.is_empty(), "no gate")
-	T.eq(st.blocks.size(), 7, "six buildings and the keep")
+	T.ok(st.gates.is_empty(), "no gate")
+	T.eq(st.blocks.size(), CityLayouts.TOWN.buildings.size() + CityLayouts.DEFAULT_STANDING.size() + 1, "the houses, the buildings and the keep")
 	for b in st.blocks:
 		T.ok(b.piece != "wall" and b.piece != "gate", "no wall piece")
 	var s := BattleSim.new(st)
@@ -233,7 +233,11 @@ func test_city_setup_places_everything() -> void:
 	T.eq(st.kind, "siege", "kind")
 	T.eq(st.defender, 1, "the dead hold it")
 	T.ok(st.arena.size.x >= 260.0 and st.arena.size.y >= 160.0, "arena")
-	T.eq(st.blocks.size(), 12, "two wall stretches, gate, two towers, keep, six buildings")
+	var count := { }
+	for b in st.blocks:
+		count[b.piece] = count.get(b.piece, 0) + 1
+	T.eq([count.corner, count.gate, count.tower, count.keep], [4, 2, 2, 1], "corners, gates, towers, keep")
+	T.eq(count.house, CityLayouts.TOWN.buildings.size(), "the houses")
 	T.ok(st.inner.has_point(st.sides[1].at) and not st.inner.has_point(st.sides[0].at), "defender inside, attacker outside")
 	for f in st.terrain:
 		T.ok(not st.inner.grow(10.0 + f.r).has_point(f.pos), "no terrain at the walls")
@@ -294,7 +298,7 @@ func _strays(layout: Dictionary, n: int, steps: int) -> Array[String]:
 			out.clear()
 			for u in s.units:
 				if u.side == 1 and not u.dead and not u.structure and not u.on_wall:
-					if not s.inner.has_point(u.pos) or s.nav_for(1).is_blocked(u.pos):
+					if not (s.inner.has_point(u.pos) or s.gate_at(u.pos) >= 0) or s.nav_for(1).is_blocked(u.pos): # a full town spills into its gateways
 						out.append("%s (%.0f, %.0f)" % [u.key, u.pos.x - s.inner.get_center().x, u.pos.y - s.inner.get_center().y])
 			if i == 0 and out.size() > 0:
 				T.ok(
@@ -349,7 +353,7 @@ func test_gate_points_clear_the_gate() -> void:
 ## Troops held in the standing gate's cells could not be hit by melee or flat fire (Phase A review): a hold point inside
 ## the gate moves to the nearest free ground inside the town, and the band ends outside the gate's cells.
 func test_nobody_holds_in_the_gate_cells() -> void:
-	var s := custom({ spearman = 1 }, { archer = 400 }, Vector2.ZERO, Vector2(-30, 25))
+	var s := custom({ spearman = 1 }, { archer = 700 }, Vector2.ZERO, Vector2(-30, 25))
 	s.units[0].dead = true # the lone attacker: nothing to fight
 	var archers := s.group_ids(1, "rng") # the ones the walls had no room for
 	T.ok(archers.size() > 10, "archers on the ground: %d" % archers.size())
@@ -375,7 +379,7 @@ func test_attackers_never_pass_a_standing_gate() -> void:
 	st.ladders = 0 # the gate is under test: climbers would come down inside
 	st.sides[0].controller = "ai"
 	st.sides[1].controller = "human"
-	st.gate.hp = 1.0e9
+	st.gates[0].hp = 1.0e9
 	var s := BattleSim.new(st)
 	s.give_order(s.defender, "inf", BattleSim.Order.HOLD, s.gate_outside(4.0))
 	var inside := 0

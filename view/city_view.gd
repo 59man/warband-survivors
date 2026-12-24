@@ -10,7 +10,7 @@ extends Node3D
 ##
 ## Kit conventions: a model stands centred on its rect with the ground at its origin, front towards -x. Pieces in
 ## LINEAR run along their z (long side) and are turned to the rect; a wall rect is tiled with ceili(length / 4) pieces
-## stretched to fill it exactly, so corners and ends meet with no gap. A gate also faces away from the keep.
+## stretched to fill it exactly, so the ends meet with no gap. A gate faces out of the town.
 
 const KIT := "res://assets/models/city/%s.glb"
 const KIT_STYLE := "res://assets/models/city/%s/%s.glb" # a faction's own kit (GameData.town_style); a piece it lacks falls back to KIT
@@ -26,9 +26,9 @@ const DOOR := "door" # a stair door in the wall's inner face; the model's origin
 const WALL_LENGTH := 4.0 # metres of one wall model
 const KIT_THICKNESS := 8.0 # metres thick the wall and gate models are (CityLayouts.WALL_T); stretched across if a rect differs
 const KIT_TOWER := 6.0 # metres square the tower model is; stretched sideways (not up: its deck is at TOWER_HEIGHT) to the block
+const HOUSE := "house"
+const TWINS := { TOWER: [TOWER_BROKEN], WALL: [WALL_BROKEN], GATE: [BROKEN, OPEN] } # what a piece turns into, hidden until then
 const LINEAR: Array[String] = [WALL, WALL_BROKEN, GATE, BROKEN, OPEN]
-const BROKEN_DROP := 0.4 # metres the smashed doors fall
-const DROP_TIME := 0.3 # seconds
 const DUST_TIME := 1.6 # seconds
 const DUST_COLOUR := Color(0.42, 0.39, 0.34, 0.7)
 const HIDE_DROP := 100.0 # metres an instance out of sight is sunk under the ground
@@ -44,60 +44,40 @@ var _meshes := { } # piece to its model's mesh, loaded once
 var _nodes := { } # piece to its MultiMeshInstance3D
 var _transforms := { } # piece to the Array[Transform3D] given to its MultiMesh (the headless renderer cannot read them back)
 var _material: StandardMaterial3D
-var _gate_rect := Rect2()
-var _gate_height := 0.0
-var _broken := false
+var _inner := Rect2() # the ground inside the walls
+var _shown: Array[String] = [] # per gate, the model on show: GATE, OPEN or BROKEN
 var _hidden := { } # piece to { instance index: true } of instances moved out of sight (a broken tower or wall piece and its whole twin)
 var _breached: Array[Rect2] = [] # the breaches drawn (break_section)
 var _style := "" # the defender's town kit folder (GameData.town_style of `kind`; "" the Humans')
 var _on_places: Array[String] = [] # the pieces that are buildings of the owner's set and stand on a place
 
 
-## `blocks` are the setup's {rect, piece}; `gate` is {rect, ...} or empty. The gate is drawn from `gate` (shut, with its
-## open and broken twins hidden), whatever block of the same piece there is. `doors` are the stair doors' ground spots
-## (BattleSim.doors), CityLayouts.DOOR_IN in front of the wall's inner face: a door arch stands in the face behind each.
+## `blocks` are the setup's {rect, piece}; `inner` the ground inside the walls (BattleSim.inner). Each gate stands shut, with its
+## open and broken twins hidden. `doors` are the stair doors' ground spots (BattleSim.doors), CityLayouts.DOOR_IN in front of the
+## wall's inner face: a door arch stands in the face behind each.
 ## `kind` is the defender's faction kind: its building set stretches its buildings to their place ("" the base set).
-func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Array(), kind := "") -> void:
+func setup(blocks: Array[Dictionary], inner: Rect2, doors := PackedVector2Array(), kind := "") -> void:
+	_inner = inner
 	for key: String in CampaignData.buildings_of(kind):
 		if CampaignData.needs_place(key, kind):
 			_on_places.append(CampaignData.building(kind, key).get("piece", key))
 	_style = GameData.town_style(kind)
-	var rects: Array[Dictionary] = []
-	rects.assign(
-		blocks.filter(
-			func(b: Dictionary) -> bool:
-				return b.piece != "river" and (gate.is_empty() or b.piece != GATE),
-		)
-	)
-	var from := Vector2.ZERO # what a gate faces away from: the keep, else the middle of the town
-	var found := false
-	for b: Dictionary in rects:
-		if b.piece == KEEP:
-			from = b.rect.get_center()
-			found = true
-	if not found and not rects.is_empty():
-		for b: Dictionary in rects:
-			from += b.rect.get_center() / rects.size()
 	var by_piece := { }
-	for b: Dictionary in rects:
-		_add(by_piece, b.piece, b.rect, from)
-		if b.piece == TOWER:
-			_add(by_piece, TOWER_BROKEN, b.rect, from)
-		elif b.piece == WALL:
-			_add(by_piece, WALL_BROKEN, b.rect, from)
-	if not gate.is_empty():
-		_gate_rect = gate.rect
-		_add(by_piece, GATE, gate.rect, from)
-		_add(by_piece, BROKEN, gate.rect, from)
-		_add(by_piece, OPEN, gate.rect, from)
-		_gate_height = _lift(gate.rect.get_center(), gate.rect.size)
+	for b: Dictionary in blocks:
+		if b.piece == "river":
+			continue
+		_add(by_piece, b.piece, b.rect)
+		for twin: String in TWINS.get(b.piece, []):
+			_add(by_piece, twin, b.rect)
+		if b.piece == GATE:
+			_shown.append(GATE)
 	for p in doors:
-		var into := Vector2(1.0 if from.x > p.x else -1.0, 0.0) # towards the town
-		var face := p - into * CityLayouts.DOOR_IN
+		var out := CityLayouts.OUT[CityLayouts.side_at(inner, p)]
+		var face := p + out * CityLayouts.DOOR_IN
 		if not by_piece.has(DOOR):
 			by_piece[DOOR] = []
 		by_piece[DOOR].append(
-			Transform3D(Basis(Vector3.UP, atan2(into.y, -into.x)), Vector3(face.x, ground_height.call(face), face.y))
+			Transform3D(Basis(Vector3.UP, atan2(-out.y, out.x)), Vector3(face.x, ground_height.call(face), face.y))
 		)
 	for piece: String in by_piece:
 		var mesh := _mesh_of(piece)
@@ -111,33 +91,31 @@ func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Ar
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
-		if piece == TOWER_BROKEN or piece == WALL_BROKEN: # each shows when its tower or section breaks
+		if piece in [TOWER_BROKEN, WALL_BROKEN, BROKEN, OPEN]: # each shows when its tower, section or gate breaks (or opens)
 			for i in list.size():
 				_hide(mm, piece, i)
 		var mi := MultiMeshInstance3D.new()
 		mi.name = piece
 		mi.multimesh = mm
 		mi.material_override = _get_material()
-		mi.visible = piece != BROKEN and piece != OPEN
 		add_child(mi)
 		_nodes[piece] = mi
 
 
-## Swaps the shut gate for the smashed one: the doors drop a little and a puff of dust goes up. Does nothing twice.
-func break_gate() -> void:
-	if _broken or not _nodes.has(BROKEN):
-		return
-	_broken = true
-	_nodes[GATE].visible = false
-	if _nodes.has(OPEN):
-		_nodes[OPEN].visible = false
-	var n: MultiMeshInstance3D = _nodes[BROKEN]
-	n.visible = true
-	if not is_inside_tree():
-		return
-	n.position.y = BROKEN_DROP
-	create_tween().tween_property(n, "position:y", 0.0, DROP_TIME).set_ease(Tween.EASE_IN)
-	_dust(_gate_rect.get_center(), _gate_height + 1.0)
+## Swaps gate `k` (the order of the blocks, as BattleSim.gates) for the smashed one with a puff of dust. Does nothing twice.
+func break_gate(k := 0) -> void:
+	if k < _shown.size() and _shown[k] != BROKEN:
+		_show_gate(k, BROKEN)
+		if is_inside_tree():
+			var t: Transform3D = _transforms[BROKEN][k]
+			_dust(Vector2(t.origin.x, t.origin.z), t.origin.y + 1.0)
+
+
+func _show_gate(k: int, piece: String) -> void:
+	_hide(_nodes[_shown[k]].multimesh, _shown[k], k)
+	(_nodes[piece] as MultiMeshInstance3D).multimesh.set_instance_transform(k, _transforms[piece][k])
+	_hidden[piece].erase(k)
+	_shown[k] = piece
 
 
 ## Swaps tower `i` (BattleSim.towers order, which is the setup's tower blocks' order) for its broken twin with a puff of
@@ -178,12 +156,10 @@ func _hide(mm: MultiMesh, piece: String, i: int) -> void:
 	mm.set_instance_transform(i, _transforms[piece][i].translated(Vector3.DOWN * HIDE_DROP))
 
 
-## Shows the standing gate with its doors open (`on`) or shut. Does nothing once it is broken.
-func set_gate_open(on: bool) -> void:
-	if _broken or not _nodes.has(OPEN) or not _nodes.has(GATE):
-		return
-	_nodes[GATE].visible = not on
-	_nodes[OPEN].visible = on
+## Shows the standing gate `k` with its doors open (`on`) or shut. Does nothing once it is broken.
+func set_gate_open(on: bool, k := 0) -> void:
+	if k < _shown.size() and _shown[k] != BROKEN and _shown[k] != (OPEN if on else GATE):
+		_show_gate(k, OPEN if on else GATE)
 
 
 ## How many pieces of this kind are on show: wall segments, houses, the shut gate (1 until it breaks, 0 while open),
@@ -198,7 +174,7 @@ func piece_transforms(piece: String) -> Array:
 	return _transforms.get(piece, [])
 
 
-func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> void:
+func _add(by_piece: Dictionary, piece: String, rect: Rect2) -> void:
 	if not by_piece.has(piece):
 		by_piece[piece] = []
 	var list: Array = by_piece[piece]
@@ -220,20 +196,18 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 				y = maxf(y, ground_height.call(p + dir * e * seg / 2.0))
 			list.append(Transform3D(b, Vector3(p.x, y, p.y)))
 		return
-	var yaw := 0.0
-	if piece in LINEAR: # the wall runs north-south: the gate's front looks west or east, away from the keep
-		var out := Vector2(-1.0 if c.x < from.x else 1.0, 0.0)
-		yaw = atan2(out.y, -out.x)
-	var basis := Basis(Vector3.UP, yaw)
+	var out := CityLayouts.OUT[CityLayouts.side_at(_inner, c)]
+	var basis := Basis(Vector3.UP, atan2(out.y, -out.x) if piece in LINEAR else 0.0) # a gate's front looks out of the town
 	if piece == TOWER or piece == TOWER_BROKEN:
 		basis = basis.scaled_local(Vector3(rect.size.x / KIT_TOWER, 1, rect.size.y / KIT_TOWER))
-	if piece in _on_places: # stretched sideways (not up) to its place
+	if piece in _on_places or piece == HOUSE: # stretched sideways to its place; a house also up or down a little, so no two in a row are alike
 		var mesh := _mesh_of(piece)
 		if mesh != null:
 			var foot := mesh.get_aabb().size # the model's own footprint, so a new building needs no table here
-			basis = basis.scaled_local(Vector3(rect.size.x / foot.x, 1, rect.size.y / foot.z))
+			var up := 1.0 if piece != HOUSE else 0.9 + 0.1 * (int(absf(c.x) * 3.0 + absf(c.y)) % 5)
+			basis = basis.scaled_local(Vector3(rect.size.x / foot.x, up, rect.size.y / foot.z))
 	if piece in LINEAR: # the gate and its broken twin are as thick as the wall (the kit's x is the thickness)
-		basis = basis.scaled_local(Vector3(rect.size.x / KIT_THICKNESS, 1, 1))
+		basis = basis.scaled_local(Vector3(absf(rect.size.dot(out)) / KIT_THICKNESS, 1, 1))
 	list.append(Transform3D(basis, Vector3(c.x, _lift(c, rect.size), c.y)))
 
 
@@ -245,15 +219,6 @@ func _lift(c: Vector2, size: Vector2) -> float:
 		for sy in [-0.5, 0.5]:
 			y = maxf(y, ground_height.call(c + Vector2(sx * size.x, sy * size.y)))
 	return y
-
-
-## The town's own house and the kit's material, for the houses beyond the field (TownDress).
-func house_mesh() -> Mesh:
-	return _mesh_of("house")
-
-
-func kit_material() -> Material:
-	return _get_material()
 
 
 func _mesh_of(piece: String) -> Mesh:

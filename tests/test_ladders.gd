@@ -157,7 +157,7 @@ func test_ladder_for_picks_the_nearer_way() -> void:
 	var u := first(s, 0, "spearman")
 	u.pos = s.gate_outside(5.0)
 	T.eq(s._ladder_for(u), -1, "at the gate: batter it")
-	u.pos = s._foot(1) + s._out * 3.0
+	u.pos = s._foot(1) + s.out_at(s.ladder_spots[0]) * 3.0
 	T.eq(s._ladder_for(u), 1, "beside a foot: that ladder, the gate standing")
 	s._ladder_load[1] = GameData.LADDER_CLIMBERS
 	T.ok(s._ladder_for(u) != 1, "a full ladder is passed by")
@@ -174,7 +174,7 @@ func test_charge_takes_ladder() -> void:
 	var s := siege({ spearman = 1 }, { recruit = 1 }, 2)
 	s.gate.hp = 1.0e9
 	var u := first(s, 0, "spearman")
-	u.pos = s._foot(0) + s._out * 12.0
+	u.pos = s._foot(0) + s.out_at(s.ladder_spots[0]) * 12.0
 	s.give_order(0, "inf", BattleSim.Order.CHARGE)
 	var climbed := false
 	while s.time < 20.0 and not climbed:
@@ -236,9 +236,9 @@ func test_climbers_open_gate() -> void:
 	T.eq(seen.get("gate_opened", 0), 1, "one gate_opened event")
 	T.eq(seen.get("gate_break", 0), 0, "no gate_break")
 	T.ok(s.gate.dead, "out of the fight")
-	T.ok(s.gate_opened and s.gate_open(), "open")
+	T.ok(s.gate_opened[0] == 1 and s.gate_open(), "open")
 	T.ok(not s.nav.is_blocked(s.gate_rect.get_center()), "the way is open")
-	T.ok(s.nav_for(1) == s.nav, "one grid for everyone")
+	T.ok(not s.nav_for(1).is_blocked(s.gate_rect.get_center()), "for the defender too")
 	T.ok(s.result().gate_hp > 0.0, "not broken: %s" % s.result().gate_hp)
 	var later := run(s, 5.0)
 	T.eq(later.get("gate_opened", 0), 0, "once")
@@ -254,7 +254,7 @@ func test_defender_stops_opening() -> void:
 	)
 	var seen := run(s, GameData.GATE_OPEN_TIME * 2.0)
 	T.eq(seen.get("gate_opened", 0), 0, "no gate_opened")
-	T.ok(not s.gate.dead and not s.gate_opened, "shut")
+	T.ok(not s.gate.dead and s.gate_opened[0] == 0, "shut")
 
 
 ## Openers at the inner gate point fight a defender who comes to stand within GATE_OPEN_R of it (else it stalls the
@@ -300,7 +300,7 @@ func test_gate_open_only_attackers() -> void:
 	s.order_units(1, ids, BattleSim.Order.HOLD, s.gate_inside(BattleSim.GATE_HOLD_OFF))
 	var seen := run(s, GameData.GATE_OPEN_TIME * 2.0)
 	T.eq(seen.get("gate_opened", 0), 0, "defenders do not open it")
-	T.ok(not s.gate_opened, "shut")
+	T.ok(s.gate_opened[0] == 0, "shut")
 	# the side decides, not the went_down flag: defenders marked as come down off the wall do not open it either
 	var w := siege({ spearman = 1 }, { recruit = GameData.GATE_OPENERS }, 2)
 	w.gate.hp = 1.0e9
@@ -328,7 +328,7 @@ func test_gate_open_only_attackers() -> void:
 	T.eq(broke, 1, "broken")
 	var after := run(b, GameData.GATE_OPEN_TIME * 2.0)
 	T.eq(after.get("gate_opened", 0) + after.get("gate_break", 0), 0, "no second event")
-	T.ok(not b.gate_opened, "broken, not opened")
+	T.ok(b.gate_opened[0] == 0, "broken, not opened")
 
 
 ## A person's Captain walks where the person steers him; standing at a ladder foot does not pull him up. A

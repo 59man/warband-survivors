@@ -1892,14 +1892,14 @@ func besieged_city(army_id: int) -> int:
 	return -1
 
 
-## Ladders the besiegers have built: points over LADDER_COST, at most as many as the city's layout has ladder spots.
+## Ladders the besiegers have built: points over LADDER_COST, at most as many as the city's layout allows (ladders_max).
 func ladders(city: int) -> int:
 	var s := siege_of(city)
 	if s.is_empty():
 		return 0
 	return mini(
 		floori(s.ladder_points / CampaignData.LADDER_COST),
-		CityLayouts.BY_SIZE[state.cities[city].size].ladders.size(),
+		CityLayouts.BY_SIZE[state.cities[city].size].ladders_max,
 	)
 
 
@@ -1914,7 +1914,7 @@ func ladder_eta(city: int) -> Dictionary:
 	for id: int in s.armies:
 		men += ladder_men(Regiments.counts(state.armies[army_index(id)].regiments))
 	var points := men * CampaignData.LADDER_POINTS
-	var spots: int = CityLayouts.BY_SIZE[state.cities[city].size].ladders.size()
+	var spots: int = CityLayouts.BY_SIZE[state.cities[city].size].ladders_max
 	var done := floori(s.ladder_points / CampaignData.LADDER_COST)
 	if points <= 0.0 or done >= spots:
 		return { per_turn = points / CampaignData.LADDER_COST, turns = -1 }
@@ -2216,10 +2216,10 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 			CampaignData.building(kind, "towers").count[c.buildings.get("towers", 0)],
 			standing_in(pb.city),
 			kind,
+			wall_block.gate_hp[wall] * st.size,
 		)
-		if not st.gate.is_empty():
-			st.gate.max_hp = wall_block.gate_hp[wall] * st.size
 		st.ladders = ladders(pb.city)
+		st.fronts = true
 		st.sides[1].hungry = (
 			c.food <= 0 and not siege_of(pb.city).is_empty()
 			and CampaignData.economy(kind_of(pb.city)).get("food", true)

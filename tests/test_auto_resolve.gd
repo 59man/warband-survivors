@@ -81,9 +81,9 @@ func test_walls_add_strength() -> void:
 		AutoResolve.side_strength(walled, 1) > AutoResolve.side_strength(open, 1),
 		"the defender's gate and towers count",
 	)
-	walled.gate.hp = 0.0
+	walled.gates[0].hp = 0.0
 	var no_gate := AutoResolve.side_strength(walled, 1)
-	walled.gate.hp = 30000.0
+	walled.gates[0].hp = 30000.0
 	T.ok(AutoResolve.side_strength(walled, 1) > no_gate, "more gate hit points, more strength")
 
 
@@ -166,13 +166,13 @@ func test_ladders_shorten_the_time_under_the_walls() -> void:
 	var half := log(AutoResolve.side_strength(_walled(2), 1) / bare)
 	T.near(half, 2.0 * full, full * 0.001, "half the ladders, twice the time: %f %f" % [half, full])
 	var broken := _walled(1)
-	broken.gate.hp = 1.0
+	broken.gates[0].hp = 1.0
 	T.ok(AutoResolve.side_strength(broken, 1) < AutoResolve.side_strength(_walled(4), 1), "a gate about to break is the quicker way in")
 
 
 ## The same setup with its gate broken: nothing to wait for.
 func _open(st: BattleSetup) -> BattleSetup:
-	st.gate.hp = 0.0
+	st.gates[0].hp = 0.0
 	return st
 
 

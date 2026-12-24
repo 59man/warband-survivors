@@ -570,7 +570,7 @@ func test_a_stone_on_a_wall_makes_debris_and_dust_on_men_only_dust() -> void:
 	var v := make_view("siege")
 	var s: BattleSim = v.get("_sim")
 	var wall: SimUnit = _siege_unit(v, "section")
-	var eng: SimUnit = s.spawn("mangonel", 1 - wall.side, Vector2(120, 80))
+	var eng: SimUnit = s.spawn("mangonel", 1 - wall.side, wall.pos + s.out_at(wall.pos) * 60.0)
 	var man: SimUnit = s.spawn("spearman", wall.side, Vector2(180, 80))
 	s.time = 1.0
 	s.events = events([{ kind = "hit", attacker = eng.id, target = wall.id, ranged = true, charged = false }])

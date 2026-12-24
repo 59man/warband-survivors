@@ -1441,3 +1441,11 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
   no rule and no shooting time changed.
 - **The sling** is whirled three times round the head, one cord is let go, and the next stone is laid in its pouch (source: slinging.org).
 - **The Mangonel's cup** is empty from the throw until the crew have wound the arm down and lift the next stone in.
+
+## Siege towns with walls all round (owner note 12, 2026-12-24)
+
+- Walls on all four sides, 1 gate in a village, 2 in a town, 3 in a city; sizes 60 x 52, 84 x 76 and 116 x 100 m inside the walls; 4, 15 and 44 houses in rows, a street from every gate to the square.
+- Ladders at most 2 / 4 / 6 as before, but they stand on the side where the attacker's foot stands.
+- The field is a square with the town in its middle and at least 100 m of open ground on every side, growing with the square root of the troops above 1000 (owner: "more squared and larger"). 761 men: 276, 300 and 332 m a side; 2000 men at a city: 416 m. Before: 236 x 188 to 300 x 240 m with 60 m behind the town.
+- The computer attacks one side for each 120 of its infantry, at most 1, 2 or 3 by difficulty.
+- Measured: a 2000-man siege step costs 235.6 million instructions against 232 before (+1.6 %, before the larger field). Computer sieges of 761 men end after 94 to 150 s; no attacker was stuck, nobody stood inside a wall.

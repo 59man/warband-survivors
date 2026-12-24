@@ -759,6 +759,12 @@ func top_info() -> Dictionary:
 	return d
 
 
+func _gate_text(sim: BattleSim, k: int, whole: String) -> String:
+	if not sim.gates[k].dead:
+		return whole
+	return "open" if sim.gate_opened[k] == 1 else "broken"
+
+
 ## The siege line, "" in a field battle: the gate's strength, the time left and the keep clock
 ## while it runs.
 func siege_text() -> String:
@@ -766,12 +772,14 @@ func siege_text() -> String:
 	if sim.kind != "siege":
 		return ""
 	var t := "Open town"
-	if sim.gate != null:
-		t = (
-			("Gate open" if sim.gate_opened else "Gate broken")
-			if sim.gate.dead
-			else "Gate %d/%d" % [ceili(sim.gate.hp / GameData.GATE_HP_SCALE), int(sim.gate.max_hp / GameData.GATE_HP_SCALE)] # campaign units, as the help and the town
-		)
+	if sim.gates.size() == 1:
+		t = "Gate " + _gate_text(sim, 0, "%d/%d" % [ceili(sim.gate.hp / GameData.GATE_HP_SCALE), int(sim.gate.max_hp / GameData.GATE_HP_SCALE)]) # campaign units, as the help and the town
+	elif not sim.gates.is_empty():
+		var each: Array[String] = []
+		for k in sim.gates.size():
+			var side := CityLayouts.SIDE_NAMES[CityLayouts.side_at(sim.inner, sim.gates[k].pos)]
+			each.append(side + " " + _gate_text(sim, k, "%d %%" % ceili(100.0 * sim.gates[k].hp / sim.gates[k].max_hp)))
+		t = "Gates: " + ", ".join(each)
 	t += "    Time left %s" % clock_text(GameData.SIEGE_TIME_LIMIT - sim.time)
 	if sim.keep_hold > 0.0:
 		t += "    Keep: %s taking it %d/%d s" % [
@@ -1358,15 +1366,20 @@ static func _field_help2() -> String:
 ## The siege rules, from the numbers in GameData; the same for the side that attacks and the side that holds the town.
 static func _siege_help() -> String:
 	var gate: Dictionary = GameData.UNITS.gate
-	var t := "SIEGE   Walls, the gate and buildings block everyone; the computer plays attackers or defenders alike.\n"
+	var t := "SIEGE   Walls, gates and buildings block everyone; the computer plays attackers or defenders alike.\n"
+	t += "The wall runs all round the town. A village has %d gate, a town %d, a city %d. The attacker may set up on any side and strike at several at once; his ladders stand where his foot does.\n" % [
+		CityLayouts.VILLAGE.gates.size(),
+		CityLayouts.TOWN.gates.size(),
+		CityLayouts.CITY.gates.size(),
+	]
 	var levels: Array[String] = [] # "30000 hit points at wall level 1", "60000 at level 2", ...
 	var hp: Array = CampaignData.building("", "wall").gate_hp
 	for n in range(1, hp.size()):
 		levels.append(
 			("%d hit points at wall level %d" if n == 1 else "%d at level %d") % [hp[n], n]
 		)
-	t += "Gate: it has %s (times the battle size) and breaks for good.\n" % ", ".join(levels)
-	t += "Your own troops can pass your gate; the enemy must break it or open it from inside.\n"
+	t += "Gate: each has %s (times the battle size) and breaks for good.\n" % ", ".join(levels)
+	t += "Your own troops can pass your gates; the enemy must break one or open it from inside.\n"
 	t += "Melee troops batter it, arrows do only %d %% damage and cavalry %d %%.\n" % [
 		roundi(gate.ranged_in * 100.0),
 		roundi(gate.cav_in * 100.0),

@@ -31,7 +31,7 @@ func siege(hero: String, towers := 0) -> BattleSim:
 	st.add_city(CityLayouts.TOWN, 1, 1, 3000.0, towers)
 	st.sides[0].at = st.keep.pos + Vector2(-75, 0)
 	var s := BattleSim.new(st)
-	s._teleport(s.sides[1].hero, s.doors[0] + Vector2(8.0, 0.0))
+	s._teleport(s.sides[1].hero, s.doors[0] + Vector2(3.5, 0.0))
 	return s
 
 

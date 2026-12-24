@@ -74,6 +74,7 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 		# (a newcomer joins at the back, nobody walks back past another)
 		var list: Array = columns[k]
 		var foot := sim._foot(k)
+		var out := sim.out_at(foot)
 		list.sort_custom(
 			func(a: SimUnit, b: SimUnit) -> bool:
 				var da := a.pos.distance_squared_to(foot)
@@ -88,7 +89,7 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 				@warning_ignore("integer_division")
 				back = GameData.AI_LADDER_COLUMN + j / GameData.LADDER_WAIT_ROW
 				aside = j % GameData.LADDER_WAIT_ROW - (GameData.LADDER_WAIT_ROW - 1) / 2.0
-			list[i].slot = foot + (sim._out * back + sim._out.orthogonal() * aside) * GameData.LADDER_QUEUE_GAP
+			list[i].slot = foot + (out * back + out.orthogonal() * aside) * GameData.LADDER_QUEUE_GAP
 
 
 ## Band `b` (living men `list`, in id order) brings its ranks up to date: under a loose CHARGE (not
@@ -399,6 +400,9 @@ static func lay_bands(
 	var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
 	var lo := sim.arena.position + m
 	var hi := sim.arena.end - m
+	if sim.inner.has_point(c): # an order inside the walls: a band beside it does not stand beyond them
+		lo = sim.inner.position + m
+		hi = sim.inner.end - m
 	for g: String in GameData.GROUPS:
 		var row: Array = rows[g]
 		if row.is_empty():
