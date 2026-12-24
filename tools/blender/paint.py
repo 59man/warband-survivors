@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cycles_gpu import use_gpu  # noqa: E402
 
 HAZE = None
+NIGHT = None  # set before town_kit is imported: its haze in place of the town's (menu.py)
 R = random.Random(4)
 
 
