@@ -24,7 +24,8 @@ pivot depth), the pivot in Godot axes (Y up, depth along +Z = the way the model 
 What a clip can move or hide by itself is built in `with m.loose(STRING):` (the middle of a bowstring) or `with m.loose(LOAD):` (the arrow,
 bolt, javelin or stone that leaves at the shot): its part id is 16 x the kind + the part that carries it. What swings about the
 fist (`with m.swing(hand):`, a sling, a javelin) keeps its own direction whatever the arm does. An arm built with
-`elbow=True` has the elbow for its grip. The grip and the depth of a centaur's trunk go to UV2 and UV3 (x, height; depth, 2 + trunk
+`elbow=True` has the elbow for its grip. A weapon in both hands, a spear and a flail are built in `with wield(m, hold, ...)`: weapon
+and arms are kinds of their own on the BODY part, and the arms follow the weapon. The grip and the depth of a centaur's trunk go to UV2 and UV3 (x, height; depth, 2 + trunk
 depth, -1 for its horse half, 10 + the shoulder's x for an arm with an elbow), written only for the models that have them.
 Flames (`with m.flame(base_z):`, used by cult_flame and the candles) also write UV0.y = 1 + the flame's base height in
 metres (0 = not a flame): the shader flickers and lights them whatever part they belong to (they keep their arm).
@@ -143,7 +144,7 @@ def ik(sh, hand, l1, l2, hint):
     return sh + dn * a + p * h, hand
 
 
-STRING, LOAD, FORE, UPPER = 1, 2, 3, 4  # Model.loose
+STRING, LOAD, FORE, UPPER, POLE, FORE_LEFT, UPPER_LEFT, BALL = 1, 2, 3, 4, 5, 6, 7, 8  # Model.loose
 FAR, NEAR = -1.0, -2.0  # Model.gear: values of the flame layer (a flame's are over 1), exported as UV.y .25 and .4
 
 
@@ -511,16 +512,18 @@ def tabard(m, mat_, zt=1.47, zb=.52, w=.155, y=.14, flip=1.0):
         m.plate(pts, .025, mat_, X((0, s * y, 0)))
 
 
-def arm(m, sx, hand, sleeve, forearm, glove="leather", hint=(0, .4, -1), r=.052, l=(.30, .28), shoulder_z=1.40, sw=.25, elbow=False):
-    """An arm to `hand`; elbow: a clip can put its hand anywhere (GameData.ANIM `reach`), else it swings stiff from the shoulder. Returns the hand."""
+def arm(m, sx, hand, sleeve, forearm, glove="leather", hint=(0, .4, -1), r=.052, l=(.30, .28), shoulder_z=1.40, sw=.25, elbow=False, free=False):
+    """An arm to `hand`; elbow: a clip can put its hand anywhere (GameData.ANIM `reach`), else it swings stiff from the shoulder; free: it belongs to the trunk and follows
+    the weapon (see wield). Returns the hand."""
     sh = V((sx * sw, 0, shoulder_z))
-    el, hand = ik(sh, hand, l[0], l[1], (sx * .3, hint[1], hint[2]))
-    pid = ARM_L if sx == L else ARM_R
+    el, hand = ik(sh, hand, l[0], l[1], hint if free else (sx * .3, hint[1], hint[2]))
+    pid = BODY if free else ARM_L if sx == L else ARM_R
+    upper, fore = (UPPER_LEFT, FORE_LEFT) if free and sx == L else (UPPER, FORE)
     with m.part(pid, sh):
         m.shoulder = sh.x + m.off.x if elbow else 0.0
-        with m.swing(el if elbow else None), m.loose(UPPER if elbow else 0):
+        with m.swing(el if elbow else None), m.loose(upper if elbow else 0):
             m.limb(sh, el, r * 1.2, r, sleeve)
-        with m.swing(el if elbow else None), m.loose(FORE if elbow else 0):
+        with m.swing(el if elbow else None), m.loose(fore if elbow else 0):
             m.limb(el, hand, r, r * .8, forearm)
             d = (hand - el).normalized()
             m.limb(hand - d * .085, hand - d * .035, r * 1.05, r * 1.15, glove)  # cuff
@@ -529,6 +532,31 @@ def arm(m, sx, hand, sleeve, forearm, glove="leather", hint=(0, .4, -1), r=.052,
     m.shoulder = 0.0
     m.hands.append((V(hand) + m.off, pid, V(sh) + m.off))
     return hand
+
+
+# How a weapon that leads its arms is held at rest, the same numbers as GameData.ARMS: the right fist, where the shaft points (degrees above
+# level, degrees to the left), the left hand's place on the shaft ahead of the fist (None: that arm is the builder's), elbows, arm lengths.
+HOLDS = {
+    "spear": ((-.29, -.06, 1.04), 38, 3, None, (-.3, 1, -.4), None, (.30, .28)),
+    "pole": ((-.20, -.08, 1.03), 42, 20, .42, (-.6, .6, -.6), (.6, 0, -.8), (.30, .28)),
+    "great": ((-.08, -.30, 1.14), 68, -8, -.17, (-.6, .3, -.8), (.6, .3, -.8), (.31, .29)),
+    "flail": ((-.34, -.20, 1.12), 50, -15, None, (-.6, .6, -.4), None, (.30, .28)),
+}
+
+
+@contextmanager
+def wield(m, hold, right, left=None, r=.052):
+    """A weapon in one or both hands that leads them: whatever a clip does, the fists stay on it (UnitRenderer.wield). Builds the arms;
+    right and left are (sleeve, forearm, glove). `with wield(m, "pole", ...) as (fist, d, edge):` build the weapon through fist
+    along d, its edge towards `edge` (forward and down: the side a chop lands on)."""
+    fist, up, side, apart, elbow_r, elbow_l, l = HOLDS[hold]
+    fist, e, a = V(fist), rad(up), rad(side)
+    d = V((sin(a) * cos(e), -cos(a) * cos(e), sin(e)))
+    arm(m, R, fist, *right, hint=elbow_r, r=r, l=l, elbow=True, free=True)
+    if left:
+        arm(m, L, fist + d * apart, *left, hint=elbow_l, r=r, l=l, elbow=True, free=True)
+    with m.part(BODY, fist), m.swing(fist), m.loose(POLE):
+        yield fist, d, V((sin(a) * sin(e), -cos(a) * sin(e), -cos(e)))
 
 
 def face(m, z, mat_, s=1.0, y=0.0):
@@ -627,7 +655,7 @@ def shield_round(m, c, r=.20, face="team", yaw=0.0, boss="rust"):
 
 
 @held
-def polearm(m, hand, d, back=.9, front=1.7, head="spear", r=.022):
+def polearm(m, hand, d, back=.9, front=1.7, head="spear", r=.022, edge=(1, 0, 0)):
     """Shaft through the hand along direction d, with a head. Returns the tip."""
     d = V(d).normalized()
     a, b = V(hand) - d * back, V(hand) + d * front
@@ -649,8 +677,8 @@ def polearm(m, hand, d, back=.9, front=1.7, head="spear", r=.022):
         m.limb(b + d * .12 + V((.06, 0, 0)), b + d * .26 + V((.09, 0, .0)) + d * .0, .035, .02, "rust", wide=(1.2, .5))
         m.limb(b + d * .26 + V((.09, 0, 0)), b + d * .22 + V((.02, 0, 0)) - d * .0 + V((.0, 0, -.0)), .02, 0, "steel")
         return b + d * .36
-    if head == "halberd":  # spike, axe blade to the left (+x), beak to the right
-        x = V((1, 0, 0))
+    if head == "halberd":  # spike, axe blade towards edge, beak on the other side
+        x = V(edge)
         M = Matrix.Translation(b) @ Matrix((x, d.cross(x).normalized(), d)).transposed().to_4x4()
         m.limb(b - d * .04, b + d * .08, r * 1.7, r * 1.7, "steel")
         m.limb(b + d * .08, b + d * .40, .035, 0, "steel", wide=(1, .3))
@@ -725,6 +753,12 @@ def sword(m, grip, d, blade=.75, mat_="steel"):
         mat_ = mat_ if VARIANT == 1 else "rust"
     m.limb(g + d * .11, g + d * (.11 + blade), 1, .75, mat_, wide=(.032, .010))
     m.limb(g + d * (.11 + blade), g + d * (.11 + blade + .12), .75, 0, mat_, wide=(.032, .010))
+
+
+def great_blade(m, b, d, edge, length, tip, w, mat_):
+    """A two-handed sword's blade from b along d, one edge towards `edge`."""
+    M = Matrix.Translation(b) @ Matrix((edge, d.cross(edge).normalized(), d)).transposed().to_4x4()
+    m.plate([(-w, 0), (w, 0), (w * .8, length), (0, length + tip), (-w * .8, length)], .016, mat_, M)
 
 
 def side_arm(m, weapon, sleeve, forearm, glove, r=.05, right=(-.27, -.32, 1.20), left=(.24, -.34, 1.12), hip=True, sw=.25):
@@ -983,8 +1017,8 @@ def spearman(m):
     head(m, 1.62)
     kettle(m, 1.67, 1.08)
     m.blob((.31, .0, 1.47), (.15, .13, .09), "steel", n=6)  # one big pauldron, left only
-    arm(m, R, (-.27, -.18, 1.12), "mail", "cloth_dark", "leather", r=.054)
-    polearm(m, (-.27, -.18, 1.12), V((0, -.34, .94)), back=.9, front=1.95, head="spear")
+    with wield(m, "spear", ("mail", "cloth_dark", "leather"), r=.054) as (g, d, edge):
+        polearm(m, g, d, back=.75, front=2.0, head="spear")
     arm(m, L, (.25, -.24, 1.06), "mail", "steel", "leather", r=.054)
     shield_heater(m, (.29, -.33, 1.02), w=.25, h=.40)  # big kite-like heater, covers him from knee to chin
 
@@ -1064,19 +1098,13 @@ def hero(m):
     m.limb((0, .30, 3.55), (.10, .30, 3.78), .02, 0, "bone", n=3)
     m.box((0, -.01, 1.22), (.50, .36, .05), "leather", rot=(0, 0, .0))  # baldric strap
     # two-handed greatsword held upright before him
-    hr, hl = V((-.07, -.30, 1.14)), V((.06, -.30, .98))
-    arm(m, R, hr, "steel", "steel", "steel", r=.06, hint=(-.4, .5, -1), l=(.31, .29))
-    arm(m, L, hl, "steel", "cloth_dark", "steel", r=.06, hint=(.4, .6, -1), l=(.31, .29))
-    with m.carry(hr):
-        g = V((0, -.31, .78))
-        d = V((0, -.10, 1)).normalized()
-        m.limb(g, g + d * .62, .022, .022, "leather", n=4)
+    with wield(m, "great", ("steel", "steel", "steel"), ("steel", "cloth_dark", "steel"), r=.06) as (h, d, edge):
+        g = h - d * .26
+        m.limb(g, g + d * .40, .022, .022, "leather", n=4)
         m.blob(g, .045, "rust", n=5)
-        m.limb(g + d * .62 - V((.17, 0, 0)), g + d * .62 + V((.17, 0, 0)), .02, .02, "steel")
-        b0 = g + d * .65
-        m.limb(b0, b0 + d * 1.30, 1, .8, "steel", wide=(.04, .010))
-        m.limb(b0 + d * 1.30, b0 + d * 1.52, .8, 0, "steel", wide=(.04, .010))
-        m.limb(b0 + d * .55 + V((.045, 0, 0)), b0 + d * .75 + V((.05, 0, 0)), .018, .018, "rust", wide=(1, .4))  # notch
+        m.limb(g + d * .40 - edge * .17, g + d * .40 + edge * .17, .02, .02, "steel")
+        b0 = g + d * .43
+        great_blade(m, b0, d, edge, 1.30, .22, .045, "steel")
     # trophy skull on the belt
     m.blob((.23, -.16, .93), (.055, .05, .06), "bone", n=5)
     m.box((.23, -.175, .88), (.05, .03, .03), "bone")
@@ -1275,11 +1303,8 @@ def halberdier(m):
     m.plate([(-.04, 0), (.04, 0), (.06, .20), (-.02, .27)], .03, "team", X((0, -.01, 1.87)) @ RZ)  # plume on the kettle
     for sx in (L, R):
         m.blob((sx * .32, 0, 1.47), (.15, .13, .09), "steel", n=6)
-    d = V((0, -.28, .96)).normalized()
-    p0 = V((-.04, -.20, .90))
-    arm(m, R, p0 + d * .15, "mail", "steel", "steel", r=.056)
-    arm(m, L, p0 + d * .45, "mail", "steel", "steel", r=.056)
-    polearm(m, p0, d, back=.75, front=2.1, head="halberd")
+    with wield(m, "pole", ("mail", "steel", "steel"), ("mail", "steel", "steel"), r=.056) as (g, d, edge):
+        polearm(m, g, d, back=.55, front=1.75, head="halberd", edge=edge)
 
 
 @unit("crossbowman", "Crossbowman", "player")
@@ -1897,10 +1922,8 @@ def gravedigger(m):
     m.limb((.0, .20, 1.34), (.0, .21, 1.40), .06, .03, "mud", n=4)
     m.limb((-.1, .16, 1.28), (.1, -.1, 1.2), .012, .012, "leather", n=3)
     m.limb((0, .20, 1.30), (.07, .24, 1.42), .02, 0, "bone", n=3)
-    hr, hl = V((-.20, -.28, 1.06)), V((.15, -.48, 1.18))
-    arm(m, R, hr, "cloth_dark", "flesh_dead", "flesh_dead", r=.05)
-    arm(m, L, hl, "cloth_dark", "bone", "flesh_dead", r=.05, hint=(.5, .3, -1))
-    shovel(m, hr, V((.12, -.55, .82)), back=.30, front=.62)
+    with wield(m, "pole", ("cloth_dark", "flesh_dead", "flesh_dead"), ("cloth_dark", "bone", "flesh_dead"), r=.05) as (g, d, edge):
+        shovel(m, g, d, back=.30, front=.85)
 
 
 # ---------------- The Dead's tier 3 troops, second choices and the bone catapult (phase 8 Part 2 Task 3)
@@ -1920,8 +1943,8 @@ def bone_spear(m):
     m.box((0, -.095, 1.59), (.10, .02, .03), "mud")
     kettle(m, 1.67, .95, "rot", "rust")
     m.blob((-.31, 0, 1.47), (.13, .12, .08), "rust", n=6)  # right pauldron only (the left hand has the shield)
-    hand = arm(m, R, (-.27, -.20, 1.12), "rot", "bone", "rust", r=.054)
-    polearm(m, hand, V((0, -.42, .90)), back=.9, front=2.0, head="spear")
+    with wield(m, "spear", ("rot", "bone", "rust"), r=.054) as (g, d, edge):
+        polearm(m, g, d, back=.75, front=2.05, head="spear")
     arm(m, L, (.25, -.26, 1.06), "rot", "bone", "bone", r=.054)
     shield_heater(m, (.29, -.34, 1.02), w=.22, h=.34, rim="rust")
 
@@ -2242,11 +2265,15 @@ def flagellant(m):
     m.limb((0, -.01, 1.62), (0, -.01, 1.72), .12, .10, "steel", n=6)  # spiked iron band
     for a in range(5):
         m.limb((.11 * cos(a * 1.26), -.01 + .11 * sin(a * 1.26), 1.70), (.15 * cos(a * 1.26), -.01 + .15 * sin(a * 1.26), 1.80), .015, 0, "rust", n=3)
-    hand = arm(m, R, (-.26, -.22, 1.46), "skin", "skin", "steel", r=.052, hint=(-.5, .2, -1))  # whirling the flail overhead
-    with m.carry(hand):
-        m.limb(hand, hand + V((-.02, -.04, .30)), .022, .02, "wood", n=4)
-        cult_chain(m, hand + V((-.02, -.04, .30)), (.05, -.60, 1.95), sag=.0, n=5, r=.012)
-        cult_spikeball(m, (.05, -.66, 1.95))
+    with wield(m, "flail", ("skin", "skin", "steel")) as (g, d, edge):
+        m.limb(g - d * .10, g + d * .32, .022, .020, "wood", n=5)
+        m.limb(g + d * .29, g + d * .34, .028, .028, "rust", n=5)
+        tip = g + d * .33
+        m.shoulder = g.x  # the ball knows its fist by the pivot and this
+        with m.loose(BALL), m.swing(tip):  # hangs from the end of the handle, swings about it
+            cult_chain(m, tip, tip - V((0, 0, .34)), sag=.0, n=5, r=.012)
+            cult_spikeball(m, tip - V((0, 0, .40)))
+        m.shoulder = 0.0
     arm(m, L, (.30, -.22, 1.12), "skin", "steel", "steel", r=.052, hint=(.5, .2, -1))
     with m.carry(V((.30, -.22, 1.12))):
         m.limb((.20, -.15, 1.05), (.34, -.12, .55), .012, .012, "steel", n=3)  # a loose chain from the left fist
@@ -2295,13 +2322,9 @@ def pyre_warden(m):
     for sx in (L, R):
         m.blob((sx * .34, 0, 1.47), (.16, .14, .10), "char", n=6)
         m.limb((sx * .36, 0, 1.52), (sx * .44, -.02, 1.76), .045, 0, "rust", n=4)
-    d = V((0, -.26, .96)).normalized()
-    p0 = V((-.04, -.20, .90))
-    arm(m, R, p0 + d * .15, "char", "char", "steel", r=.058)
-    arm(m, L, p0 + d * .45, "char", "char", "steel", r=.058)
-    with m.carry(p0 + d * .15):
-        cult_staff(m, p0 - d * .70, p0 + d * 1.75, "wood", .03)
-        cult_brazier(m, p0 + d * 1.85, s=.85)
+    with wield(m, "pole", ("char", "char", "steel"), ("char", "char", "steel"), r=.058) as (g, d, edge):
+        cult_staff(m, g - d * .60, g + d * 1.45, "wood", .03)
+        cult_brazier(m, g + d * 1.55, s=.85)
 
 
 @unit("slinger", "Ash Slinger", "enemy")
@@ -2853,13 +2876,10 @@ def gorehorn(m):
     beast_head(m, 1.50, y=-.34, s=1.3, mat_="pelt", snout=.15, tusks=False, horns=(.36, .14, .50))
     for sx in (L, R):  # team wraps on the horn roots
         m.limb((sx * .105, -.35, 1.66), (sx * .205, -.35, 1.77), .062, .054, "team", n=5)
-    hand = barm(m, R, (-.30, -.58, 1.12), lean=.26, r=.08)
-    barm(m, L, (.26, -.56, 1.16), lean=.26, r=.08, hint=(0, .3, -1))
-    d = V((0, -.30, 1))  # a short two-handed axe with a bone blade
-    with m.carry(hand):
-        m.limb(V(hand) - d * .30, V(hand) + d * .50, .026, .026, "wood", n=5)
-        m.plate([(0, .06), (.04, .14), (.24, .17), (.28, .04), (.26, -.12), (.04, -.10), (0, -.04)], .03, "bone",
-                X(V(hand) + d * .46) @ Matrix.Rotation(rad(-15), 4, "X"))
+    with m.at((0, -.26, .02)), wield(m, "pole", ("pelt", "hide", "horn"), ("pelt", "hide", "horn"), r=.08) as (g, d, edge):
+        m.limb(g - d * .30, g + d * .95, .026, .026, "wood", n=5)  # a two-handed axe with a bone blade
+        M = Matrix.Translation(g + d * .86) @ Matrix((edge, d.cross(edge).normalized(), d)).transposed().to_4x4()
+        m.plate([(0, .06), (.04, .14), (.24, .17), (.28, .04), (.26, -.12), (.04, -.10), (0, -.04)], .03, "bone", M)
 
 
 @unit("bramblehide", "Bramblehide", "enemy")
@@ -2876,8 +2896,8 @@ def bramblehide(m):
     thorns(m, [(x, .10, z) for x in (-.18, 0, .18) for z in (1.12, 1.32, 1.46)], (0, 1, .5), .16)  # a hedge of thorns down the back
     skirt(m, "team", 1.58, 1.30, .22, .15, cy=-.02, flare=1.5, mud=None, jit=(0, .08, .02, .09, .0, .06, .1, .03))  # mantle
     beast_head(m, 1.62, y=-.06, s=1.1, mat_="hide", horns=(.14, .16, .12), tusks=True)
-    hand = barm(m, R, (-.30, -.34, 1.24), lean=.06, r=.078, sleeve="briar")
-    bone_spear(m, hand, V((0, -.95, .30)), back=.8, front=2.3, pennant=True)
+    with m.at((0, -.06, .02)), wield(m, "spear", ("briar", "hide", "horn"), r=.078) as (g, d, edge):
+        bone_spear(m, g, d, back=.75, front=2.1, pennant=True)
     barm(m, L, (.30, -.40, 1.12), lean=.06, r=.078, sleeve="briar", hint=(0, .3, -1))
     shield_round(m, (.38, -.46, 1.12), r=.36, face="team", yaw=-.35, boss="horn")
     for k in range(8):  # thorn rim
@@ -3257,17 +3277,11 @@ def cairn_lord(m):
     for sx in (L, R):  # two great horns
         m.limb((sx * .13, 0, 1.76), (sx * .26, -.04, 1.88), .04, .03, "bone", n=4)
         m.limb((sx * .26, -.04, 1.88), (sx * .24, -.14, 2.06), .03, 0, "bone", n=4)
-    hr, hl = V((-.08, -.30, 1.14)), V((.06, -.30, .98))
-    arm(m, R, hr, "rust", "rust", "steel", r=.06, hint=(-.4, .5, -1), l=(.31, .29))
-    arm(m, L, hl, "rust", "bone", "steel", r=.06, hint=(.4, .6, -1), l=(.31, .29))
-    with m.carry(hr):
-        g = V((0, -.31, .80))
-        d = V((0, -.12, 1)).normalized()
-        m.limb(g, g + d * .55, .022, .022, "leather", n=4)
-        m.limb(g + d * .55 - V((.15, 0, 0)), g + d * .55 + V((.15, 0, 0)), .02, .02, "rust")
-        b0 = g + d * .58
-        m.limb(b0, b0 + d * 1.20, 1, .8, "rust", wide=(.045, .010))
-        m.limb(b0 + d * 1.20, b0 + d * 1.42, .8, 0, "rust", wide=(.045, .010))
+    with wield(m, "great", ("rust", "rust", "steel"), ("rust", "bone", "steel"), r=.06) as (h, d, edge):
+        g = h - d * .26
+        m.limb(g, g + d * .40, .022, .022, "leather", n=4)
+        m.limb(g + d * .40 - edge * .15, g + d * .40 + edge * .15, .02, .02, "rust")
+        great_blade(m, g + d * .43, d, edge, 1.20, .22, .05, "rust")
     m.blob((.23, -.16, .93), (.055, .05, .06), "bone", n=5)
 
 

@@ -54,6 +54,7 @@ const AIM_WAIT := 0.3 # seconds a shooter keeps his bow drawn when the shot does
 const FADE_TIME := 0.12 # seconds one clip takes to go over into the next
 const MM_STRIDE := 20 # 12 floats of transform, 4 of colour (always white: the model's vertex colour must pass unchanged) and 4 of INSTANCE_CUSTOM
 
+
 class Slot extends RefCounted:
 	var node: MeshInstance3D # null when drawn by a Group
 	var group: Group
@@ -244,7 +245,13 @@ func play(event: Dictionary) -> void:
 			if t != null:
 				t.flash = FLASH_TIME
 				if (t.once.is_empty() or GameData.ANIM[t.once].get("rest", false)) and t.dying < 0.0: # not in the middle of its own blow
-					_play_once(t, GameData.clip_for(t.rig, "block" if t.shield and t.rig == "man" else "flinch"))
+					_play_once(
+						t,
+						GameData.clip_for(
+							t.rig,
+							"block" if t.shield and t.rig == "man" else "flinch",
+						),
+					)
 			if a != null and a.dying < 0.0:
 				a.foe = event.target
 				if a.side_arm:
@@ -273,9 +280,13 @@ func play(event: Dictionary) -> void:
 func _aim(s: Slot, u: SimUnit) -> void:
 	var a: Dictionary = GameData.ANIM[s.aim]
 	var due: bool = (
-		u.target != null and not u.target.dead and not u.routed and not u.dead and not s.armed and u.ammo != 0
-		and u.cooldown < a.length and u.cooldown > -AIM_WAIT and u.climb <= 0.0 and u.stair <= 0.0
-		and not u.brawl and u.pos.distance_to(u.target.pos) <= u.reach + u.target.radius and u.pos.distance_to(u.target.pos) > u.min_reach + u.target.radius
+		u.target != null and not u.target.dead and not u.routed and not u.dead and not s.armed
+		and u.ammo != 0 and u.cooldown < a.length and u.cooldown > -AIM_WAIT
+		and u.climb <= 0.0 and u.stair <= 0.0 and not u.brawl
+		and u.pos.distance_to(u.target.pos) <= u.reach + u.target.radius and u.pos.distance_to(
+			u.target.pos
+		)
+		> u.min_reach + u.target.radius
 	)
 	if s.once == s.aim:
 		if not due: # over a clip's length again: he has shot (its event may be of a step that was not drawn)
@@ -300,7 +311,9 @@ func _play_once(s: Slot, clip: String) -> void:
 ## The clip of a blow, in the slot's rig: a shooter's own for a shot, strike for a blow in melee (an archer out of arrows), an
 ## engine's own (fire, ram) whatever it hits. "" when the rig has none.
 func _blow_of(a: Slot, ranged: bool) -> String:
-	var base := a.attack if ranged or a.attack in ["strike", "thrust", "ram", "fire"] else "strike"
+	var base := a.attack if (
+		ranged or a.attack in ["strike", "thrust", "chop", "cleave", "lash", "ram", "fire"]
+	) else "strike"
 	var c := GameData.clip_for(a.rig, base)
 	return c if c != "" else GameData.clip_for(a.rig, "strike")
 
@@ -311,7 +324,10 @@ func clip_of(s: Slot) -> int:
 	if not GameData.GAITS.has(s.rig):
 		return 0
 	if s.dying >= 0.0:
-		return GameData.ANIM[s.once].id if GameData.ANIM.has(s.once) and GameData.ANIM[s.once].get("hold", false) else 0
+		return GameData.ANIM[s.once].id if GameData.ANIM.has(s.once) and GameData.ANIM[s.once].get(
+				"hold",
+				false,
+			) else 0
 	if s.climb_y >= 0.0:
 		return GameData.ANIM.climb.id
 	if not s.once.is_empty():
@@ -480,22 +496,32 @@ func _advance(s: Slot, dt: float) -> void:
 	if c != s.clip:
 		s.last_clip = s.clip
 		s.last_u = minf(_u_of(s), 31.0 / 32.0)
-		s.fade = 1.0 if s.clip > 0 and not (s.aim != "" and s.clip == GameData.ANIM[s.aim].id and s.once == GameData.clip_for(s.rig, s.attack)) else 0.0 # a shot goes on from the drawn bow
+		s.fade = 1.0 if (
+			s.clip > 0
+			and not (s.aim != "" and s.clip == GameData.ANIM[s.aim].id
+			and s.once == GameData.clip_for(s.rig, s.attack))
+		) else 0.0 # a shot goes on from the drawn bow
 		s.clip = c
 		s.clip_t = 0.0
 	s.under = 0
-	if not s.once.is_empty() and s.dying < 0.0 and s.speed > 0.05 * s.base_speed and _since_step <= STALL:
+	if (
+		not s.once.is_empty() and s.dying < 0.0
+		and s.speed > 0.05 * s.base_speed and _since_step <= STALL
+	):
 		s.under = _gait_of(s) # it strikes on the move: the legs go on
 		var g: Dictionary = _tables.clips[s.under]
 		if g.get("stride", 0.0) > 0.0:
 			s.under_u = fposmod(s.under_u + dt * minf(s.speed / g.stride, MAX_RATE / g.length), 1.0)
-	var a: Dictionary = _tables.clips[c] if c > 0 else {}
+	var a: Dictionary = _tables.clips[c] if c > 0 else { }
 	if a.is_empty():
 		return
 	if not a.loop:
 		s.clip_t = s.once_t
 	elif a.get("stride", 0.0) > 0.0:
-		s.clip_t = fposmod(s.clip_t + dt * minf(s.speed / a.stride, MAX_RATE / a.length) * a.length, a.length)
+		s.clip_t = fposmod(
+			s.clip_t + dt * minf(s.speed / a.stride, MAX_RATE / a.length) * a.length,
+			a.length,
+		)
 	else:
 		s.clip_t = fposmod(s.clip_t + dt, a.length)
 
@@ -687,7 +713,7 @@ func _clip_offset(s: Slot) -> float:
 	return s.phase / TAU * _tables.clips[s.clip].length
 
 
-const CLIP_ROWS := 19 # and CLIP_FRAMES: as in unit_anim.gdshaderinc
+const CLIP_ROWS := 23 # and CLIP_FRAMES: as in unit_anim.gdshaderinc
 const CLIP_FRAMES := 32
 const HIPS := { man = 0.85, rider = 1.5, mount = 1.5, beast = 9.0, giant = 1.5, engine = 9.0 } # metres: a trunk twists and bows above them
 
@@ -696,7 +722,12 @@ const HIPS := { man = 0.85, rider = 1.5, mount = 1.5, beast = 9.0, giant = 1.5, 
 ## `clips[id]` = the clip's block (id 0 is empty), for the renderer's own timing. Built once.
 func anim_tables() -> Dictionary:
 	if _tables.is_empty():
-		var img := Image.create_empty(CLIP_FRAMES + 1, GameData.ANIM_MAX_CLIPS * CLIP_ROWS, false, Image.FORMAT_RGBAF)
+		var img := Image.create_empty(
+			CLIP_FRAMES + 1,
+			GameData.ANIM_MAX_CLIPS * CLIP_ROWS,
+			false,
+			Image.FORMAT_RGBAF,
+		)
 		var clips: Array[Dictionary] = []
 		clips.resize(GameData.ANIM_MAX_CLIPS)
 		for name: String in GameData.ANIM:
@@ -704,17 +735,31 @@ func anim_tables() -> Dictionary:
 			clips[a.id] = a
 			var row: int = a.id * CLIP_ROWS
 			for x in CLIP_FRAMES + 1:
-				img.set_pixel(x, row, Color(a.length, 1.0 if a.loop else 0.0, HIPS[a.rig], 0.0))
+				var led: bool = a.has("arm") and GameData.ARMS[a.arm].has("shaft")
+				img.set_pixel(
+					x,
+					row,
+					Color(
+						a.length,
+						1.0 if a.loop else 0.0,
+						HIPS[a.rig],
+						GameData.ARMS[a.arm].hand.y if led else 0.0,
+					),
+				)
 				for part: String in GameData.PARTS:
 					if part != "body":
-						img.set_pixel(x, row + GameData.PARTS[part], pose_at(a, part, x / float(CLIP_FRAMES)))
+						img.set_pixel(
+							x,
+							row + GameData.PARTS[part],
+							pose_at(a, part, x / float(CLIP_FRAMES)),
+						)
 				img.set_pixel(x, row + CLIP_ROWS - 1, pose_at(a, "body", x / float(CLIP_FRAMES)))
 		_tables = { texture = ImageTexture.create_from_image(img), clips = clips }
 	return _tables
 
 
 ## The pose of `part` at u = 0 to 1 along clip block `a`: its swing plus its keys. (pitch, sweep, slide, bend), for "body"
-## (lean, twist, bow, rise), for "string" and "load" (up, across, forward, gone), for "fore_r" and "weapon" (pitch, sweep).
+## (lean, twist, bow, rise), for "string" and "load" (up, across, forward, gone), for "weapon" (pitch, sweep), for the halves of the arms, "pole" and "ball" a quaternion.
 static func pose_at(a: Dictionary, part: String, u: float) -> Color:
 	var out := Color(0, 0, 0, 0)
 	if part == "body":
@@ -726,18 +771,31 @@ static func pose_at(a: Dictionary, part: String, u: float) -> Color:
 		var sw := sin(TAU * (u * (w[2] if w.size() > 2 else 1.0) + w[1]))
 		out.r = w[0] * sw
 		out.b = (w[3] if w.size() > 3 else 0.0) * sw
+	if (
+		a.has("arm") and GameData.ARMS[a.arm].has("shaft")
+		and part in ["hand_r", "fore_r", "upper_r", "pole", "fore_l", "upper_l", "ball"]
+	):
+		return _wielded(a, part, u)
+	if part in ["pole", "fore_l", "upper_l", "ball"]:
+		return Color(0, 0, 0, 1)
 	if part == "fore_r" or part == "upper_r":
 		var turn := Quaternion.IDENTITY
 		if a.has("arm"):
 			var arm: Dictionary = GameData.ARMS[a.arm]
 			var off := pose_at(a, "hand_r", u)
 			var to: Vector3 = arm.hand + Vector3(off.g, off.r, off.b)
-			var elbow := _elbow(arm, arm.hand)
-			turn = _turn(elbow[0] - arm.shoulder, _elbow(arm, to)[0] - arm.shoulder) if part == "upper_r" else _turn(elbow[1] - elbow[0], _elbow(arm, to)[1] - _elbow(arm, to)[0])
+			turn = _bent(arm, arm.hand, to, part == "upper_r")
 		return Color(turn.x, turn.y, turn.z, turn.w)
 	if part == "weapon" and a.has("whirl"): # full turns before the pose its keys give, faster and faster
 		out.g = -360.0 * a.whirl * (1.0 - pow(u, 1.6))
-	var keys: Array = a.get("keys", {}).get(part, [])
+	var off := _keyed(a, part, u)
+	return Color(out.r + off.x, out.g + off.y, out.b + off.z, out.a + off.w)
+
+
+## What the keys of `part` give at u, eased from key to key.
+static func _keyed(a: Dictionary, part: String, u: float) -> Vector4:
+	var out := Vector4.ZERO
+	var keys: Array = a.get("keys", { }).get(part, [])
 	if keys.is_empty():
 		return out
 	var from: Array = [0.0]
@@ -750,8 +808,69 @@ static func pose_at(a: Dictionary, part: String, u: float) -> Color:
 			break
 	var e := 0.0 if to[0] <= from[0] else smoothstep(from[0], to[0], u)
 	for i in 4:
-		out[i] += lerpf(from[i + 1] if from.size() > i + 1 else 0.0, to[i + 1] if to.size() > i + 1 else 0.0, e)
+		out[i] += lerpf(
+			from[i + 1] if from.size() > i + 1 else 0.0,
+			to[i + 1] if to.size() > i + 1 else 0.0,
+			e,
+		)
 	return out
+
+
+## A weapon that leads its arms (an ARMS block with a `shaft`): where the fist, the shaft and the left hand are at u.
+## { fist, turn (the shaft's basis), left }: the right hand goes where `hand_r` puts it, as far as the arm reaches, the shaft points where
+## `pole` turns it, the left hand holds it `apart` from the right one (`grip_l` slides it along).
+static func wield(a: Dictionary, u: float) -> Dictionary:
+	var arm: Dictionary = GameData.ARMS[a.arm]
+	var to := _keyed(a, "hand_r", u)
+	var pole := _keyed(a, "pole", u)
+	var fist: Vector3 = _elbow(arm, arm.hand + Vector3(to.y, to.x, to.z))[1]
+	var turn := _pointing(arm.shaft.x + pole.x, arm.shaft.y + pole.y, pole.z)
+	var along: float = arm.get("apart", 0.0) + _keyed(a, "grip_l", u).x
+	if arm.has("left"): # it slides back along the shaft to where the left arm reaches
+		var from: Vector3 = fist - arm.left.shoulder
+		var near := -from.dot(turn.z)
+		var reach: float = arm.left.upper + arm.left.fore - 0.005
+		var span := sqrt(maxf(0.0, reach * reach - from.length_squared() + near * near))
+		along = clampf(along, near - span, near + span)
+	return { fist = fist, turn = turn, left = fist + turn.z * along }
+
+
+## The axes of a shaft that points `up` degrees above level and `left` degrees off straight ahead, rolled about itself; it runs along z.
+static func _pointing(up: float, left: float, roll: float) -> Basis:
+	return Basis(Vector3.UP, deg_to_rad(left)) * Basis(Vector3.RIGHT, -deg_to_rad(up)) * Basis(
+		Vector3.BACK,
+		deg_to_rad(roll),
+	)
+
+
+static func _wielded(a: Dictionary, part: String, u: float) -> Color:
+	var arm: Dictionary = GameData.ARMS[a.arm]
+	var now := wield(a, u)
+	if part == "hand_r":
+		var d: Vector3 = now.fist - arm.hand
+		return Color(d.y, d.x, d.z, 0)
+	var rest := _pointing(arm.shaft.x, arm.shaft.y, 0)
+	var q := Quaternion.IDENTITY
+	if part == "pole":
+		q = (now.turn * rest.inverse()).get_rotation_quaternion()
+	elif part == "ball":
+		var k := _keyed(a, "ball", u)
+		q = Quaternion(Vector3.UP, deg_to_rad(k.y)) * Quaternion(Vector3.RIGHT, -deg_to_rad(k.x))
+	elif part.ends_with("_r"):
+		q = _bent(arm, arm.hand, now.fist, part == "upper_r")
+	elif arm.has("left"):
+		q = _bent(arm.left, arm.hand + rest.z * arm.apart, now.left, part == "upper_l")
+	return Color(q.x, q.y, q.z, q.w)
+
+
+## How far the upper arm (else the forearm) of `arm` turns when its hand goes from `rest` to `to`.
+static func _bent(arm: Dictionary, rest: Vector3, to: Vector3, upper: bool) -> Quaternion:
+	var from := _elbow(arm, rest)
+	var now := _elbow(arm, to)
+	return _turn(from[0] - arm.shoulder, now[0] - arm.shoulder) if upper else _turn(
+		from[1] - from[0],
+		now[1] - now[0],
+	)
 
 
 ## Elbow and hand of `arm` (GameData.ARMS) reaching for `to`; an arm too short stretches towards it.
@@ -761,7 +880,10 @@ static func _elbow(arm: Dictionary, to: Vector3) -> Array[Vector3]:
 	d = d.normalized()
 	var along: float = (arm.upper * arm.upper - arm.fore * arm.fore + dist * dist) / (2.0 * dist)
 	var side: Vector3 = (arm.elbow - d * arm.elbow.dot(d)).normalized()
-	return [arm.shoulder + d * along + side * sqrt(maxf(arm.upper * arm.upper - along * along, 0.0)), arm.shoulder + d * dist]
+	return [
+		arm.shoulder + d * along + side * sqrt(maxf(arm.upper * arm.upper - along * along, 0.0)),
+		arm.shoulder + d * dist,
+	]
 
 
 static func _turn(from: Vector3, to: Vector3) -> Quaternion:
@@ -804,7 +926,10 @@ func _material_of(side: int, tint := TINTS / 2) -> ShaderMaterial:
 			"side_color",
 			_colours[i / TINTS] if i / TINTS < _colours.size() else FALLBACK_COLOUR,
 		)
-		m.set_shader_parameter("tint", 1.0 + ((i % TINTS) / float(TINTS - 1) * 2.0 - 1.0) * TINT_JITTER)
+		m.set_shader_parameter(
+			"tint",
+			1.0 + ((i % TINTS) / float(TINTS - 1) * 2.0 - 1.0) * TINT_JITTER,
+		)
 		_materials.append(m)
 	return _materials[at]
 

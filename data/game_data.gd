@@ -23,6 +23,7 @@ class_name GameData
 
 const UNITS := {
 	"hero": {
+		attack_clip = "cleave",
 		name = "Captain",
 		icon = "crown",
 		faction = "humans",
@@ -84,6 +85,7 @@ const UNITS := {
 		radius = 0.66,
 	},
 	"cairn_lord": {
+		attack_clip = "cleave",
 		name = "Cairn Lord",
 		icon = "skull",
 		faction = "dead",
@@ -444,6 +446,8 @@ const UNITS := {
 		morale = 65.0,
 	},
 	"halberdier": {
+		blow = "axe",
+		attack_clip = "chop",
 		name = "Halberdier",
 		icon = "helm_halberd",
 		faction = "humans",
@@ -1042,6 +1046,7 @@ const UNITS := {
 	},
 	"gravedigger": {
 		blow = "club",
+		attack_clip = "chop",
 		name = "Gravedigger",
 		icon = "spade_grave",
 		faction = "dead",
@@ -1091,6 +1096,7 @@ const UNITS := {
 	},
 	"gorehorn": {
 		blow = "axe",
+		attack_clip = "chop",
 		name = "Gorehorn",
 		icon = "boar_horned",
 		faction = "beasts",
@@ -1350,6 +1356,7 @@ const UNITS := {
 	},
 	"flagellant": {
 		blow = "club",
+		attack_clip = "lash",
 		name = "Flagellant",
 		icon = "cowl_scourge",
 		faction = "cult",
@@ -1392,6 +1399,7 @@ const UNITS := {
 	},
 	"pyre_warden": {
 		blow = "club",
+		attack_clip = "chop",
 		name = "Pyre Warden",
 		icon = "cowl_pyre",
 		faction = "cult",
@@ -1936,13 +1944,15 @@ const MISSILES := {
 ## above the hips turned (right shoulder forward) and bent forward, degrees, and metres up. Trailing zeros may be left out.
 ## `string` and `load` (a bowstring, and what leaves at the shot: arrow, bolt, javelin, stone) take [u, metres up, across to the left,
 ## forward, over 0.5 = gone]; `hand_r` the same three for the hand of an arm with an elbow (`arm` names it, ARMS); `weapon` (what hangs in the fist: a
-## sling, a javelin) [u, pitch, sweep], and `whirl` = the full turns it makes before that. `aim` = the clip that leads up to this shot
+## sling, a javelin) [u, pitch, sweep]. A clip whose `arm` has a `shaft` (ARMS: spear, pole, great, flail) is led by the weapon: `hand_r` [u, metres up,
+## left, forward] moves the right fist, `pole` [u, degrees up, to the left, rolled] turns the shaft in it, `grip_l` [u, metres] slides the left hand along the
+## shaft, `ball` [u, degrees forward and up from hanging, to the left] swings a flail's chain. And `whirl` = the full turns it makes before that. `aim` = the clip that leads up to this shot
 ## and ends as it leaves (UnitRenderer._aim); the shot's own clip starts where that one ends.
 ## `land` = where along the clip a blow strikes home (its sound is timed to it, UnitRenderer.struck).
 ## `alts` = other clips for the same blow, a man goes round them; `hold` = the end pose stays (a fall); `rest` = only while standing.
 const PARTS := {
 	body = 0, leg_l = 1, leg_r = 2, arm_l = 3, arm_r = 4, mount_fl = 5, mount_fr = 6, mount_bl = 7, mount_br = 8,
-	neck = 9, engine_arm = 10, wheel = 11, string = 12, load = 13, fore_r = 14, upper_r = 15, hand_r = 16, weapon = 17,
+	neck = 9, engine_arm = 10, wheel = 11, string = 12, load = 13, fore_r = 14, upper_r = 15, pole = 16, fore_l = 17, upper_l = 18, ball = 19, hand_r = 20, weapon = 21,
 }
 ## The right arm with an elbow that a clip's `hand_r` keys lead (tools/blender/units.py arm(elbow=True), the clip names it by `arm`):
 ## where the shoulder and the hand stand in the model (metres left, up and forward), the lengths of its two halves and the side the
@@ -1951,6 +1961,18 @@ const ARMS := {
 	bow = { shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(0.161, 1.255, 0.406), upper = 0.32, fore = 0.30, elbow = Vector3(-0.3, 0, -0.3) },
 	sling = { shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(-0.28, 1.02, 0.22), upper = 0.30, fore = 0.28, elbow = Vector3(-0.3, -0.2, -0.6) },
 	javelin = { shoulder = Vector3(-0.28, 1.4, 0), hand = Vector3(-0.24, 1.66, -0.06), upper = 0.30, fore = 0.28, elbow = Vector3(-0.3, -0.2, -0.6) },
+	# A weapon that leads its arms (tools/blender/units.py wield, UnitRenderer.wield): `shaft` = degrees it points above level and to the left
+	# at rest, `left` = the other arm, whose hand holds the shaft `apart` metres ahead of the right one (negative: behind it). At rest is on guard.
+	spear = { shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(-0.29, 1.04, 0.06), upper = 0.30, fore = 0.28, elbow = Vector3(-0.3, -0.4, -1), shaft = Vector2(38, 3) },
+	pole = {
+		shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(-0.2, 1.03, 0.08), upper = 0.30, fore = 0.28, elbow = Vector3(-0.6, -0.6, -0.6), shaft = Vector2(42, 20),
+		apart = 0.42, left = { shoulder = Vector3(0.25, 1.4, 0), upper = 0.30, fore = 0.28, elbow = Vector3(0.6, -0.8, 0) },
+	},
+	great = {
+		shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(-0.08, 1.14, 0.3), upper = 0.31, fore = 0.29, elbow = Vector3(-0.6, -0.8, -0.3), shaft = Vector2(68, -8),
+		apart = -0.17, left = { shoulder = Vector3(0.25, 1.4, 0), upper = 0.31, fore = 0.29, elbow = Vector3(0.6, -0.8, -0.3) },
+	},
+	flail = { shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(-0.34, 1.12, 0.2), upper = 0.30, fore = 0.28, elbow = Vector3(-0.6, -0.4, -0.6), shaft = Vector2(50, -15) },
 }
 # A bow is drawn, then loosed: the same for a man and a centaur. The trunk turns side on and the bow comes up by the 35 and 40 degrees
 # the models hold it lowered (AIM_YAW, AIM_LOW); string, arrow and hand go back 0.46 m together.
@@ -2066,20 +2088,88 @@ const ANIM := {
 			body = [[0.4, 0, -24, 40, -0.08], [1.0, 0, -20, 34]], leg_l = [[0.4, 40, 0, 0, 70], [1.0, 55, 0, 0, 80]], leg_r = [[0.4, 24, 0, 0, 60], [1.0, 34, 0, 0, 70]],
 		},
 	},
-	thrust = { # drawn back, then driven home with the whole body
-		id = 5, rig = "man", length = 0.55, land = 0.44, loop = false, then = "guard", alts = ["thrust_2"], swings = {},
+	thrust = { # drawn back past the hip, then driven home level with the whole body, the shield before it
+		id = 5, rig = "man", length = 0.7, land = 0.42, loop = false, then = "guard", alts = ["thrust_2"], arm = "spear", swings = {},
 		keys = {
-			arm_r = [[0.24, -48, -6, -0.1], [0.44, -44, 4, 0.95], [0.6, -44, 4, 0.85]], arm_l = [[0.24, 0, 0, -0.1], [0.44, 14, 0, 0.3], [0.6, 12, 0, 0.26]],
-			body = [[0.24, -4, -26, -6, 0.0], [0.44, 7, 24, 16, -0.09], [0.6, 6, 20, 14, -0.08]],
-			leg_l = [[0.24, 8, 0, 0, 20], [0.44, 32, 0, 0, 34], [0.65, 28, 0, 0, 30]], leg_r = [[0.44, -26, 0, 0, 6], [0.65, -22, 0, 0, 6]],
+			hand_r = [[0.24, 0.06, -0.02, -0.26], [0.42, 0.2, 0.06, 0.42], [0.56, 0.18, 0.06, 0.36], [0.85, 0.02, 0, -0.04]], pole = [[0.24, -30, 0], [0.42, -18, 4], [0.56, -20, 4], [0.85, -6]],
+			arm_l = [[0.24, 12, 0, 0.0], [0.42, 6, -14, 0.04], [0.6, 6, -10, 0.04]],
+			body = [[0.24, -4, -26, -4, -0.02], [0.42, 8, 24, 14, -0.12], [0.56, 7, 20, 12, -0.11]],
+			leg_l = [[0.24, 8, 0, 0, 20], [0.42, 36, 0, 0, 40], [0.6, 34, 0, 0, 38]], leg_r = [[0.24, -4, 0, 0, 18], [0.42, -30, 0, 0, 2], [0.6, -28, 0, 0, 2]],
 		},
 	},
-	thrust_2 = { # from above, down over the shield
-		id = 39, rig = "man", length = 0.55, land = 0.46, loop = false, then = "guard", swings = {},
+	thrust_2 = { # the fist up beside the ear, the point down over the shield
+		id = 39, rig = "man", length = 0.75, land = 0.46, loop = false, then = "guard", arm = "spear", swings = {},
 		keys = {
-			arm_r = [[0.26, -20, -10, -0.2], [0.46, -62, 6, 0.95], [0.62, -58, 6, 0.85]], arm_l = [[0.26, 30, 0, 0.1], [0.46, 5, 0, 0.1]],
-			body = [[0.26, -5, -20, -12, 0.03], [0.46, 6, 22, 24, -0.05], [0.62, 5, 18, 20, -0.05]],
-			leg_l = [[0.46, 24, 0, 0, 22]], leg_r = [[0.46, -20, 0, 0, 10]],
+			hand_r = [[0.28, 0.6, -0.08, -0.16], [0.46, 0.46, 0.08, 0.4], [0.6, 0.42, 0.08, 0.34]], pole = [[0.28, -36, 4], [0.46, -28, 6], [0.6, -28, 6], [0.85, -10]],
+			arm_l = [[0.28, 16, 0, 0.02], [0.46, 5, -10, 0.02]],
+			body = [[0.28, -5, -24, -8, 0.03], [0.46, 6, 24, 18, -0.07], [0.6, 5, 20, 16, -0.06]],
+			leg_l = [[0.28, 6, 0, 0, 16], [0.46, 28, 0, 0, 26], [0.6, 26, 0, 0, 26]], leg_r = [[0.46, -24, 0, 0, 6], [0.6, -22, 0, 0, 6]],
+		},
+	},
+	# Two hands on a pole: halberd, hook, spade, long axe (docs/refs/weapon-animation-reference.md: the feet, the hips, then the weapon).
+	chop = { # up over the head, the rear foot thrown back as it comes down
+		id = 57, rig = "man", length = 0.85, land = 0.47, loop = false, then = "guard", alts = ["chop_2", "push"], arm = "pole", swings = {},
+		keys = {
+			hand_r = [[0.28, 0.4, 0.06, 0.02], [0.47, 0.2, 0.12, 0.14], [0.6, 0.16, 0.12, 0.12]], pole = [[0.28, 62, -14], [0.47, -62, -16], [0.6, -66, -16], [0.82, -10]],
+			grip_l = [[0.28, -0.16], [0.47, -0.08], [0.6, -0.08]],
+			body = [[0.28, -4, -14, -10, 0.03], [0.47, 7, 14, 30, -0.1], [0.6, 6, 12, 28, -0.1]],
+			leg_l = [[0.28, 14, 0, 0, 22], [0.47, 32, 0, 0, 34], [0.65, 30, 0, 0, 32]], leg_r = [[0.28, 4, 0, 0, 10], [0.47, -32, 0, 0, 6], [0.65, -30, 0, 0, 6]],
+		},
+	},
+	chop_2 = { # a level sweep from the right
+		id = 58, rig = "man", length = 0.85, land = 0.48, loop = false, then = "guard", arm = "pole", swings = {},
+		keys = {
+			hand_r = [[0.28, 0.16, 0.06, 0.02], [0.48, 0.16, 0.12, 0.14], [0.62, 0.14, 0.14, 0.12]], pole = [[0.28, -4, -38, 60], [0.48, -26, 10, 80], [0.62, -28, 34, 80], [0.85, -10, 8]],
+			grip_l = [[0.28, -0.1], [0.62, -0.06]],
+			body = [[0.28, -2, -40, 2, -0.02], [0.48, 5, 24, 14, -0.08], [0.62, 4, 40, 14, -0.08]],
+			leg_l = [[0.48, 26, 0, 0, 26], [0.65, 26, 0, 0, 26]], leg_r = [[0.28, -6, 0, 0, 22], [0.48, -22, 0, 0, 12], [0.65, -22, 0, 0, 12]],
+		},
+	},
+	push = { # both hands drive the point forward, the shaft level
+		id = 59, rig = "man", length = 0.75, land = 0.44, loop = false, then = "guard", arm = "pole", swings = {},
+		keys = {
+			hand_r = [[0.26, 0.1, -0.04, -0.2], [0.44, 0.2, 0.1, 0.16], [0.58, 0.18, 0.1, 0.12]], pole = [[0.26, -38, -12], [0.44, -22, -18], [0.58, -24, -18]],
+			body = [[0.26, -4, -22, 0, -0.02], [0.44, 9, 20, 12, -0.12], [0.58, 8, 18, 12, -0.11]],
+			leg_l = [[0.26, 6, 0, 0, 20], [0.44, 36, 0, 0, 38], [0.6, 34, 0, 0, 36]], leg_r = [[0.44, -30, 0, 0, 2], [0.6, -28, 0, 0, 2]],
+		},
+	},
+	cleave = { # a great sword from behind the head
+		id = 60, rig = "man", length = 0.65, land = 0.48, loop = false, then = "guard", alts = ["cleave_2"], arm = "great", swings = {},
+		keys = {
+			hand_r = [[0.28, 0.46, 0.0, -0.2], [0.48, 0.04, 0.04, 0.16], [0.62, -0.06, 0.04, 0.12]], pole = [[0.28, 66, 0], [0.48, -72, 8], [0.62, -92, 8], [0.84, -20]],
+			body = [[0.28, -5, -12, -12, 0.04], [0.48, 6, 10, 24, -0.08], [0.62, 6, 8, 26, -0.09]],
+			leg_l = [[0.28, 12, 0, 0, 20], [0.48, 32, 0, 0, 32], [0.65, 30, 0, 0, 30]], leg_r = [[0.48, -28, 0, 0, 8], [0.65, -26, 0, 0, 8]],
+		},
+	},
+	cleave_2 = { # round from the right shoulder, level through the foe
+		id = 61, rig = "man", length = 0.65, land = 0.48, loop = false, then = "guard", arm = "great", swings = {},
+		keys = {
+			hand_r = [[0.28, 0.22, -0.16, -0.14], [0.48, 0.06, 0.02, 0.16], [0.64, 0.08, 0.16, 0.04]], pole = [[0.28, -10, -80, 60], [0.48, -66, 0, 90], [0.64, -58, 70, 90], [0.86, -10, 20]],
+			body = [[0.28, -2, -38, 0, 0.0], [0.48, 5, 20, 14, -0.07], [0.64, 4, 42, 12, -0.06]],
+			leg_l = [[0.48, 26, 0, 0, 26], [0.65, 26, 0, 0, 26]], leg_r = [[0.28, -6, 0, 0, 20], [0.48, -22, 0, 0, 14], [0.65, -20, 0, 0, 14]],
+		},
+	},
+	# A flail: the whole body whips round and folds down over the front leg; the ball comes a quarter of the blow behind the hand.
+	lash = {
+		id = 62, rig = "man", length = 0.95, land = 0.55, loop = false, then = "guard", alts = ["lash_2"], arm = "flail", swings = {},
+		keys = {
+			hand_r = [[0.16, 0.1, -0.1, -0.35], [0.34, 0.76, 0.06, -0.24], [0.5, 0.16, 0.1, 0.26], [0.64, -0.1, 0.14, 0.12], [0.85, -0.06, 0, 0]],
+			pole = [[0.16, -10, -60], [0.34, 80, 10], [0.5, -40, 15], [0.64, -80, 20], [0.85, -20]],
+			ball = [[0.16, -20], [0.3, -70], [0.42, -170], [0.55, -280], [0.68, -345], [0.8, -385], [0.92, -350], [1.0, -360]],
+			arm_l = [[0.16, 40, 10], [0.34, 50, -10, 0.1], [0.55, -30, 0, -0.1], [0.75, -10]],
+			body = [[0.16, 0, -34, 4, -0.06], [0.34, -6, -20, -14, 0.05], [0.55, 9, 30, 34, -0.14], [0.68, 8, 34, 36, -0.15], [0.85, 2, 8, 12, -0.05]],
+			leg_l = [[0.16, 4, 0, 0, 26], [0.34, 18, 0, 0, 12], [0.55, 36, 0, 0, 44], [0.7, 34, 0, 0, 44]], leg_r = [[0.16, -4, 0, 0, 30], [0.34, -10, 0, 0, 4], [0.55, -34, 0, 0, 10], [0.7, -30, 0, 0, 14]],
+		},
+	},
+	lash_2 = { # round the head and in from the side
+		id = 63, rig = "man", length = 0.95, land = 0.54, loop = false, then = "guard", arm = "flail", swings = {},
+		keys = {
+			hand_r = [[0.18, 0.5, -0.12, -0.2], [0.36, 0.7, 0.14, 0.0], [0.52, 0.26, 0.02, 0.3], [0.68, 0.16, 0.36, 0.1], [0.86, 0.0, 0.08, 0.0]],
+			pole = [[0.18, 10, -90], [0.36, 40, -200], [0.52, -40, -350], [0.68, -40, -290], [0.86, -10, -350], [1.0, 0, -360]],
+			ball = [[0.12, 40, -80], [0.24, 84, -120], [0.4, 88, -200], [0.54, 86, -350], [0.68, 80, -290], [0.84, 20, -290], [1.0, 0, -360]],
+			arm_l = [[0.2, 40, 10], [0.54, -30, 0, -0.1], [0.75, -10]],
+			body = [[0.18, 0, -36, 2, -0.03], [0.36, -3, -20, -4, 0.02], [0.54, 6, 26, 18, -0.1], [0.68, 6, 42, 20, -0.12]],
+			leg_l = [[0.2, 6, 0, 0, 22], [0.54, 30, 0, 0, 34], [0.7, 30, 0, 0, 34]], leg_r = [[0.2, -8, 0, 0, 24], [0.54, -28, 0, 0, 12], [0.7, -26, 0, 0, 14]],
 		},
 	},
 	# A shot's clip starts when the missile leaves, its `aim` clip ends there.

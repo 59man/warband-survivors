@@ -5,7 +5,8 @@ extends RefCounted
 ## vertex count of every _ss.glb (variants too) taken before they were added. UV0.y is 0, 0.25 or 0.4 on the
 ## two sets of arms of a shooter (Model.gear), or for a flame vertex 1 + the height
 ## of the flame's base (the shader flickers and lights it, view/unit_anim.gdshaderinc). Owner 2026-12-22: "the unit moves but its
-## weapon stays on the same spot": a weapon or shield must be tagged with its arm, never BODY (test_weapons_move_with_the_arms).
+## weapon stays on the same spot": a weapon or shield must be tagged with its arm, never BODY (test_weapons_move_with_the_arms). A weapon that
+## leads its arms (units.py wield: spear, pole weapon, great sword, flail) is on BODY with a kind of its own, 5 to 8, and so are those arms.
 
 const BASELINE := "res://tests/unit_part_baseline.json"
 const MAN := [1, 2, 3, 4]
@@ -14,17 +15,34 @@ const MOUNT := [5, 6, 7, 8]
 ## Models that differ from the class default, with the exact part ids (besides body 0) they must have (reason beside each).
 const EXACT := {
 	# robed casters: the hem hides the legs, only the arms swing
-	"pale_herald": [3, 4], "ash_prophet": [3, 4], "veil_mother": [3, 4], "shooter": [3, 4], "lamp_sister": [3, 4],
-	"corpse_candle": [3, 4], "rot_cantor": [3, 4], "pyre_priest": [3, 4], "veiled_seer": [3, 4], "ember_mother": [3, 4],
-	"fiend_caller": [3, 4], "horror_binder": [3, 4], "bone_reeve": [3, 4],
+	"pale_herald": [3, 4],
+	"ash_prophet": [3, 4],
+	"veil_mother": [3, 4],
+	"shooter": [3, 4],
+	"lamp_sister": [3, 4],
+	"corpse_candle": [3, 4],
+	"rot_cantor": [3, 4],
+	"pyre_priest": [3, 4],
+	"veiled_seer": [3, 4],
+	"ember_mother": [3, 4],
+	"fiend_caller": [3, 4],
+	"horror_binder": [3, 4],
+	"bone_reeve": [3, 4],
 	# horned half-men: four horse legs and two arms, no human legs, no neck
-	"centaur": [3, 4, 5, 6, 7, 8], "centaur_lancer": [3, 4, 5, 6, 7, 8], "centaur_bow": [3, 4, 5, 6, 7, 8],
-	"stampede_lord": [3, 4, 5, 6, 7, 8], "brood_chief": [3, 4, 5, 6, 7, 8],
+	"centaur": [3, 4, 5, 6, 7, 8],
+	"centaur_lancer": [3, 4, 5, 6, 7, 8],
+	"centaur_bow": [3, 4, 5, 6, 7, 8],
+	"stampede_lord": [3, 4, 5, 6, 7, 8],
+	"brood_chief": [3, 4, 5, 6, 7, 8],
 	# riderless beasts: four legs only (the charger is a horse with a neck and no rider)
-	"ghoul_hound": [5, 6, 7, 8], "war_hound": [5, 6, 7, 8], "charger": [5, 6, 7, 8, 9],
+	"ghoul_hound": [5, 6, 7, 8],
+	"war_hound": [5, 6, 7, 8],
+	"charger": [5, 6, 7, 8, 9],
 	# engines: the throwing arm or the wheels, and the crew's legs and arms where it has a crew
-	"mangonel": [1, 2, 3, 4, 10, 11], "bone_catapult": [1, 2, 3, 4, 10, 11],
-	"ram": [1, 2, 3, 4, 10, 11], "martyr_ram": [1, 2, 3, 4, 10, 11], # the ram's beam on its chains is the engine arm
+	"mangonel": [1, 2, 3, 4, 10, 11],
+	"bone_catapult": [1, 2, 3, 4, 10, 11],
+	"ram": [1, 2, 3, 4, 10, 11],
+	"martyr_ram": [1, 2, 3, 4, 10, 11], # the ram's beam on its chains is the engine arm
 	# the rock thrower is a giant whose right arm is the engine arm (the boulder in its hand)
 	"rock_thrower": [1, 2, 3, 10],
 }
@@ -47,8 +65,8 @@ const FAR_BODY := {
 	"colossus": "the giant is 2.4 times a man's size: its body passes both limits, the club is tagged (spiked_club is @held)",
 	"brood_chief": "a centaur-bodied chief: the horse half's head and horns are body, the glaive is tagged (bone_spear is @held)",
 }
-const NOT_CHECKED_CLASSES := ["cav", "siege"]  # mounts and engines: the horse's head and the engine's frame are body
-const HORSES := ["squire", "rider", "outrider", "knight", "barrow_rider", "doom_rider"]  # man on a horse: man parts + 5 to 9
+const NOT_CHECKED_CLASSES := ["cav", "siege"] # mounts and engines: the horse's head and the engine's frame are body
+const HORSES := ["squire", "rider", "outrider", "knight", "barrow_rider", "doom_rider"] # man on a horse: man parts + 5 to 9
 
 
 ## {count, ids, uv_ok, uv2_ok, integral, pivots_ok} of one single-surface model.
@@ -66,10 +84,11 @@ func _parts_of(path: String) -> Dictionary:
 	var uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
 	var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var box := mi.mesh.get_aabb().grow(0.01)
-	var ids := {}
-	var kinds := {} # Model.loose: 1 a bowstring's middle, 2 what is shot, 3 and 4 the halves of an arm with an elbow
+	var ids := { }
+	var kinds := { } # Model.loose: 1 a bowstring's middle, 2 what is shot, 3 and 4 the halves of an arm with an elbow
 	var custom: Variant = a[Mesh.ARRAY_CUSTOM0]
 	var elbow := [] # [shoulder, elbow] of that arm
+	var left := [] # the same of a left arm that follows the weapon
 	var far := 0
 	var ahead := 0 # BODY vertices in front of a horse's chest
 	var flames := 0
@@ -84,8 +103,20 @@ func _parts_of(path: String) -> Dictionary:
 		ids[id] = true
 		kinds[tag >> 4] = true
 		if tag >> 4 == 4:
-			elbow = [Vector3(custom[i * 4 + 3] - 10.0, uv2[i].x, uv2[i].y), Vector3(custom[i * 4], custom[i * 4 + 1], custom[i * 4 + 2])]
-		if absf(uv[i].x - tag) > 0.001 or (uv[i].y < 1.0 and absf(uv[i].y) > 0.001 and absf(uv[i].y - 0.25) > 0.002 and absf(uv[i].y - 0.4) > 0.002):
+			elbow = [
+				Vector3(custom[i * 4 + 3] - 10.0, uv2[i].x, uv2[i].y),
+				Vector3(custom[i * 4], custom[i * 4 + 1], custom[i * 4 + 2]),
+			]
+		if tag >> 4 == 7:
+			left = [
+				Vector3(custom[i * 4 + 3] - 10.0, uv2[i].x, uv2[i].y),
+				Vector3(custom[i * 4], custom[i * 4 + 1], custom[i * 4 + 2]),
+			]
+		if (
+			absf(uv[i].x - tag) > 0.001
+			or (uv[i].y < 1.0 and absf(uv[i].y) > 0.001
+			and absf(uv[i].y - 0.25) > 0.002 and absf(uv[i].y - 0.4) > 0.002)
+		):
 			integral = false
 		if absf(uv[i].y - 0.25) < 0.002:
 			gear.x += 1
@@ -96,15 +127,33 @@ func _parts_of(path: String) -> Dictionary:
 			var base := uv[i].y - 1.0 # the flame's base height: inside the model's box, below its top
 			if base < box.position.y or base > box.end.y:
 				flame_ok = false
-		if id == 0 and (verts[i].z > WEAPON_REACH or verts[i].y > WEAPON_UP):
+		if tag < 48 and id == 0 and (verts[i].z > WEAPON_REACH or verts[i].y > WEAPON_UP):
 			far += 1
 		if id == 0 and verts[i].z > 1.0:
 			ahead += 1
 		if id != 0 and uv2.size() > i:
-			if uv2[i].x < box.position.y or uv2[i].x > box.end.y or uv2[i].y < box.position.z or uv2[i].y > box.end.z:
+			if (
+				uv2[i].x < box.position.y or uv2[i].x > box.end.y
+				or uv2[i].y < box.position.z or uv2[i].y > box.end.z
+			):
 				pivots_ok = false
 	root.free()
-	return {"count": n, "ids": ids, "kinds": kinds, "elbow": elbow, "uv_ok": uv.size() == n, "uv2_ok": uv2.size() == n, "integral": integral, "pivots_ok": pivots_ok, "far": far, "ahead": ahead, "flames": flames, "gear": gear, "flame_ok": flame_ok}
+	return {
+		"count": n,
+		"ids": ids,
+		"kinds": kinds,
+		"elbow": elbow,
+		"left": left,
+		"uv_ok": uv.size() == n,
+		"uv2_ok": uv2.size() == n,
+		"integral": integral,
+		"pivots_ok": pivots_ok,
+		"far": far,
+		"ahead": ahead,
+		"flames": flames,
+		"gear": gear,
+		"flame_ok": flame_ok,
+	}
 
 
 ## The part ids a unit's model must have: the class default unless EXACT names it.
@@ -113,7 +162,17 @@ func _required(key: String) -> Array:
 		return EXACT[key]
 	if GameData.UNITS[key].get("cls", "") == "cav":
 		return MAN + MOUNT + ([9] if HORSES.has(key) else [])
-	return MAN
+	var hold := _hold(key)
+	return MAN if hold.is_empty() else [1, 2] if hold.has("left") else [1, 2, 3]
+
+
+## The GameData.ARMS block of a troop whose weapon leads its arms, else {}.
+func _hold(key: String) -> Dictionary:
+	var arm: String = GameData.ANIM.get(GameData.clip_for(
+		GameData.rig_of(key),
+		GameData.attack_clip_of(key),
+	), { }).get("arm", "")
+	return GameData.ARMS[arm] if arm != "" and GameData.ARMS[arm].has("shaft") else { }
 
 
 func test_every_model_has_its_parts():
@@ -148,7 +207,47 @@ func test_vertex_counts_and_tags_of_every_model_and_variant():
 		for id: int in r.ids:
 			T.ok(id >= 0 and id <= 11, "%s part id %d is 0..11" % [name, id])
 		for kind: int in r.kinds:
-			T.ok(kind <= 4, "%s kind %d is known" % [name, kind])
+			T.ok(kind <= 8, "%s kind %d is known" % [name, kind])
+
+
+## Owner 2026-12-23 (note 18): both hands stay on a pole weapon. The model holds it as GameData.ARMS says, or the arms would miss it.
+func test_a_wielded_weapon_is_built_as_its_clips_expect():
+	var seen := 0
+	for key: String in GameData.UNITS:
+		var hold := _hold(key)
+		if hold.is_empty():
+			continue
+		seen += 1
+		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
+		T.ok(
+			r.kinds.has(5) and r.kinds.has(3) and r.kinds.has(4),
+			"%s: the weapon and the right arm are parts of their own" % key,
+		)
+		T.eq(
+			r.kinds.has(6) and r.kinds.has(7),
+			hold.has("left"),
+			"%s: so is the left arm if it holds the weapon" % key,
+		)
+		T.eq(r.kinds.has(8), hold == GameData.ARMS.flail, "%s: only a flail has a ball" % key)
+		_same_arm(key, r.elbow, hold, hold.hand)
+		if hold.has("left") and not r.left.is_empty():
+			_same_arm(
+				key,
+				r.left,
+				hold.left,
+				hold.hand + UnitRenderer._pointing(hold.shaft.x, hold.shaft.y, 0).z * hold.apart,
+			)
+	T.ok(seen >= 10, "the wielders are found (%d)" % seen)
+
+
+func _same_arm(key: String, built: Array, arm: Dictionary, hand: Vector3) -> void:
+	var want: Vector3 = UnitRenderer._elbow(arm, hand)[0] - arm.shoulder
+	var got: Vector3 = built[1] - built[0]
+	T.ok(
+		got.normalized().dot(want.normalized()) > 0.985 and absf(got.length() / want.length() - 1.0)
+		< 0.2,
+		"%s elbow %s, ARMS %s" % [key, got, want],
+	) # heroes are up to 15 % taller, the shader scales with them
 
 
 ## Owner 2026-12-23 (note 35): an arrow, bolt, javelin or stone is a part that leaves at the shot, a bowstring one that is drawn.
@@ -160,14 +259,24 @@ func test_shooters_have_something_to_shoot():
 		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
 		var clip := GameData.clip_for(GameData.rig_of(key), GameData.attack_clip_of(key))
 		T.ok(r.kinds.has(2), "%s has a load" % key)
-		T.eq(r.kinds.has(1), clip in ["shoot", "rider_shoot", "crossbow"], "%s has a string if it is a bow" % key)
+		T.eq(
+			r.kinds.has(1),
+			clip in ["shoot", "rider_shoot", "crossbow"],
+			"%s has a string if it is a bow" % key,
+		)
 		var a: Dictionary = GameData.ANIM[clip]
 		T.eq(r.kinds.has(4), a.has("arm"), "%s has an elbow if its clip asks for one" % key)
 		if a.has("arm"): # GameData.ARMS holds the same arm the model is built with
 			var arm: Dictionary = GameData.ARMS[a.arm]
 			var want: Vector3 = UnitRenderer._elbow(arm, arm.hand)[0] - arm.shoulder
 			var got: Vector3 = r.elbow[1] - r.elbow[0]
-			T.ok(got.normalized().dot(want.normalized()) > 0.985 and absf(got.length() / want.length() - 1.0) < 0.08, "%s elbow %s, ARMS %s" % [key, got, want])
+			T.ok(
+				got.normalized().dot(want.normalized()) > 0.985 and absf(
+					got.length() / want.length() - 1.0
+				)
+				< 0.08,
+				"%s elbow %s, ARMS %s" % [key, got, want],
+			)
 
 
 func test_weapons_move_with_the_arms():
@@ -178,16 +287,28 @@ func test_weapons_move_with_the_arms():
 		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
 		if FAR_BODY.has(key):
 			continue
-		T.eq(r.far, 0, "%s has no weapon, shield or staff left on the body (BODY vertices beyond %.2f m forward or %.1f m up)" % [key, WEAPON_REACH, WEAPON_UP])
+		T.eq(
+			r.far,
+			0,
+			"%s has no weapon, shield or staff left on the body (BODY vertices beyond %.2f m forward or %.1f m up)"
+			% [key, WEAPON_REACH, WEAPON_UP],
+		)
 	# the exception list names real models, with a reason
 	for key: String in FAR_BODY:
-		T.ok(GameData.UNITS.has(key) and FAR_BODY[key] != "", "%s is a unit and its exception has a reason" % key)
+		T.ok(
+			GameData.UNITS.has(key) and FAR_BODY[key] != "",
+			"%s is a unit and its exception has a reason" % key,
+		)
 
 
 ## Owner 2026-12-23 (note 34): a dying horse threw its head up and left its face plate and horns hanging in the air.
 func test_horse_armour_nods_with_the_neck():
 	for key: String in HORSES:
-		T.eq(_parts_of("res://assets/models/%s_ss.glb" % key).ahead, 0, "%s: nothing a metre ahead of the rider is left on the body" % key)
+		T.eq(
+			_parts_of("res://assets/models/%s_ss.glb" % key).ahead,
+			0,
+			"%s: nothing a metre ahead of the rider is left on the body" % key,
+		)
 
 
 ## Owner 2026-12-23: a shooter carries both sets of arms, the bow's and the side arm's, and nobody else has any.
@@ -205,7 +326,16 @@ func test_shooters_carry_a_side_arm():
 
 ## Models with a flame, one entry per model (the pyres of the Cult, the corpse candles of the Dead): their flame vertices carry
 ## UV0.y = 1 + base height and every other model carries none.
-const FLAMES := ["corpse_candle", "pyre_warden", "pyre_priest", "ember_mother", "ash_prophet", "zealot", "ash_fiend", "martyr_ram"]
+const FLAMES := [
+	"corpse_candle",
+	"pyre_warden",
+	"pyre_priest",
+	"ember_mother",
+	"ash_prophet",
+	"zealot",
+	"ash_fiend",
+	"martyr_ram",
+]
 
 
 func test_flames_are_tagged_and_nothing_else_is():
