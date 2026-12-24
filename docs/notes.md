@@ -228,3 +228,8 @@ Added 2026-12-24 ("do every note, in order"):
   its first blow, by its own `charge` number in `GameData.UNITS` (1.2 to 3.3); riders add an impact on top (`IMPACT_DMG`), braced spears, woods, marsh and fords take it away. The stat panel
   already has a line "Charge x..." (`ui/unit_stats.gd`), but that number is not what a man really does: the first hit is 1 + (charge - 1) x `BATTLE_PACE` times his damage. Possible meanings: (a) show the real extra damage as a
   number, "+N on the first hit"; (b) make it stronger or give it to more troops; (c) show it in the battle when it lands. Recommendation: (a), as the owner likes numbers with symbols.
+- [ ] **66. Regiments with a formation switched on want to stay in it always, also while they fight other units** (owner, 2026-12-24, seen while playing `main`). Looked up: built so on purpose (`docs/decisions.md`, 2026-12-22): the men
+  of a line or a loose block break out at contact and fight man against man, but shield wall, hollow square, ring and wedge keep their slots (`holds_ranks` in `GameData.SHAPES`, `BattleSim._rank_target`), so only the front
+  rank strikes and the rest stand behind it, also when the regiment itself was sent to attack. Recommendation: the shape counts while the regiment holds or walks; when it attacks or charges, its men break out at contact like a
+  line, and it forms up again when the foe is gone and it is told to hold. A shield wall, square or ring that holds its place and is attacked keeps its ranks, that is what it is for. Look first in the game whether an attack order
+  shows a second fault (men walking back to their slots in the middle of the fight). Measure the shapes' battles before and after.

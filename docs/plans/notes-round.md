@@ -46,6 +46,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [ ] 63. One click on the Captain's portrait selects him and brings the camera (17 did it with the second click).
 - [ ] 64. A button Clear beside Random in the quick battle's army builder, for each side.
 - [ ] 65. The charge's bonus damage; asked what he means (show it on the cards, make it stronger, or show it when it lands).
+- [ ] 66. A regiment in a formation breaks out at contact when it attacks; only one that holds its place keeps its ranks.
 
 ## Part 3: the campaign
 
