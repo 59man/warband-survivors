@@ -9,13 +9,16 @@ blender -b -P tools/blender/menu.py -- oak [--samples 64]
 """
 import json
 import os
-import random
 import sys
 from math import atan2, cos, pi, radians as rad, sin
 
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Vector as V
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paint  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 WHAT = ARGS[0]
@@ -28,195 +31,9 @@ def arg(name, default):
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 UI = os.path.join(ROOT, "assets", "ui")
 SIZE = (2560, 1440)
-FOG = (.035, .026, .032)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-S = bpy.context.scene
-R = random.Random(4)
-
-
-# ---- materials: noise colour and bump, fading into the night with the distance ----
-
-def mat(name, col, rough=.8, metal=0, scale=6, stretch=(1, 1, 1), var=.45, bump=.3, emit=None, stones=None):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    n, l = m.node_tree.nodes, m.node_tree.links
-    n.clear()
-    out, mix = n.new("ShaderNodeOutputMaterial"), n.new("ShaderNodeMixShader")
-    fog = n.new("ShaderNodeEmission")
-    fog.inputs[0].default_value = (*FOG, 1)
-    l.new(fog.outputs[0], mix.inputs[2])
-    l.new(mix.outputs[0], out.inputs[0])
-    mix.inputs[0].default_value = 0
-    if WHAT == "street":
-        far, cam = n.new("ShaderNodeMapRange"), n.new("ShaderNodeCameraData")
-        far.inputs[1].default_value, far.inputs[2].default_value, far.inputs[4].default_value = 9, 62, .8
-        l.new(cam.outputs["View Distance"], far.inputs[0])
-        l.new(far.outputs[0], mix.inputs[0])
-    tc, mp, nz, cr = (n.new("ShaderNode" + k) for k in ("TexCoord", "Mapping", "TexNoise", "ValToRGB"))
-    mp.inputs["Scale"].default_value = stretch
-    l.new(tc.outputs["Object"], mp.inputs[0])
-    nz.inputs["Scale"].default_value, nz.inputs["Detail"].default_value, nz.inputs["Roughness"].default_value = scale, 9, .65
-    l.new(mp.outputs[0], nz.inputs["Vector"])
-    ramp = cr.color_ramp.elements
-    ramp[0].position, ramp[1].position = .32, .7
-    ramp[0].color, ramp[1].color = (*(V(col) * (1 - var)), 1), (*(V(col) * (1 + var)), 1)
-    l.new(nz.outputs[0], cr.inputs[0])
-    if emit:
-        e = n.new("ShaderNodeEmission")
-        e.inputs[1].default_value = emit
-        l.new(cr.outputs[0], e.inputs[0])
-        l.new(e.outputs[0], mix.inputs[1])
-        return m
-    b = n.new("ShaderNodeBsdfPrincipled")
-    b.inputs["Roughness"].default_value, b.inputs["Metallic"].default_value = rough, metal
-    l.new(b.outputs[0], mix.inputs[1])
-    colour, height = cr.outputs[0], nz.outputs[0]
-    if stones:  # cracks between irregular stones
-        vo, st, mu, ad = (n.new("ShaderNode" + k) for k in ("TexVoronoi", "MapRange", "Mix", "Math"))
-        vo.feature = "DISTANCE_TO_EDGE"
-        vo.inputs["Scale"].default_value = stones
-        l.new(mp.outputs[0], vo.inputs["Vector"])
-        st.inputs[2].default_value = .09
-        l.new(vo.outputs[0], st.inputs[0])
-        mu.data_type, mu.blend_type = "RGBA", "MULTIPLY"
-        mu.inputs[0].default_value = .85
-        l.new(colour, mu.inputs[6])
-        l.new(st.outputs[0], mu.inputs[7])
-        ad.operation = "MULTIPLY_ADD"
-        ad.inputs[1].default_value = 1.6
-        l.new(st.outputs[0], ad.inputs[0])
-        l.new(nz.outputs[0], ad.inputs[2])
-        colour, height = mu.outputs[2], ad.outputs[0]
-    l.new(colour, b.inputs["Base Color"])
-    bp = n.new("ShaderNodeBump")
-    bp.inputs["Strength"].default_value, bp.inputs["Distance"].default_value = bump, .05
-    l.new(height, bp.inputs["Height"])
-    l.new(bp.outputs[0], b.inputs["Normal"])
-    return m
-
-
-WOOD = mat("wood", (.085, .05, .03), .75, scale=5, stretch=(9, 9, 1.2), bump=.6)
-BOARD = mat("board", (.13, .075, .04), .65, scale=4, stretch=(1.2, 9, 9), bump=.6)
-PLASTER = mat("plaster", (.26, .22, .17), .95, scale=3, var=.5, bump=.5)
-STONE = mat("stone", (.16, .15, .145), .9, scale=7, bump=.8, stones=1.5)
-COBBLE = mat("cobble", (.12, .11, .105), .42, scale=8, bump=1.0, stones=3.2)
-ROOF = mat("roof", (.07, .065, .07), .8, scale=6, bump=.9, stones=4)
-IRON = mat("iron", (.06, .06, .065), .42, 1, scale=14, bump=.35)
-STEEL = mat("steel", (.5, .52, .55), .28, 1, scale=10, var=.25, bump=.12)
-GOLD = mat("gold", (.75, .46, .13), .3, 1, scale=12, var=.3, bump=.15)
-RED = mat("red", (.20, .018, .014), .85, scale=5, var=.5, bump=.35)
-BLUE = mat("blue", (.03, .055, .15), .6, scale=6, var=.4, bump=.2)
-PAPER = mat("paper", (.62, .5, .33), .9, scale=5, var=.25, bump=.2)
-LEATHER = mat("leather", (.12, .05, .025), .6, scale=16, bump=.4)
-GLASS = mat("lit glass", (1, .36, .07), scale=2, var=.7, emit=1.5)
-FLAME = mat("flame", (1, .45, .1), var=.1, emit=22)
-DARK = mat("dark", (.01, .01, .013), .3)
-
-
-# ---- shapes ----
-
-def link(o, m):
-    o.data.materials.append(m)
-    S.collection.objects.link(o)
-    return o
-
-
-def box(c, s, m, rot=(0, 0, 0), bev=.012):
-    me = bpy.data.meshes.new("box")
-    x, y, z = (k / 2 for k in s)
-    me.from_pydata([(a * x, b * y, d * z) for a in (-1, 1) for b in (-1, 1) for d in (-1, 1)], [],
-                   [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
-    o = bpy.data.objects.new("box", me)
-    o.location, o.rotation_euler = c, rot
-    if bev:
-        b = o.modifiers.new("bevel", "BEVEL")
-        b.width, b.segments = min(bev, min(s) * .3), 2
-    return link(o, m)
-
-
-def cyl(a, b, r, m, r2=None, n=14):
-    a, b = V(a), V(b)
-    bpy.ops.mesh.primitive_cone_add(vertices=n, radius1=r, radius2=r if r2 is None else r2, depth=(b - a).length, location=(a + b) / 2)
-    o = bpy.context.object
-    o.rotation_mode = "QUATERNION"
-    o.rotation_quaternion = (b - a).to_track_quat("Z", "Y")
-    o.data.materials.append(m)
-    for p in o.data.polygons:
-        p.use_smooth = len(p.vertices) == 4
-    return o
-
-
-def ring(c, r, t, m, rot=(pi / 2, 0, 0), sc=(1, 1, 1)):
-    bpy.ops.mesh.primitive_torus_add(location=c, major_radius=r, minor_radius=t, rotation=rot, major_segments=20, minor_segments=8)
-    o = bpy.context.object
-    o.scale = sc
-    o.data.materials.append(m)
-    bpy.ops.object.shade_smooth()
-    return o
-
-
-def ball(c, r, m):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=c, segments=16, ring_count=10)
-    bpy.context.object.data.materials.append(m)
-    bpy.ops.object.shade_smooth()
-
-
-def plate(pts, c, th, m, bev=.015):
-    """A flat piece facing the camera: outline `pts` as (x, z)."""
-    cu = bpy.data.curves.new("plate", "CURVE")
-    cu.dimensions, cu.fill_mode, cu.extrude, cu.bevel_depth, cu.bevel_resolution = "2D", "BOTH", th / 2, bev, 2
-    sp = cu.splines.new("POLY")
-    sp.points.add(len(pts) - 1)
-    for i, (x, z) in enumerate(pts):
-        sp.points[i].co = (x, z, 0, 1)
-    sp.use_cyclic_u = True
-    o = bpy.data.objects.new("plate", cu)
-    o.location, o.rotation_euler = c, (pi / 2, 0, 0)
-    return link(o, m)
-
-
-def tube(pts, r, m, closed=True):
-    cu = bpy.data.curves.new("tube", "CURVE")
-    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", r, 3
-    sp = cu.splines.new("POLY")
-    sp.points.add(len(pts) - 1)
-    for i, p in enumerate(pts):
-        sp.points[i].co = (*p, 1)
-    sp.use_cyclic_u = closed
-    return link(bpy.data.objects.new("tube", cu), m)
-
-
-def mesh(verts, faces, m, thick=0, smooth=True):
-    me = bpy.data.meshes.new("mesh")
-    me.from_pydata(verts, [], faces)
-    o = bpy.data.objects.new("mesh", me)
-    for p in me.polygons:
-        p.use_smooth = smooth
-    if thick:
-        s = o.modifiers.new("solid", "SOLIDIFY")
-        s.thickness, s.offset = thick, 0
-    return link(o, m)
-
-
-def lamp(c, e, col=(1, .55, .22), r=.12):
-    d = bpy.data.lights.new("lamp", "POINT")
-    d.energy, d.color, d.shadow_soft_size = e, col, r
-    o = bpy.data.objects.new("lamp", d)
-    o.location = c
-    S.collection.objects.link(o)
-    return o
-
-
-def rivet(p, r=.03, m=None):
-    cyl(p, p + V((0, -r * 1.2, 0)), r, m or GOLD, r * .5, 12)
-
-
-def plank(w, h, rough=.012, n=22):
-    """Outline of a worn board, its short ends broken."""
-    j = lambda: R.uniform(-rough, rough)
-    top = [(-w / 2 + w * i / n, h / 2 + j()) for i in range(n + 1)]
-    return top + [(w / 2 + rough * 2.4, h * .18), (w / 2 - rough * 2, -h * .15)] + [(-x, -z + j() * .5) for x, z in top] \
-        + [(-w / 2 - rough * 2.4, -h * .2), (-w / 2 + rough * 2, h * .15)]
+SAMPLES = int(arg("--samples", 64))
+S = paint.start((9, 62, .8, (.035, .026, .032)) if WHAT == "street" else None)
+from paint import *  # noqa: E402,F403  (after start: it makes the materials)
 
 
 # ---- the oak buttons ----
@@ -262,7 +79,7 @@ def oak():
                 box((x, -.055, 0), (.085, .04, h - .025), strap, bev=.01)
                 for q in ((-1, 1) if not tall else (-1, -.36, .36, 1)):
                     rivet(V((x, -.075, q * (h / 2 - .1))), .02, STEEL if state == "disabled" else GOLD)
-            render(os.path.join(UI, "oak_%s%s.png" % ("tall_" if tall else "", state)))
+            render(os.path.join(UI, "oak_%s%s.png" % ("tall_" if tall else "", state)), SAMPLES)
 
 
 # ---- the street ----
@@ -679,24 +496,6 @@ def banner():
     return rect(c + V((0, 0, .03)), w - .3, .62)
 
 
-def world(col, strength):
-    w = bpy.data.worlds.new("world")
-    S.world = w
-    w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs[0].default_value = (*col, 1)
-    w.node_tree.nodes["Background"].inputs[1].default_value = strength
-
-
-def render(path):
-    S.render.engine = "CYCLES"
-    S.cycles.samples = int(arg("--samples", 64))
-    S.cycles.use_denoising = True
-    S.cycles.max_bounces, S.cycles.sample_clamp_indirect = 4, 3
-    S.render.image_settings.color_mode = "RGBA" if S.render.film_transparent else "RGB"
-    S.render.filepath = path
-    bpy.ops.render.render(write_still=True)
-
-
 def street():
     cam = bpy.data.cameras.new("cam")
     cam.lens = 27
@@ -746,7 +545,7 @@ def street():
         for objs, _, _ in hung.values():
             for o in objs:
                 o.hide_render = True
-        render(os.path.join(out, "street.png"))
+        render(os.path.join(out, "street.png"), SAMPLES)
     S.render.film_transparent = S.render.use_border = S.render.use_crop_to_border = True
     for key, (objs, _, _) in hung.items():
         if key not in only:
@@ -758,7 +557,7 @@ def street():
         x, y, w, h = places["signs"][key]["rect"]
         S.render.border_min_x, S.render.border_max_x = x / SIZE[0], (x + w) / SIZE[0]
         S.render.border_min_y, S.render.border_max_y = 1 - (y + h) / SIZE[1], 1 - y / SIZE[1]
-        render(os.path.join(out, key + ".png"))
+        render(os.path.join(out, key + ".png"), SAMPLES)
 
 
 {"street": street, "oak": oak}[WHAT]()
