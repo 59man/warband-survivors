@@ -485,7 +485,7 @@ func test_infantry_on_the_wall_pushes_a_ladder_off() -> void:
 
 
 func test_a_foe_on_the_wall_keeps_them_from_pushing() -> void:
-	var r := pushed(4, 0.1)
+	var r := pushed(GameData.LADDER_TIES, 0.1)
 	var s: BattleSim = r.sim
 	var first_up := first(s, 0, "spearman")
 	s._put_on_wall(first_up, s._top(0))

@@ -92,6 +92,7 @@ const BANNER_GOLD := Color("#e0b84a") # selected (the style guide's GOLD)
 const BANNER_PARCHMENT := Color("#dccba0")
 const WAVER_COLOUR := Color(0.95, 0.65, 0.1)
 const ROUT_COLOUR := Color(0.9, 0.12, 0.1)
+const ROUT_BEAT := 7.0 # how fast a broken band's frame flashes (radians a second)
 const ZONE_COLOUR := Color("#a63a34") # the deployment zone: ink-red outline, light wash
 const ZONE_WASH := 0.10 # alpha of the wash
 const ZONE_LINE := 0.35 # metres wide
@@ -122,6 +123,8 @@ class Banner extends RefCounted:
 	var plate: Sprite3D
 	var frame: Sprite3D
 	var bars: Sprite3D
+	var sign: Sprite3D # the mark of a band that wavers, made when it first does
+	var picture := "" # what the plate shows: its icon, or with the sign of a broken band over it
 	var target: Vector3
 	var icon := ""
 	var side := -1
@@ -479,7 +482,7 @@ func set_hold_marks(side: int, marks: Array[Dictionary]) -> void:
 
 ## One banner per band ({key, side, pos, icon, state}, see BattleSim.band_banners) a few metres over its centre, a
 ## billboard: the troop's ink icon on parchment under a strip in the side's colour, in a frame that is amber when
-## the band wavers (state 1), red when it runs or crumbles (2), gold when its key is in `selected` (a dict of band
+## the band wavers (state 1; an exclamation mark too), flashing red when it runs or crumbles (2; a torn white flag, or cracks), gold when its key is in `selected` (a dict of band
 ## keys), else dark. Red outranks gold. Under it stand the bars: the men it has left and one's own morale. Nodes are kept by band key and follow the band smoothly (the marks come
 ## a few times a second); a banner of a band no longer listed goes. Pictures are drawn once per icon and colour.
 func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
@@ -514,10 +517,19 @@ func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 			b.since = 0.0
 		b.troop = d.get("troop", "")
 		b.size = BANNER_MELEE if d.get("doing", "") == "fight" else 1.0
-		if b.icon != d.icon or b.side != d.side:
+		var sign := InkIcons.morale_sign(d.state, b.troop) # a shape of its own, not only a colour (owner note 23)
+		var picture: String = d.icon if sign in ["", "waver"] else "%s+%s" % [d.icon, sign]
+		if b.picture != picture or b.side != d.side:
 			b.icon = d.icon
 			b.side = d.side
-			b.plate.texture = _banner_tex(b.icon, side_colour(b.side))
+			b.picture = picture
+			b.plate.texture = _banner_tex(picture, side_colour(b.side))
+		if sign == "waver" and b.sign == null:
+			b.sign = _banner_sprite(_sign_tex("waver"), 1.0, 2)
+			b.sign.offset = Vector2(0.36, 0.42) * BANNER_PX
+			b.root.add_child(b.sign)
+		if b.sign != null:
+			b.sign.visible = sign == "waver"
 		b.bars.region_rect = _bars_cell(d.get("men", 1.0), d.get("morale", -1.0))
 		b.state = d.state
 		b.edge = (
@@ -566,7 +578,10 @@ func _follow_banners(dt: float) -> void:
 		b.since += dt
 		b.root.position = b.root.position.lerp(b.target, t)
 		b.root.scale = Vector3.ONE * lerpf(b.root.scale.x, b.size, t)
-		if b.flash > 0.0:
+		if b.state == 2: # broken: its frame flashes white
+			var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * ROUT_BEAT)
+			b.frame.modulate = ROUT_COLOUR.lerp(Color.WHITE, beat)
+		elif b.flash > 0.0:
 			b.flash = maxf(b.flash - dt, 0.0)
 			b.frame.modulate = b.edge.lerp(b.flash_colour, b.flash / SPELL_TIME)
 
@@ -807,16 +822,41 @@ func _banner_tex(icon: String, colour: Color) -> Texture2D:
 	c.size = Vector2(BANNER_PX, BANNER_PX)
 	c.draw.connect(
 		func() -> void:
-			c.draw_rect(Rect2(0, 0, BANNER_PX, BANNER_PX), BANNER_PARCHMENT)
+			var sign := icon.get_slice("+", 1) if icon.contains("+") else ""
+			c.draw_rect(Rect2(0, 0, BANNER_PX, BANNER_PX), BANNER_PARCHMENT if sign != "rout" else colour.darkened(0.45))
 			c.draw_rect(Rect2(0, 0, BANNER_PX, BANNER_PX * 0.26), colour)
 			var r := Rect2(BANNER_PX * 0.1, BANNER_PX * 0.3, BANNER_PX * 0.8, BANNER_PX * 0.66)
-			InkIcons.draw(c, r, icon)
+			if sign != "rout":
+				InkIcons.draw(c, r, icon.get_slice("+", 0))
+			if sign != "":
+				InkIcons.draw(c, Rect2(4, 4, BANNER_PX - 8, BANNER_PX - 8), sign)
 	)
 	vp.add_child(c)
 	add_child(vp)
 	# Baked: the picture is a plain texture (blank until the viewport has drawn once) and the viewport is freed (OPT-23).
 	var tex := ImageTexture.create_from_image(Image.create_empty(BANNER_PX, BANNER_PX, false, Image.FORMAT_RGBA8))
 	_banner_texes[id] = tex
+	_bake_banner(vp, tex)
+	return tex
+
+
+## A sign alone on nothing, BANNER_PX * 0.55 wide, drawn once.
+func _sign_tex(sign: String) -> Texture2D:
+	if _banner_texes.has(sign):
+		return _banner_texes[sign]
+	var wide := roundi(BANNER_PX * 0.55)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(wide, wide)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var c := Control.new()
+	c.size = Vector2(wide, wide)
+	c.draw.connect(func() -> void: InkIcons.draw(c, Rect2(3, 3, wide - 6, wide - 6), sign))
+	vp.add_child(c)
+	add_child(vp)
+	var tex := ImageTexture.create_from_image(Image.create_empty(wide, wide, false, Image.FORMAT_RGBA8))
+	_banner_texes[sign] = tex
 	_bake_banner(vp, tex)
 	return tex
 

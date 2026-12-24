@@ -509,6 +509,13 @@ func _draw_regiment() -> void:
 	draw_rect(Rect2(0, 0, size.x, 5.0), colour)
 	var side := minf(size.x - 12.0, size.y - 46.0) # the picture ends where the count line begins
 	_draw_picture(Rect2((size.x - side) / 2.0, 8.0, side, side))
+	var sign := InkIcons.morale_sign(state, kind)
+	if sign == "waver": # its own shape, not only a colour (owner note 23)
+		InkIcons.draw(self, Rect2((size.x - side) / 2.0, 8.0, side * 0.42, side * 0.42), sign)
+	elif sign != "":
+		if sign == "rout":
+			draw_rect(Rect2(2.0, 5.0, size.x - 4.0, side + 5.0), Color(RED, 0.55))
+		InkIcons.draw(self, Rect2((size.x - side) / 2.0, 8.0, side, side), sign)
 	var mark := minf(side * 0.3, 18.0) # the order icons stand on the picture's lower left, on a paper chip
 	for i in marks.size():
 		var m := Rect2((size.x - side) / 2.0 + i * mark, 8.0 + side - mark, mark, mark)

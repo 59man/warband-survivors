@@ -2879,10 +2879,11 @@ func _ladder_phase(k: int) -> void:
 		if _wall[o] != 1:
 			continue
 		if _side[o] != defender:
-			return # a foe is up already: they fight him first
+			pushers -= GameData.LADDER_TIES # a foe is up already: they fight him
+			continue
 		var u := units[o]
 		pushers += 1 if not u.ranged and not u.routed and u.stair <= 0.0 else 0
-	_ladder_work[k] += mini(pushers, GameData.LADDER_PUSH_MEN) * STEP
+	_ladder_work[k] += clampi(pushers, 0, GameData.LADDER_PUSH_MEN) * STEP
 	if _ladder_work[k] < GameData.LADDER_PUSH_WORK:
 		return
 	_ladder_work[k] = 0.0

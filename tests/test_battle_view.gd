@@ -353,6 +353,21 @@ func test_banners_one_per_band_reused_hidden_and_coloured_by_state() -> void:
 	T.near(node.position.x, 10.0, 0.001, "at the band")
 	T.ok(view.banner_texture(1) != view.banner_texture(3), "icon and colour pick the picture")
 	T.ok(view.banner_texture(1) == view.banner_texture(2), "one picture per icon and colour")
+	var runs := banner(4, 2)
+	var falls := banner(5, 2)
+	falls.troop = "swarm"
+	view.set_banners([list[0], list[1], runs, falls] as Array[Dictionary], { })
+	T.ok(view._banners[2].sign.visible, "a wavering band has a mark of its own shape (owner note 23)")
+	T.ok(view._banners[1].sign == null, "a steady one has none")
+	T.ok(view.banner_texture(4) != view.banner_texture(1), "a routed band's picture is another: the torn white flag")
+	T.ok(view.banner_texture(5) != view.banner_texture(4), "the Dead's cracks, not the white flag")
+	var red: Color = view._banners[4].frame.modulate
+	OS.delay_msec(200)
+	view._follow_banners(0.2)
+	T.ok(view._banners[4].frame.modulate != red, "and its frame flashes")
+	view.set_banners([banner(2, 0)] as Array[Dictionary], { })
+	T.ok(not view._banners[2].sign.visible, "steady again: the mark goes")
+	view.set_banners(list, { 1: true, 3: true })
 	view.set_banners([list[0]] as Array[Dictionary], { })
 	T.eq(view.banner_count(), 1, "banners of gone bands are dropped")
 	list[0].doing = "fight"

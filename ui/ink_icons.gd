@@ -43,6 +43,9 @@ const KINDS: Array[String] = [
 	"rain",
 	"fog",
 	"storm",
+	"rout",
+	"crumble",
+	"waver",
 	"hold",
 	"follow",
 	"charge",
@@ -97,6 +100,15 @@ static func base_of(kind: String) -> String:
 	return UnitIcons.base_of(kind)
 
 
+## The sign of a regiment of troop `key` in morale state `state` (0 steady, 1 wavering, 2 broken): "" while it is steady.
+static func morale_sign(state: int, key: String) -> String:
+	if state <= 0:
+		return ""
+	if state == 1:
+		return "waver"
+	return "crumble" if GameData.UNITS.get(key, { }).get("breaks", "") == "crumble" else "rout"
+
+
 ## Draws `kind` inside `rect`. `colour` tints the banner, and is the pen of the order icons (ORDERS).
 static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, seed := 5) -> void:
 	if UnitIcons.has(kind): # the troop icons "<base>_<detail>"
@@ -121,6 +133,26 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 	var dot := func(x: float, y: float, r: float) -> void:
 		ci.draw_circle(p.call(x, y), r * s, pen, true, -1.0, true)
 	match kind:
+		"rout": # a torn white flag: the regiment runs
+			ln.call([p.call(0.16, 0.04), p.call(0.16, 0.98)], Ink.INK, W + 2.0)
+			var cloth := [
+				p.call(0.16, 0.08), p.call(0.5, 0.13), p.call(0.93, 0.06), p.call(0.8, 0.19), p.call(0.95, 0.28), p.call(0.74, 0.35),
+				p.call(0.9, 0.47), p.call(0.7, 0.5), p.call(0.76, 0.66), p.call(0.55, 0.52), p.call(0.47, 0.67), p.call(0.36, 0.55), p.call(0.16, 0.62),
+			]
+			poly.call(cloth, Color.WHITE)
+			poly.call([p.call(0.36, 0.22), p.call(0.53, 0.27), p.call(0.42, 0.4)], Ink.INK) # a hole
+		"crumble": # cracks across the whole picture: the Dead fall apart where they stand
+			for crack: Array in [
+				[p.call(0.42, 0.0), p.call(0.54, 0.2), p.call(0.4, 0.36), p.call(0.6, 0.58), p.call(0.46, 0.74), p.call(0.56, 1.0)],
+				[p.call(0.4, 0.36), p.call(0.2, 0.42), p.call(0.0, 0.32)],
+				[p.call(0.6, 0.58), p.call(0.8, 0.52), p.call(1.0, 0.68)],
+			]:
+				ln.call(crack, Color.WHITE, W + 5.0)
+				ln.call(crack, Ink.INK, W + 1.5)
+		"waver": # an exclamation mark in an amber triangle
+			poly.call([p.call(0.5, 0.02), p.call(0.98, 0.9), p.call(0.02, 0.9)], Color("#f2a51f"))
+			ln.call([p.call(0.5, 0.32), p.call(0.5, 0.6)], Ink.INK, W + 2.5)
+			ci.draw_circle(p.call(0.5, 0.75), 0.06 * s, Ink.INK, true, -1.0, true)
 		"hold": # an arrow down onto a cross on the ground: stand there
 			ln.call([p.call(0.1, 0.9), p.call(0.9, 0.9)], pen, W)
 			ln.call([p.call(0.5, 0.08), p.call(0.5, 0.56)], pen, W + 1.0)

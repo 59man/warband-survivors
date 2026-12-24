@@ -2511,13 +2511,14 @@ static var CLIMB_GROUPS := _classes_with("climbs", ["hero"])
 const LADDER_FOOT := 2.0
 const LADDER_R := 2.5
 const LADDER_CLIMBERS := 3
-## Pushing ladders off (owner task F): while men climb ladder k and no besieger stands on the wall-top within LADDER_PUSH_R of its top,
-## the defender's melee men up there within that distance push, LADDER_PUSH_MEN of them at most at once; LADDER_PUSH_WORK man-seconds
+## Pushing ladders off (owner task F): while men climb ladder k, the defender's melee men on the wall-top within LADDER_PUSH_R of its top
+## push (each besieger up there keeps LADDER_TIES of them busy), LADDER_PUSH_MEN of them at most at once; LADDER_PUSH_WORK man-seconds
 ## throw it over. Everyone on it falls to its foot and loses LADDER_FALL of his hit points (never the last one). It lies there until
 ## LADDER_RAISERS or more climbers within LADDER_RAISE_R of its foot have stood there for LADDER_RAISE_TIME seconds: then it is up again.
 const LADDER_PUSH_R := 5.0
 const LADDER_PUSH_MEN := 4
-const LADDER_PUSH_WORK := 10.0
+const LADDER_TIES := 2
+const LADDER_PUSH_WORK := 13.0
 const LADDER_FALL := 0.3
 const LADDER_RAISERS := 2
 const LADDER_RAISE_R := 6.0
