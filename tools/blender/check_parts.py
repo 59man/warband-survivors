@@ -50,7 +50,7 @@ def loose_parts(bm):
     for g in groups.values():
         if g is main: continue
         co=[v for a in g for v in P[a][0]]; c=sum(co,Vector())/len(co)
-        if min(v.z for v in co) < min(v.z for p in P for v in p[0]) + .06: continue  # it stands on the ground
+        if min(v.z for v in co) < max(0., min(v.z for p in P for v in p[0])) + .06: continue  # it stands on the ground (z 0; a building's footing goes below)
         d=min((P[b][2].find_nearest(v)[3] or 9) for b in main for v in co[:12])
         out.append("%d part(s) size %.2f at (%.2f %.2f %.2f) gap %.3f"%(len(g),max(P[a][5] for a in g),*c,d))
     return n, out, len(set(buried))
