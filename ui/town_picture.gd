@@ -413,6 +413,7 @@ func set_weather(kind: String, is_snow: bool) -> void:
 		_fall.particle_flag_align_y = not snow
 		_fall.texture = MainMenu._round(10, [Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)], [0.0, 0.4, 1.0]) if snow else _streak()
 		_fall.color = Color(0.95, 0.96, 1.0, 0.85) if snow else Color(0.75, 0.82, 0.92, 0.32)
+		_fall.restart() # so that the air is full of it at once, not only from the top down
 	_light()
 
 
