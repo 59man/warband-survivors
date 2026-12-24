@@ -1794,8 +1794,8 @@ func _play_next() -> void:
 	_walk_node = _view.army_node(id)
 	_walk_pts = []
 	for cell: Vector2i in cells:
-		var centre := c.grid.centre(cell)
-		_walk_pts.append(Vector3(centre.x, _view.ground_height_at(centre), centre.y))
+		var at := _view.spot(cell)
+		_walk_pts.append(Vector3(at.x, 0.0, at.y))
 	_walk_t = 0.0
 	_walk_secs = OWN_WALK_SECS if int(m.get("faction", -1)) == viewer() else FOE_WALK_SECS
 	_walking = true
@@ -1837,7 +1837,8 @@ func _place_walk(k: float) -> void:
 		return
 	var at := clampf(k, 0.0, 1.0) * n
 	var i := clampi(floori(at), 0, n - 1)
-	_walk_node.position = _walk_pts[i].lerp(_walk_pts[i + 1], at - i)
+	var p := _walk_pts[i].lerp(_walk_pts[i + 1], at - i)
+	_walk_node.position = Vector3(p.x, _view.ground_height_at(Vector2(p.x, p.z)), p.z)
 
 
 func _finish_play() -> void:

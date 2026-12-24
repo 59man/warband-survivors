@@ -73,8 +73,13 @@ const HOUSE_HEIGHT := 4.5
 const TOWN_HEIGHT := { village = 11.0, town = 17.0, city = 23.0 } # metres a town model is scaled to
 const BANNER_HEIGHT := { village = 16.0, town = 22.0, city = 28.0 }
 const BANNER_SIZE := { village = 6.0, town = 8.0, city = 10.0 }
-const PLANK_COLOUR := Color("#5a4630")
-const RAIL_COLOUR := Color("#33271a")
+const BRIDGE_WIDTH := 5.0 # metres between the outer faces of the parapets
+const BRIDGE_RISE := 0.10 # how high the deck humps over the middle, share of its length
+const BRIDGE_PARAPET := Vector2(0.45, 0.85) # metres thick, high
+const BRIDGE_STEPS := 24 # pieces along the deck
+const BRIDGE_STONE := Color("#857d6e")
+const BRIDGE_DECK := Color("#8a7350") # trodden earth, as the road
+const BRIDGE_SHADE := Color("#2b2822") # under the arches
 const STONE_COLOUR := Color("#4a4438")
 const SUN_COLOUR := Color("#c2d0ea")
 const SUN_ENERGY := 1.6
@@ -100,6 +105,8 @@ var _corner_h := PackedFloat32Array()
 var _cols := 0
 var _terrain_mat: ShaderMaterial
 var _fog_materials: Array[ShaderMaterial] = [] # terrain, water and props: everything that reads the map fog
+## The bridges of the map, one for each road crossing (_find_bridges).
+var bridges: Array[Dictionary] = []
 var _river_lines: Array = [] # PackedVector2Array centre lines, one per river (smoothed), in map units
 var _deep_mesh: ArrayMesh # the deep river ribbon mesh (the test reads it)
 var _towns_root: Node3D
@@ -137,6 +144,7 @@ func build(g: MapGrid) -> void:
 	_cols = grid.size.x + 1
 	_corner_heights()
 	_clear()
+	bridges = []
 	_build_terrain()
 	_build_trees()
 	_build_water()
@@ -315,9 +323,9 @@ func set_armies(armies: Array[Dictionary]) -> void:
 func _build_army(a: Dictionary) -> Node3D:
 	var cell: Vector2i = a.cell
 	var id := int(a.get("id", -1))
-	var centre := grid.centre(cell)
+	var centre := spot(cell) # on a river cell: the deck of its bridge
 	var root := Node3D.new()
-	root.position = Vector3(centre.x, ground_height(cell), centre.y)
+	root.position = Vector3(centre.x, ground_height_at(centre), centre.y)
 	var fig := Node3D.new() # figure, pin and shield: scaled up together when the camera is far
 	fig.name = "Figure"
 	root.add_child(fig)
@@ -474,30 +482,38 @@ func show_path(cells: Array[Vector2i], ends: Array[int]) -> void:
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
+	var pts := PackedVector2Array()
+	var steps: Array[int] = [] # which step of the march each point belongs to
 	for i in cells.size():
-		var p := grid.centre(cells[i])
+		var p := spot(cells[i])
+		var wet := grid.has(cells[i], MapGrid.BRIDGE) or (i + 1 < cells.size() and grid.has(cells[i + 1], MapGrid.BRIDGE))
+		for k in 5 if wet and i + 1 < cells.size() else 1: # over the hump of a bridge in short pieces
+			pts.append(p.lerp(spot(cells[mini(i + 1, cells.size() - 1)]), k / 5.0))
+			steps.append(i)
+	for i in pts.size():
+		var p := pts[i]
 		var dir := Vector2.RIGHT
-		if i + 1 < cells.size():
-			dir = grid.centre(cells[i + 1]) - p
+		if i + 1 < pts.size():
+			dir = pts[i + 1] - p
 		elif i > 0:
-			dir = p - grid.centre(cells[i - 1])
+			dir = p - pts[i - 1]
 		if dir.length_squared() < 0.0001:
 			dir = Vector2.RIGHT
 		var side := dir.normalized().orthogonal() * PATH_WIDTH * 0.5
-		var c := PATH_GREEN if i <= green_to else PATH_RED
-		var y := ground_height(cells[i]) + PATH_LIFT
+		var c := PATH_GREEN if steps[i] <= green_to else PATH_RED
+		var y := ground_height_at(p) + PATH_LIFT
 		verts.append(Vector3(p.x - side.x, y, p.y - side.y))
 		cols.append(c)
 		verts.append(Vector3(p.x + side.x, y, p.y + side.y))
 		cols.append(c)
-	for i in cells.size() - 1:
+	for i in pts.size() - 1:
 		var a := i * 2
 		idx.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
 	for e in ends:
 		if e < 0 or e >= cells.size():
 			continue
-		var p := grid.centre(cells[e])
-		_add_mark(verts, cols, idx, p, ground_height(cells[e]) + PATH_LIFT + 0.05)
+		var p := spot(cells[e])
+		_add_mark(verts, cols, idx, p, ground_height_at(p) + PATH_LIFT + 0.05)
 	_path_root.add_child(_flat_mesh(verts, cols, idx))
 
 
@@ -638,15 +654,42 @@ func walk(id: int, cells: Array[Vector2i], seconds: float) -> void:
 	)
 
 
-## Height in metres of the drawn land at cell `c`'s centre (the mean of its four corner heights).
+## Where an army on cell `c` stands and its march line runs (map units): the cell's centre; on the cells of a river that a bridge lets it over, the
+## bridge's deck.
+func spot(c: Vector2i) -> Vector2:
+	var p := grid.centre(c)
+	if not grid.has(c, MapGrid.RIVER) or not grid.has(c, MapGrid.BRIDGE):
+		return p
+	var best := p
+	var near := 4.0 * CampaignData.MAP_CELL
+	for b in bridges:
+		var q := Geometry2D.get_closest_point_to_segment(p, b.from, b.to)
+		if q.distance_to(p) < near:
+			near = q.distance_to(p)
+			best = q
+	return best
+
+
+## Height in metres of what one stands on at cell `c`'s centre: the drawn land, or a bridge's deck.
 func ground_height(c: Vector2i) -> float:
 	if grid == null or not grid.inside(c):
 		return 0.0
-	return (_corner(c.x, c.y) + _corner(c.x + 1, c.y) + _corner(c.x, c.y + 1) + _corner(c.x + 1, c.y + 1)) * 0.25
+	return ground_height_at(grid.centre(c))
 
 
-## Height in metres of the drawn land at a world point (map units), bilinear over the corner heights.
+## Height in metres of what one stands on at a world point (map units): the drawn land, or a bridge's deck over it.
 func ground_height_at(p: Vector2) -> float:
+	var y := _land_height_at(p)
+	for b in bridges:
+		var along: Vector2 = b.to - b.from
+		var t: float = (p - b.from).dot(along) / along.length_squared()
+		if t >= 0.0 and t <= 1.0 and absf((p - b.from).dot(along.normalized().orthogonal())) <= BRIDGE_WIDTH * 0.5:
+			y = maxf(y, _deck_height(b, t))
+	return y
+
+
+## Height in metres of the drawn land at a world point, bilinear over the corner heights.
+func _land_height_at(p: Vector2) -> float:
 	if grid == null:
 		return 0.0
 	var u := clampf((p.x - grid.origin.x) / CampaignData.MAP_CELL, 0.0, float(grid.size.x))
@@ -853,7 +896,7 @@ func _build_trees() -> void:
 	for y in grid.size.y:
 		for x in grid.size.x:
 			var c := Vector2i(x, y)
-			if grid.ground_at(c) == "forest" and not grid.has(c, MapGrid.ROAD):
+			if grid.ground_at(c) == "forest" and not grid.has(c, MapGrid.ROAD) and not grid.has(c, MapGrid.RIVER):
 				cells.append(c)
 	if cells.is_empty():
 		return
@@ -1042,7 +1085,7 @@ func _river_hit(p: Vector2) -> Dictionary:
 	return best
 
 
-## A triangle strip of width `width` across `pts`, each vertex at ground_height_at + `lift`. UV.x runs 0 to 1 across the
+## A triangle strip of width `width` across `pts`, each vertex at the land's height + `lift`. UV.x runs 0 to 1 across the
 ## ribbon, UV.y the distance along it divided by a cell (`whole_v` gives 0 to 1 along `pts` instead, for a ford piece).
 func _ribbon(pts: PackedVector2Array, width: float, lift: float, whole_v := false) -> SurfaceTool:
 	if pts.size() < 2:
@@ -1064,7 +1107,7 @@ func _ribbon(pts: PackedVector2Array, width: float, lift: float, whole_v := fals
 		if dir.length_squared() < 0.0001:
 			dir = Vector2.RIGHT
 		var perp := Vector2(-dir.y, dir.x).normalized() * width * 0.5
-		var y := ground_height_at(pts[i]) + lift
+		var y := _land_height_at(pts[i]) + lift
 		var v := (run / total if total > 0.0 else 0.0) if whole_v else run / CampaignData.MAP_CELL
 		st.set_normal(Vector3.UP)
 		st.set_uv(Vector2(1.0, v))
@@ -1094,16 +1137,16 @@ func _build_crossings() -> void:
 	_crossing_root = Node3D.new()
 	_crossing_root.name = "Crossings"
 	add_child(_crossing_root)
-	var bridges := { } # colour -> SurfaceTool: one surface and one material per colour, not per plank and pebble (OPT-21)
+	bridges = _find_bridges()
+	var stonework := { } # colour -> SurfaceTool: one surface and one material per colour, not per piece (OPT-21)
+	for b in bridges:
+		_add_bridge(stonework, b)
 	var stones := { }
 	for y in grid.size.y:
 		for x in grid.size.x:
-			var c := Vector2i(x, y)
-			if grid.has(c, MapGrid.BRIDGE):
-				_add_bridge(bridges, c)
-			elif grid.has(c, MapGrid.FORD):
-				_add_stones(stones, c)
-	for part: Array in [["Bridges", bridges], ["FordStones", stones]]:
+			if grid.has(Vector2i(x, y), MapGrid.FORD):
+				_add_stones(stones, Vector2i(x, y))
+	for part: Array in [["Bridges", stonework], ["FordStones", stones]]:
 		var mesh := _commit_surfaces(part[1])
 		if mesh.get_surface_count() > 0:
 			var mi := MeshInstance3D.new()
@@ -1112,25 +1155,143 @@ func _build_crossings() -> void:
 			_crossing_root.add_child(mi)
 
 
-func _add_bridge(out: Dictionary, c: Vector2i) -> void:
-	var s := CampaignData.MAP_CELL
-	var hit := _river_hit(grid.centre(c))
+## One bridge for each place where a road crosses a river (owner note 26), from the road on one bank to the road on the other:
+## { from, to (map points), y0, y1 (the land there), wet (Vector2: where along it the water begins and ends, 0..1) }. The other cells marked
+## BRIDGE beside the road only let an army over; nothing is drawn on them.
+func _find_bridges() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var seen := { }
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var c := Vector2i(x, y)
+			if seen.has(c) or not _road_over_water(c):
+				continue
+			var over: Array[Vector2i] = [c] # the road's cells in the river, one after another
+			var banks: Array[Vector2i] = []
+			seen[c] = true
+			var k := 0
+			while k < over.size():
+				for o in grid.circle(over[k], 1.5): # the cell and its eight neighbours
+					if seen.has(o):
+						continue
+					if _road_over_water(o):
+						seen[o] = true
+						over.append(o)
+					elif grid.has(o, MapGrid.ROAD) and not grid.has(o, MapGrid.RIVER):
+						banks.append(o)
+				k += 1
+			var b := _span(over, banks)
+			if not b.is_empty():
+				out.append(b)
+	return out
+
+
+func _road_over_water(c: Vector2i) -> bool:
+	return grid.has(c, MapGrid.ROAD) and grid.has(c, MapGrid.RIVER) and grid.has(c, MapGrid.BRIDGE)
+
+
+## The bridge over the river cells `over` of a road whose dry cells beside them are `banks`: between the two on opposite sides that
+## cross the water most squarely; square over the river when the road has no cell on one side.
+func _span(over: Array[Vector2i], banks: Array[Vector2i]) -> Dictionary:
+	var hit := _river_hit(grid.centre(over[over.size() / 2]))
 	if hit.is_empty():
-		return
-	var point: Vector2 = hit.point
-	var dir: Vector2 = hit.tangent # along the river; the deck crosses it at a right angle
-	var across := Vector2(-dir.y, dir.x)
-	var y := ground_height_at(point) + WATER_LIFT
-	var at := Vector3(point.x, y, point.y)
-	var basis := Basis(Vector3.UP, atan2(across.x, across.y))
-	var deck := BoxMesh.new()
-	deck.size = Vector3(s * 0.7, 0.4, s * 1.9) # long axis local +z, turned to run across the river
-	_append_surface(out, deck, Transform3D(basis, at + Vector3(0.0, 0.4, 0.0)), PLANK_COLOUR)
-	var rail := BoxMesh.new()
-	rail.size = Vector3(0.25, 1.0, s * 1.9)
-	for side in [-1.0, 1.0]:
-		var off: Vector3 = Vector3(dir.x, 0.0, dir.y) * side * s * 0.35 # rails run along the deck, apart across the river
-		_append_surface(out, rail, Transform3D(basis, at + Vector3(0.0, 1.0, 0.0) + off), RAIL_COLOUR)
+		return { }
+	var at: Vector2 = hit.point
+	var across: Vector2 = (hit.tangent as Vector2).orthogonal()
+	var from := at - across * RIVER_WIDTH
+	var to := at + across * RIVER_WIDTH
+	var best := 0.0
+	for p in banks:
+		for q in banks:
+			var a := grid.centre(p)
+			var b := grid.centre(q)
+			var square := (b - a).normalized().dot(across)
+			if (a - at).dot(across) < 0.0 and (b - at).dot(across) > 0.0 and square > best:
+				best = square
+				from = a
+				to = b
+	var mid := 0.5
+	for line: PackedVector2Array in _river_lines:
+		for i in line.size() - 1:
+			var x: Variant = Geometry2D.segment_intersects_segment(from, to, line[i], line[i + 1])
+			if x != null:
+				mid = from.distance_to(x) / from.distance_to(to)
+	var half := RIVER_WIDTH * 0.5 / maxf(absf((to - from).normalized().dot(across)), 0.4) / from.distance_to(to)
+	return {
+		from = from,
+		to = to,
+		y0 = _land_height_at(from),
+		y1 = _land_height_at(to),
+		wet = Vector2(clampf(mid - half, 0.08, 0.5), clampf(mid + half, 0.5, 0.92)),
+	}
+
+
+## The deck of bridge `b` at `t` (0..1 along it): from the ground of one bank to the ground of the other, humped, never under the land.
+func _deck_height(b: Dictionary, t: float) -> float:
+	var span: float = b.from.distance_to(b.to)
+	return maxf(lerpf(b.y0, b.y1, t) + BRIDGE_RISE * span * pow(sin(PI * t), 1.5), _land_height_at(b.from.lerp(b.to, t))) + 0.12
+
+
+## A stone bridge: a humped deck between two parapets, two round arches over the water and a pier with a cutwater between them.
+func _add_bridge(out: Dictionary, b: Dictionary) -> void:
+	var dir: Vector2 = (b.to - b.from).normalized()
+	var side := dir.orthogonal()
+	var w := BRIDGE_WIDTH * 0.5
+	var inner := w - BRIDGE_PARAPET.x
+	var water := _land_height_at(b.from.lerp(b.to, (b.wet.x + b.wet.y) * 0.5)) + WATER_LIFT
+	var point := func(t: float, off: float, y: float) -> Vector3:
+		var p: Vector2 = b.from.lerp(b.to, t) + side * off
+		return Vector3(p.x, y, p.y)
+	var arch := func(t: float) -> float: # the underside: two half rounds from the water up, solid ground elsewhere
+		var u: float = (t - b.wet.x) / (b.wet.y - b.wet.x) * 2.0
+		if u <= 0.0 or u >= 2.0:
+			return water - 1.5
+		u = clampf((fmod(u, 1.0) - 0.08) / 0.84, 0.0, 1.0)
+		return water + (_deck_height(b, t) - 0.45 - water) * sqrt(1.0 - pow(2.0 * u - 1.0, 2.0)) if u > 0.0 and u < 1.0 else water - 1.5
+	var ts := PackedFloat32Array()
+	for i in BRIDGE_STEPS + 1:
+		ts.append(i / float(BRIDGE_STEPS))
+	for i in BRIDGE_STEPS:
+		var t0 := ts[i]
+		var t1 := ts[i + 1]
+		var y0 := _deck_height(b, t0)
+		var y1 := _deck_height(b, t1)
+		var h0: float = y0 + BRIDGE_PARAPET.y * minf(minf(t0, 1.0 - t0) * 8.0, 1.0) # the parapets run out at the banks
+		var h1: float = y1 + BRIDGE_PARAPET.y * minf(minf(t1, 1.0 - t1) * 8.0, 1.0)
+		var u0: float = arch.call(t0)
+		var u1: float = arch.call(t1)
+		_face(out, BRIDGE_DECK, [point.call(t0, -inner, y0), point.call(t1, -inner, y1), point.call(t1, inner, y1), point.call(t0, inner, y0)], Vector3.UP)
+		_face(out, BRIDGE_SHADE, [point.call(t0, -w, u0), point.call(t1, -w, u1), point.call(t1, w, u1), point.call(t0, w, u0)], Vector3.DOWN)
+		for s: float in [-1.0, 1.0]:
+			var face := Vector3(side.x, 0.0, side.y) * s
+			_face(out, BRIDGE_STONE, [point.call(t0, s * w, u0), point.call(t1, s * w, u1), point.call(t1, s * w, h1), point.call(t0, s * w, h0)], face)
+			_face(out, BRIDGE_STONE, [point.call(t0, s * w, h0), point.call(t1, s * w, h1), point.call(t1, s * inner, h1), point.call(t0, s * inner, h0)], Vector3.UP)
+			_face(out, BRIDGE_STONE, [point.call(t0, s * inner, y0), point.call(t1, s * inner, y1), point.call(t1, s * inner, h1), point.call(t0, s * inner, h0)], -face)
+	var pier: float = (b.wet.x + b.wet.y) * 0.5
+	var thick: float = 0.7 / b.from.distance_to(b.to)
+	var top := lerpf(water, _deck_height(b, pier), 0.7)
+	for s: float in [-1.0, 1.0]: # the cutwater, a wedge against the stream
+		var tip: Vector3 = point.call(pier, s * (w + 1.2), top)
+		var a: Vector3 = point.call(pier - thick, s * w, top)
+		var c: Vector3 = point.call(pier + thick, s * w, top)
+		var down := Vector3.DOWN * (top - water + 1.0)
+		var along := Vector3(dir.x, 0.0, dir.y)
+		var outward := Vector3(side.x, 0.0, side.y) * s
+		_face(out, BRIDGE_STONE, [a, tip, tip + down, a + down], (outward - along).normalized())
+		_face(out, BRIDGE_STONE, [c, tip, tip + down, c + down], (outward + along).normalized())
+		_face(out, BRIDGE_STONE, [a, tip, c, c], Vector3.UP)
+
+
+## One flat four-cornered face, its corners in order round it, seen from the side `normal` points to (Godot draws clockwise faces).
+func _face(out: Dictionary, colour: Color, p: Array, normal: Vector3) -> void:
+	if not out.has(colour):
+		out[colour] = SurfaceTool.new()
+		(out[colour] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st: SurfaceTool = out[colour]
+	var seen: bool = (p[1] - p[0]).cross(p[2] - p[0]).dot(normal) < 0.0
+	for k: int in ([0, 1, 2, 0, 2, 3] if seen else [0, 2, 1, 0, 3, 2]):
+		st.set_normal(normal)
+		st.add_vertex(p[k])
 
 
 func _add_stones(out: Dictionary, c: Vector2i) -> void:
@@ -1593,8 +1754,8 @@ func _place_army(id: int, cells: Array[Vector2i], k: float) -> void:
 	var at := clampf(k, 0.0, 1.0) * n
 	var i := clampi(floori(at), 0, n - 1) if n > 0 else 0
 	var frac := at - i if n > 0 else 0.0
-	var a := grid.centre(cells[i])
-	var b := grid.centre(cells[mini(i + 1, n)])
+	var a := spot(cells[i])
+	var b := spot(cells[mini(i + 1, n)])
 	var p := a.lerp(b, frac)
 	node.position = Vector3(p.x, ground_height_at(p), p.y)
 	_army_cells[id] = cells[clampi(roundi(at), 0, n)]

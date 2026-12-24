@@ -18,6 +18,7 @@ func _initialize() -> void:
 	var focus := Vector2.ZERO
 	var town_n := -1
 	var factions_n := 0
+	var bridge_n := -1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -33,6 +34,8 @@ func _initialize() -> void:
 			factions_n = int(a.get_slice("=", 1))
 		elif a == "--camps":
 			camps = true
+		elif a.begins_with("--bridge="): # close on bridge N, a march line over it
+			bridge_n = int(a.get_slice("=", 1))
 		elif a == "--weather": # the regions cycle rain, fog, storm, clear
 			weather = true
 	await process_frame
@@ -103,6 +106,14 @@ func _initialize() -> void:
 	if town_n >= 0:
 		mid = grid.centre(camp.state.cities[town_n].cell)
 		span = 12.0 * CampaignData.MAP_CELL
+	print("BRIDGES ", view.bridges.size())
+	if bridge_n >= 0:
+		var b: Dictionary = view.bridges[bridge_n % view.bridges.size()]
+		mid = (b.from + b.to) * 0.5
+		span = 7.0 * CampaignData.MAP_CELL
+		var way: Vector2 = (b.to - b.from).normalized() * CampaignData.MAP_CELL * 4.0
+		if bridge_n % 2 == 1:
+			view.show_path(grid.path(grid.cell_of(b.from - way), grid.cell_of(b.to + way)), [99] as Array[int])
 	var cam := Camera3D.new()
 	var at := Vector3(mid.x, 0.0, mid.y) + Vector3(0.0, sin(pitch), cos(pitch)) * (span * 0.72)
 	cam.look_at_from_position(at, Vector3(mid.x, 0.0, mid.y), Vector3.UP)

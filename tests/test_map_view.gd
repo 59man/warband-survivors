@@ -194,3 +194,25 @@ func test_a_diagonal_road_does_not_break() -> void:
 		T.ok(img.get_pixel(int(at), int(at)).r > 0.7, "road at step %d" % k)
 	T.eq(img.get_pixel(int(6.5 * MapView.ROAD_TEXELS), int(4.5 * MapView.ROAD_TEXELS)).r, 0.0, "none beside it")
 	v.free()
+
+
+## Owner 2026-12-23 (note 26): three bridges side by side, sunk in the banks and none along the road. One for each crossing, on dry land at
+## both ends, its deck over the water, and an army on the river stands on it.
+func test_one_bridge_for_each_crossing_from_bank_to_bank() -> void:
+	T.ok(view.bridges.size() > 0, "the map has bridges")
+	var width := MapView.RIVER_WIDTH
+	for i in view.bridges.size():
+		var b: Dictionary = view.bridges[i]
+		var middle: Vector2 = (b.from + b.to) * 0.5
+		T.ok(b.from.distance_to(b.to) > width and b.from.distance_to(b.to) < 4.5 * CampaignData.MAP_CELL, "bridge %d is as long as the river is wide, and not much more" % i)
+		for p: Vector2 in [b.from, b.to]:
+			T.ok(view.ground_height_at(p) - view._land_height_at(p) < 0.5, "bridge %d ends on the ground" % i)
+		T.ok(view.ground_height_at(middle) > view._land_height_at(middle) + 1.0, "bridge %d stands over the water" % i)
+		for k in i:
+			T.ok(middle.distance_to((view.bridges[k].from + view.bridges[k].to) * 0.5) > 1.5 * CampaignData.MAP_CELL, "bridges %d and %d are not side by side" % [k, i])
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var c := Vector2i(x, y)
+			if grid.has(c, MapGrid.RIVER) and grid.has(c, MapGrid.BRIDGE):
+				var p := view.spot(c)
+				T.ok(view.ground_height_at(p) > view._land_height_at(p), "an army on river cell %s stands on a deck" % c)
