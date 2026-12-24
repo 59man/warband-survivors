@@ -50,6 +50,7 @@ class Group extends RefCounted:
 
 
 const ROLL_STEPS := 128 # of a wheel's turn (team_colour_mm.gdshader)
+const AIM_WAIT := 0.3 # seconds a shooter keeps his bow drawn when the shot does not come
 const FADE_TIME := 0.12 # seconds one clip takes to go over into the next
 const MM_STRIDE := 20 # 12 floats of transform, 4 of colour (always white: the model's vertex colour must pass unchanged) and 4 of INSTANCE_CUSTOM
 
@@ -76,6 +77,7 @@ class Slot extends RefCounted:
 	var under_u := 0.0
 	var roll := 0.0 # turns a wheel has made (an engine rig only), packed into the clip time for the shader
 	var attack := "" # the clip its blow plays (GameData.attack_clip_of)
+	var aim := "" # a shooter's clip up to the moment of the shot (the ANIM `aim` of his attack clip): draws the bow, whirls the sling
 	var speed := 0.0 # metres per second it moved over the last sim step
 	var base_speed := 1.0 # its top speed, the walk and run are shares of it
 	var clip := 0 # the ANIM id drawn (0 none), see clip_of
@@ -178,6 +180,8 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			s.cur_pos = u.pos
 			s.cur_yaw = atan2(u.facing.x, u.facing.y)
 			s.speed = s.prev_pos.distance_to(s.cur_pos) / _step_dt if _step_dt > 0.0 else 0.0
+			if s.aim != "":
+				_aim(s, u)
 			s.on_wall = u.on_wall
 			s.climb_y = GameData.WALL_HEIGHT * (1.0 - u.climb / GameData.CLIMB_TIME) if u.climb > 0.0 else -1.0
 			if u.stair > 0.0 and u.ride_to != Vector2.INF: # a ride on the stairs: carried from the one end to the other
@@ -262,6 +266,24 @@ func play(event: Dictionary) -> void:
 			var s: Slot = _slots.get(event.id)
 			if s != null and s.dying < 0.0:
 				_start_dying(s)
+
+
+## A shooter about to shoot draws his bow (the sim shoots when `cooldown` is over and his target is in reach): the aim clip
+## starts so that it ends with the shot, and is dropped when no shot came of it.
+func _aim(s: Slot, u: SimUnit) -> void:
+	var a: Dictionary = GameData.ANIM[s.aim]
+	var due: bool = (
+		u.target != null and not u.target.dead and not u.routed and not u.dead and not s.armed and u.ammo != 0
+		and u.cooldown < a.length and u.cooldown > -AIM_WAIT and u.climb <= 0.0 and u.stair <= 0.0
+		and not u.brawl and u.pos.distance_to(u.target.pos) <= u.reach + u.target.radius and u.pos.distance_to(u.target.pos) > u.min_reach + u.target.radius
+	)
+	if s.once == s.aim:
+		if not due: # over a clip's length again: he has shot (its event may be of a step that was not drawn)
+			s.once = GameData.clip_for(s.rig, s.attack) if u.cooldown > a.length else ""
+			s.once_t = 0.0
+	elif due and u.cooldown > 0.0 and (s.once.is_empty() or GameData.ANIM[s.once].get("rest", false)):
+		s.once = s.aim
+		s.once_t = a.length - u.cooldown
 
 
 ## Starts a one-shot clip on a slot ("" = the rig has none: nothing plays).
@@ -458,7 +480,7 @@ func _advance(s: Slot, dt: float) -> void:
 	if c != s.clip:
 		s.last_clip = s.clip
 		s.last_u = minf(_u_of(s), 31.0 / 32.0)
-		s.fade = 1.0 if s.clip > 0 else 0.0
+		s.fade = 1.0 if s.clip > 0 and not (s.aim != "" and s.clip == GameData.ANIM[s.aim].id and s.once == GameData.clip_for(s.rig, s.attack)) else 0.0 # a shot goes on from the drawn bow
 		s.clip = c
 		s.clip_t = 0.0
 	s.under = 0
@@ -555,6 +577,8 @@ func _new_slot(u: SimUnit) -> Slot:
 	s.phase = fmod(u.id * 0.7, TAU)
 	s.rig = GameData.rig_of(u.key)
 	s.attack = GameData.attack_clip_of(u.key)
+	var shot := GameData.clip_for(s.rig, s.attack)
+	s.aim = GameData.ANIM[shot].get("aim", "") if u.ranged and shot != "" else ""
 	s.shield = GameData.UNITS[u.key].get("shield", false)
 	s.blows = 0
 	s.fade = 0.0
@@ -663,7 +687,7 @@ func _clip_offset(s: Slot) -> float:
 	return s.phase / TAU * _tables.clips[s.clip].length
 
 
-const CLIP_ROWS := 13 # and CLIP_FRAMES: as in unit_anim.gdshaderinc
+const CLIP_ROWS := 19 # and CLIP_FRAMES: as in unit_anim.gdshaderinc
 const CLIP_FRAMES := 32
 const HIPS := { man = 0.85, rider = 1.5, mount = 1.5, beast = 9.0, giant = 1.5, engine = 9.0 } # metres: a trunk twists and bows above them
 
@@ -689,8 +713,8 @@ func anim_tables() -> Dictionary:
 	return _tables
 
 
-## The pose of `part` at u = 0 to 1 along clip block `a`: its swing plus its keys. (pitch, sweep, slide, bend), and for
-## "body" (lean, twist, bow, rise).
+## The pose of `part` at u = 0 to 1 along clip block `a`: its swing plus its keys. (pitch, sweep, slide, bend), for "body"
+## (lean, twist, bow, rise), for "string" and "load" (up, across, forward, gone), for "fore_r" and "weapon" (pitch, sweep).
 static func pose_at(a: Dictionary, part: String, u: float) -> Color:
 	var out := Color(0, 0, 0, 0)
 	if part == "body":
@@ -702,6 +726,17 @@ static func pose_at(a: Dictionary, part: String, u: float) -> Color:
 		var sw := sin(TAU * (u * (w[2] if w.size() > 2 else 1.0) + w[1]))
 		out.r = w[0] * sw
 		out.b = (w[3] if w.size() > 3 else 0.0) * sw
+	if part == "fore_r" or part == "upper_r":
+		var turn := Quaternion.IDENTITY
+		if a.has("arm"):
+			var arm: Dictionary = GameData.ARMS[a.arm]
+			var off := pose_at(a, "hand_r", u)
+			var to: Vector3 = arm.hand + Vector3(off.g, off.r, off.b)
+			var elbow := _elbow(arm, arm.hand)
+			turn = _turn(elbow[0] - arm.shoulder, _elbow(arm, to)[0] - arm.shoulder) if part == "upper_r" else _turn(elbow[1] - elbow[0], _elbow(arm, to)[1] - _elbow(arm, to)[0])
+		return Color(turn.x, turn.y, turn.z, turn.w)
+	if part == "weapon" and a.has("whirl"): # full turns before the pose its keys give, faster and faster
+		out.g = -360.0 * a.whirl * (1.0 - pow(u, 1.6))
 	var keys: Array = a.get("keys", {}).get(part, [])
 	if keys.is_empty():
 		return out
@@ -717,6 +752,20 @@ static func pose_at(a: Dictionary, part: String, u: float) -> Color:
 	for i in 4:
 		out[i] += lerpf(from[i + 1] if from.size() > i + 1 else 0.0, to[i + 1] if to.size() > i + 1 else 0.0, e)
 	return out
+
+
+## Elbow and hand of `arm` (GameData.ARMS) reaching for `to`; an arm too short stretches towards it.
+static func _elbow(arm: Dictionary, to: Vector3) -> Array[Vector3]:
+	var d: Vector3 = to - arm.shoulder
+	var dist := clampf(d.length(), 0.001, arm.upper + arm.fore - 0.001)
+	d = d.normalized()
+	var along: float = (arm.upper * arm.upper - arm.fore * arm.fore + dist * dist) / (2.0 * dist)
+	var side: Vector3 = (arm.elbow - d * arm.elbow.dot(d)).normalized()
+	return [arm.shoulder + d * along + side * sqrt(maxf(arm.upper * arm.upper - along * along, 0.0)), arm.shoulder + d * dist]
+
+
+static func _turn(from: Vector3, to: Vector3) -> Quaternion:
+	return Quaternion(from.normalized(), to.normalized())
 
 
 ## Hands a group's buffer to the MultiMesh: room for every instance written, only those drawn.

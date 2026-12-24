@@ -3,14 +3,26 @@
 // clip_tex holds the clips as sampled poses: CLIP_ROWS rows per clip, CLIP_FRAMES + 1 columns from the clip's start to its
 // end. Row 0 = (length in s, 1 = loops, hip height in m, 0); row 1 to 11 = that part's pose (pitch in degrees, forward
 // positive; sweep in degrees, across the body from the right positive; slide forward in m; bend of the knee in degrees);
-// row 12 = the body (lean of the whole model about its feet, twist and bow of what is above the hips, rise in m).
+// row 18 = the body (lean of the whole model about its feet, twist and bow of what is above the hips, rise in m).
+// A part id over 15 is 16 x a kind + the part it goes with (Model.loose): row 11 + kind moves it first: 12 the middle of a
+// bowstring and 13 what leaves at a shot (metres up, across to the left, forward; over 0.5 = gone), 14 a forearm and 15 the upper
+// arm of an arm with an elbow (each a quaternion). grip (CUSTOM0, only some models have it) = a joint of its own (x, height, depth;
+// height 0 = none): the elbow, or the fist a weapon hangs from, which goes where row 16 puts the hand (metres up, left, forward) and
+// turns by row 17 (pitch, sweep) alone, whatever the arm and the trunk do: a sling, a javelin. grip.w = 2 + the depth of the axis a
+// centaur's upper body turns about, -1 on its horse half, 10 + the shoulder's x on an arm with an elbow.
 // Every number per man must stay under 2048: the Compatibility renderer keeps INSTANCE_CUSTOM in half precision, exact for
 // whole numbers up to there. code = clip + 64 x the other clip's time in 32nds; blend = other clip + 64 x k. k 0 to 14: the
 // other clip fades out (k / 14 is its share); k 15: the other clip is a gait and moves the legs, while the first moves the
 // rest. roll = a wheel's turn, 0 to 1: the WHEEL part turns by it about its hub.
 uniform sampler2D clip_tex : filter_nearest, repeat_disable;
-const int CLIP_PARTS = 12;
-const int CLIP_ROWS = 13;
+const int CLIP_ROWS = 19;
+const int BODY_ROW = 18;
+const int WEAPON_ROW = 17;
+const int HAND_ROW = 16;
+const int UPPER_ROW = 15;
+const int LOAD_KIND = 2;
+const int FORE_KIND = 3;
+const int UPPER_KIND = 4;
 const float CLIP_FRAMES = 32.0;
 const int WHEEL_PART = 11;
 
@@ -55,6 +67,12 @@ void turn_y(inout vec3 p, inout vec3 n, float pz, float a) {
 	n.xz = vec2(n.x * c + n.z * s, n.z * c - n.x * s);
 }
 
+// v turned by the quaternion q (any length).
+vec3 turned(vec3 v, vec4 q) {
+	q = normalize(q);
+	return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+}
+
 // Row `row` of clip `id` at u = 0 to 1 along it.
 vec4 clip_at(int id, int row, float u) {
 	float f = u * CLIP_FRAMES;
@@ -63,7 +81,7 @@ vec4 clip_at(int id, int row, float u) {
 	return mix(texelFetch(clip_tex, ivec2(k, y), 0), texelFetch(clip_tex, ivec2(k + 1, y), 0), f - float(k));
 }
 
-void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float code, float blend, float t, float roll) {
+void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, vec4 grip, float code, float blend, float t, float roll) {
 	int c = int(code + 0.5);
 	int id = c & 63;
 	if (id == 0) {
@@ -74,6 +92,8 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float code
 	int k = b >> 6;
 	float other_u = float(c >> 6) / 32.0;
 	int part = int(part_tag.x + 0.5);
+	int kind = part >> 4;
+	part &= 15;
 	if (part == WHEEL_PART) {
 		turn_x(p, n, pivot.x, pivot.y, 6.2831853 * roll);
 	}
@@ -82,9 +102,14 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float code
 	bool leg = part == 1 || part == 2 || (part >= 5 && part <= 8);
 	bool limb = part > 0 && part < WHEEL_PART;
 	vec4 w = limb ? clip_at(id, part, u) : vec4(0.0);
-	vec4 body = clip_at(id, CLIP_PARTS, u);
+	vec4 body = clip_at(id, BODY_ROW, u);
+	bool hung = grip.y > 0.0 && kind < FORE_KIND;
+	vec4 own = kind > 0 ? clip_at(id, 11 + kind, u) : vec4(0.0);
+	vec4 weapon = hung ? clip_at(id, WEAPON_ROW, u) : vec4(0.0);
+	vec4 hand = hung ? clip_at(id, HAND_ROW, u) : vec4(0.0);
+	vec4 upper = kind == FORE_KIND ? clip_at(id, UPPER_ROW, u) : vec4(0.0);
 	if (other > 0 && k > 0) {
-		vec4 ob = clip_at(other, CLIP_PARTS, other_u);
+		vec4 ob = clip_at(other, BODY_ROW, other_u);
 		if (k == 15) { // the gait goes on under a blow
 			if (leg) {
 				w = clip_at(other, part, other_u);
@@ -97,7 +122,36 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float code
 				w = mix(w, clip_at(other, part, other_u), share);
 			}
 			body = mix(body, ob, share);
+			if (kind > 0) {
+				own = mix(own, clip_at(other, 11 + kind, other_u), share);
+			}
+			if (hung) {
+				weapon = mix(weapon, clip_at(other, WEAPON_ROW, other_u), share);
+				hand = mix(hand, clip_at(other, HAND_ROW, other_u), share);
+			}
+			if (kind == FORE_KIND) {
+				upper = mix(upper, clip_at(other, UPPER_ROW, other_u), share);
+			}
 		}
+	}
+	vec3 away = vec3(0.0); // from the fist to a point of what hangs in it
+	vec3 away_n = n;
+	if (kind >= FORE_KIND) {
+		vec3 shoulder = vec3(grip.w - 10.0, pivot);
+		p = kind == UPPER_KIND ? shoulder + turned(p - shoulder, own) : shoulder + turned(grip.xyz - shoulder, upper) + turned(p - grip.xyz, own);
+		n = turned(n, own);
+	} else if (kind > 0) {
+		if (kind == LOAD_KIND && own.w > 0.5) {
+			p = vec3(0.0);
+			return;
+		}
+		p += own.yxz;
+	}
+	if (hung) {
+		away = p - grip.xyz;
+		turn_x(away, away_n, 0.0, 0.0, -radians(weapon.x));
+		turn_y(away, away_n, 0.0, radians(weapon.y));
+		p = grip.xyz + hand.yxz;
 	}
 	if (limb) {
 		if (leg && w.w != 0.0) { // the knee, half way down: the shin folds back
@@ -109,9 +163,14 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float code
 		p.z += w.z;
 	}
 	if (!leg && part != 9 && part != WHEEL_PART) { // the arms follow the trunk whole, the trunk itself from the hips up
-		float up = part == 0 ? smoothstep(info.z * 0.85, info.z * 1.3, p.y) : 1.0;
-		turn_y(p, n, 0.0, radians(body.y) * up);
-		turn_x(p, n, info.z, 0.0, radians(body.z) * up);
+		float up = grip.w < -0.5 ? 0.0 : part == 0 ? smoothstep(info.z * 0.85, info.z * 1.3, p.y) : 1.0;
+		float axis = grip.w > 5.0 ? pivot.y : grip.w > 1.5 ? grip.w - 2.0 : 0.0;
+		turn_y(p, n, axis, radians(body.y) * up);
+		turn_x(p, n, info.z, axis, radians(body.z) * up);
+	}
+	if (hung) {
+		p += away;
+		n = away_n;
 	}
 	turn_x(p, n, 0.0, 0.0, radians(body.x));
 	p.y += body.w;

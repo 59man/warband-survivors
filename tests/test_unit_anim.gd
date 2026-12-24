@@ -242,7 +242,7 @@ func test_giants_walk_heavy_and_a_rock_thrower_throws() -> void:
 	r.play({ kind = "hit", attacker = 2, target = -1, ranged = true })
 	frame(us, step)
 	T.eq(now(2), "giant_throw", "the rock thrower throws with its engine arm")
-	T.ok(GameData.ANIM.giant_throw.swings.has("engine_arm"), "the throw swings part 10")
+	T.ok(GameData.ANIM.giant_throw.keys.has("engine_arm"), "the throw swings part 10")
 
 
 func test_an_engine_fires_then_winds_back() -> void:
@@ -309,9 +309,9 @@ func test_every_clip_names_the_rig_that_has_it() -> void:
 
 
 ## Owner 2026-12-22: "the unit moves but its weapon stays on the same spot". Every blow clip swings or slides the weapon arm far
-## enough to read from the battle camera (a slide of 0.3 m or a swing of 60 degrees), and the draw arm of a shot goes backward.
+## enough to read from the battle camera (a slide of 0.3 m or a swing of 60 degrees).
 func test_blows_move_the_weapon_arm_visibly() -> void:
-	for base: String in ["strike", "thrust", "shoot", "throw"]:
+	for base: String in ["strike", "thrust"]:
 		for rig: String in ["", "rider_"]:
 			var first: Dictionary = GameData.ANIM[rig + base]
 			for name: String in [rig + base] + first.get("alts", []):
@@ -323,8 +323,6 @@ func test_blows_move_the_weapon_arm_visibly() -> void:
 						lo[c] = minf(lo[c], pose[c])
 						hi[c] = maxf(hi[c], pose[c])
 				T.ok(hi.r - lo.r >= 60.0 or hi.g - lo.g >= 60.0 or hi.b - lo.b >= 0.6, "%s moves the weapon arm visibly" % name)
-	var draw := UnitRenderer.pose_at(GameData.ANIM.shoot, "arm_r", 0.08)
-	T.ok(draw.r < 0.0 and draw.b < 0.0, "the draw arm of a shot goes back (angle and slide negative)")
 	T.ok(UnitRenderer.pose_at(GameData.ANIM.thrust, "arm_r", 0.44).b >= 0.4, "a thrust pushes the point forward by at least 0.4 m")
 
 
@@ -462,6 +460,107 @@ func test_men_do_not_limp() -> void:
 				far[leg] = [maxf(far[leg][0], a), minf(far[leg][1], a)]
 		T.near(far.leg_l[0], far.leg_r[0], 1.0, name + ": both feet reach as far forward")
 		T.near(far.leg_l[1], far.leg_r[1], 1.0, name + ": and as far back")
+
+
+## The clips that end in a shot, by the name of the shot's own.
+func shots() -> Array:
+	return ["shoot", "rider_shoot", "crossbow", "throw", "rider_throw", "giant_throw", "engine_fire"]
+
+
+## Owner 2026-12-23 (note 35): the string is not used, the javelin stays in the hand, the stone in the cup. What leaves at the shot
+## is gone at once and back by the end of the clip (or of the one that follows it).
+func test_what_is_shot_leaves_and_is_loaded_again() -> void:
+	for name: String in shots():
+		var a: Dictionary = GameData.ANIM[name]
+		T.ok(UnitRenderer.pose_at(a, "load", 0.0).a < 0.5, name + ": there at the shot")
+		T.ok(UnitRenderer.pose_at(a, "load", 0.05).a > 0.5, name + ": gone right after it")
+		if a.has("then"):
+			T.ok(UnitRenderer.pose_at(a, "load", 1.0).a > 0.5, name + ": still gone at its end")
+			a = GameData.ANIM[a.then]
+			T.ok(UnitRenderer.pose_at(a, "load", 0.5).a > 0.5, "nothing in the cup while the arm comes down")
+			T.near(UnitRenderer.pose_at(a, "engine_arm", 0.8).r, 0.0, 1.0, "the arm is down before the stone is lifted in")
+		T.eq(UnitRenderer.pose_at(a, "load", 1.0), Color(0, 0, 0, 0), name + ": loaded again")
+
+
+## The clip before a shot ends in the very pose the shot starts from.
+func test_the_draw_runs_into_the_shot() -> void:
+	for name: String in shots():
+		if name in ["crossbow", "engine_fire"]:
+			continue # they wait spanned and loaded
+		var a: Dictionary = GameData.ANIM[name]
+		T.ok(a.has("aim"), name + " is led up to")
+		for part: String in GameData.PARTS:
+			var d := UnitRenderer.pose_at(GameData.ANIM[a.aim], part, 1.0) - UnitRenderer.pose_at(a, part, 0.0)
+			T.ok(absf(d.r) + absf(d.g) + absf(d.b) + absf(d.a) < 0.001, "%s %s: %s" % [name, part, d])
+
+
+## The hand and the arrow go back with the string, and the string alone snaps forward.
+func test_the_string_is_drawn_by_the_hand() -> void:
+	var bow: Dictionary = GameData.ARMS.bow
+	var shoulder := Vector3(0.25, 1.4, 0.0)
+	var draw: Dictionary = GameData.ANIM.shoot_aim
+	for i in 33:
+		var u := i / 32.0
+		var s := UnitRenderer.pose_at(draw, "string", u)
+		T.eq(UnitRenderer.pose_at(draw, "load", u), s, "the arrow lies on the string")
+		var at: Vector3 = shoulder + (bow.hand + Vector3(s.g, s.r, s.b) - shoulder).rotated(Vector3.RIGHT, -deg_to_rad(UnitRenderer.pose_at(draw, "arm_l", u).r))
+		var h := UnitRenderer.pose_at(draw, "hand_r", u)
+		T.ok(at.distance_to(bow.hand + Vector3(h.g, h.r, h.b)) < 0.05, "the hand is at the string at %.2f: %s" % [u, at.distance_to(bow.hand + Vector3(h.g, h.r, h.b))])
+	var full := UnitRenderer.pose_at(draw, "string", 1.0)
+	T.ok(Vector3(full.r, full.g, full.b).length() > 0.4, "a full draw")
+	T.eq(UnitRenderer.pose_at(GameData.ANIM.shoot, "string", 0.05), Color(0, 0, 0, 0), "loosed")
+	T.ok(UnitRenderer.pose_at(GameData.ANIM.crossbow, "string", 0.1).b > 0.4, "a crossbow's string is forward after the shot")
+	T.eq(UnitRenderer.pose_at(GameData.ANIM.crossbow, "string", 0.7), Color(0, 0, 0, 0), "and hauled back")
+
+
+## Three turns round the head, faster and faster, and the stone goes as it comes past the right side.
+func test_a_sling_is_whirled() -> void:
+	var a: Dictionary = GameData.ANIM.throw_aim
+	var turn := func(u: float) -> float: return UnitRenderer.pose_at(a, "weapon", u).g
+	T.near(turn.call(1.0) - turn.call(0.0), 1080.0, 0.1, "three turns")
+	T.near(fposmod(turn.call(1.0), 360.0), 270.0, 0.1, "let go on the right")
+	T.ok(turn.call(1.0) - turn.call(0.9) > 2.0 * (turn.call(0.2) - turn.call(0.1)), "faster and faster")
+	T.ok(UnitRenderer.pose_at(a, "weapon", 0.6).r > 75.0 and UnitRenderer.pose_at(a, "hand_r", 0.6).r > 0.8, "level, over the head")
+
+
+## Owner 2026-12-23 (note 35): the bow is drawn before the sim's shot, so the arrow leaves a drawn bow.
+func test_a_shooter_draws_before_he_shoots() -> void:
+	var a := unit(1, "archer", Vector2(0, 0))
+	var foe := unit(2, "swordsman", Vector2(20, 0))
+	var us: Array[SimUnit] = [a, foe]
+	a.cooldown = 2.0
+	var step := 0
+	var run := func(until: float) -> void:
+		while a.cooldown > until:
+			a.cooldown -= STEP
+			frame(us, step)
+			frame(us, step)
+			step += 1
+	run.call(0.5)
+	T.eq(now(1), "idle", "nobody to shoot at")
+	a.target = foe
+	a.cooldown = 2.0
+	run.call(1.2)
+	T.eq(now(1), "idle", "too early")
+	run.call(0.02)
+	T.eq(now(1), "shoot_aim", "drawn")
+	T.near(r._slots[1].once_t, GameData.ANIM.shoot_aim.length, 0.1, "to the full as the shot is due")
+	a.cooldown = a.attack_time
+	frame(us, step)
+	r.play({ kind = "hit", attacker = 1, target = -1, ranged = true })
+	frame(us, step)
+	T.eq(now(1), "shoot", "loosed")
+	T.eq(r._slots[1].fade, 0.0, "from the drawn bow, with no other pose between")
+	for i in 60: # 2 s: the shot is over
+		frame(us, step + 1 + i)
+		frame(us, step + 1 + i)
+	a.cooldown = 0.6
+	step += 70
+	run.call(0.4)
+	T.eq(now(1), "shoot_aim", "again")
+	a.target = null
+	frame(us, step + 1)
+	T.eq(now(1), "idle", "the foe is gone: he lowers it")
 
 
 ## A crossbow is spanned at the foot: it goes down in front, never up over the head as an archer's hand does to his quiver.

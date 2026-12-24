@@ -607,6 +607,7 @@ const UNITS := {
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"shooter": {
+		attack_clip = "cast", # a robed Hexer: his bolts are thrown by hand, he has no crossbow
 		blow = "club",
 		name = "Hexer",
 		missile = "bolt",
@@ -1932,11 +1933,37 @@ const MISSILES := {
 ## bend]: degrees forward, degrees across the body (from the right; the right arm winds up with a negative one), metres
 ## forward, degrees the knee folds. The body's is [u, lean, twist, bow, rise]: the whole model about its feet, then what is
 ## above the hips turned (right shoulder forward) and bent forward, degrees, and metres up. Trailing zeros may be left out.
+## `string` and `load` (a bowstring, and what leaves at the shot: arrow, bolt, javelin, stone) take [u, metres up, across to the left,
+## forward, over 0.5 = gone]; `hand_r` the same three for the hand of an arm with an elbow (`arm` names it, ARMS); `weapon` (what hangs in the fist: a
+## sling, a javelin) [u, pitch, sweep], and `whirl` = the full turns it makes before that. `aim` = the clip that leads up to this shot
+## and ends as it leaves (UnitRenderer._aim); the shot's own clip starts where that one ends.
 ## `land` = where along the clip a blow strikes home (its sound is timed to it, UnitRenderer.struck).
 ## `alts` = other clips for the same blow, a man goes round them; `hold` = the end pose stays (a fall); `rest` = only while standing.
 const PARTS := {
 	body = 0, leg_l = 1, leg_r = 2, arm_l = 3, arm_r = 4, mount_fl = 5, mount_fr = 6, mount_bl = 7, mount_br = 8,
-	neck = 9, engine_arm = 10, wheel = 11,
+	neck = 9, engine_arm = 10, wheel = 11, string = 12, load = 13, fore_r = 14, upper_r = 15, hand_r = 16, weapon = 17,
+}
+## The right arm with an elbow that a clip's `hand_r` keys lead (tools/blender/units.py arm(elbow=True), the clip names it by `arm`):
+## where the shoulder and the hand stand in the model (metres left, up and forward), the lengths of its two halves and the side the
+## elbow goes to.
+const ARMS := {
+	bow = { shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(0.161, 1.255, 0.406), upper = 0.32, fore = 0.30, elbow = Vector3(-0.3, 0, -0.3) },
+	sling = { shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(-0.28, 1.02, 0.22), upper = 0.30, fore = 0.28, elbow = Vector3(-0.3, -0.2, -0.6) },
+	javelin = { shoulder = Vector3(-0.28, 1.4, 0), hand = Vector3(-0.24, 1.66, -0.06), upper = 0.30, fore = 0.28, elbow = Vector3(-0.3, -0.2, -0.6) },
+}
+# A bow is drawn, then loosed: the same for a man and a centaur. The trunk turns side on and the bow comes up by the 35 and 40 degrees
+# the models hold it lowered (AIM_YAW, AIM_LOW); string, arrow and hand go back 0.46 m together.
+const BOW_DRAW := {
+	arm_l = [[0.0], [0.35, 40], [1.0, 40]], body = [[0.0], [0.35, 0, -35], [0.8, -1, -35, -3], [1.0, -1, -35, -3]],
+	string = [[0.35], [0.8, 0.24, -0.26, -0.29], [1.0, 0.24, -0.26, -0.29]], load = [[0.35], [0.8, 0.24, -0.26, -0.29], [1.0, 0.24, -0.26, -0.29]],
+	hand_r = [[0.0], [0.35, 0.29], [0.8, 0.29, -0.26, -0.38], [1.0, 0.29, -0.26, -0.38]],
+	leg_l = [[0.0], [0.35, 10, 0, 0, 6], [1.0, 10, 0, 0, 6]], leg_r = [[0.0], [0.35, -8, 0, 0, 4], [1.0, -8, 0, 0, 4]],
+}
+const BOW_LOOSE := { # the string snaps back, the hand flies off it, fetches an arrow over the shoulder and lays it on the string
+	arm_l = [[0.0, 40], [0.14, 42], [0.34, 6], [0.5, -6], [0.74]], body = [[0.0, -1, -35, -3], [0.14, -1, -37, -4], [0.36, 0, 4, 2], [0.5, 0, 6, -2], [0.74]],
+	string = [[0.0, 0.24, -0.26, -0.29], [0.03]], load = [[0.0, 0.24, -0.26, -0.29], [0.03, 0, 0, 0, 1], [0.44, 0.42, -0.33, -0.57, 1], [0.46, 0.42, -0.33, -0.57], [0.6, 0.38, -0.2, -0.1], [0.74]],
+	hand_r = [[0.0, 0.29, -0.26, -0.38], [0.06, 0.26, -0.44, -0.43], [0.14, 0.24, -0.46, -0.42], [0.32, 0.36, -0.34, -0.2], [0.42, 0.4, -0.32, -0.56], [0.46, 0.42, -0.32, -0.56], [0.6, 0.38, -0.2, -0.1], [0.74]],
+	leg_l = [[0.0, 10, 0, 0, 6], [0.2, 10, 0, 0, 6], [0.5]], leg_r = [[0.0, -8, 0, 0, 4], [0.2, -8, 0, 0, 4], [0.5]],
 }
 const ANIM_MAX_CLIPS := 64 # the shader packs a clip id in 6 bits
 const ANIM := {
@@ -1955,7 +1982,7 @@ const ANIM := {
 		keys = {
 			leg_l = [[0.0, -8], [0.6, -8, 0, 0, 8], [0.88, -8, 0, 0, 48], [1.0, -8]],
 			leg_r = [[0.0, 8], [0.1, 8, 0, 0, 8], [0.38, 8, 0, 0, 48], [0.55, 8], [1.0, 8]],
-			body = [[0.25, 0, -8, 2], [0.75, 0, 8, 2]],
+			body = [[0.25, 0, -8, 2], [0.75, 0, 8, 2]], load = [[0.0, 0, 0, 0, 1], [1.0, 0, 0, 0, 1]], # no arrow lies on the string of a man on the march
 		},
 	},
 	run = {
@@ -1964,7 +1991,7 @@ const ANIM := {
 		keys = {
 			leg_l = [[0.0, -8, 0, 0, 35], [0.2, -8, 0, 0, 10], [0.6, -8, 0, 0, 20], [0.85, -8, 0, 0, 95], [1.0, -8, 0, 0, 35]],
 			leg_r = [[0.0, 8, 0, 0, 14], [0.1, 8, 0, 0, 20], [0.35, 8, 0, 0, 95], [0.5, 8, 0, 0, 35], [0.7, 8, 0, 0, 10], [1.0, 8, 0, 0, 14]],
-			body = [[0.0, 0, 0, 8], [0.25, 0, -14, 10], [0.5, 0, 0, 8], [0.75, 0, 14, 10], [1.0, 0, 0, 8]],
+			body = [[0.0, 0, 0, 8], [0.25, 0, -14, 10], [0.5, 0, 0, 8], [0.75, 0, 14, 10], [1.0, 0, 0, 8]], load = [[0.0, 0, 0, 0, 1], [1.0, 0, 0, 0, 1]],
 		},
 	},
 	# Blows (owner 2026-12-22: the weapon must visibly move from the battle camera, 10 to 25 m up). A slide moves the whole arm and
@@ -2054,16 +2081,9 @@ const ANIM := {
 			leg_l = [[0.46, 24, 0, 0, 22]], leg_r = [[0.46, -20, 0, 0, 10]],
 		},
 	},
-	# Shoot starts when the missile leaves (UnitRenderer clip start): the bow arm lifts and the draw arm is pulled back (angle and slide
-	# both negative = backward) and comes home.
-	shoot = { # the string is loosed, the hand goes to the quiver, nocks and draws again
-		id = 6, rig = "man", length = 1.0, loop = false, swings = {},
-		keys = {
-			arm_l = [[0.0, 10], [0.08, 20], [0.35, -30], [0.6, -20], [0.85, 12]],
-			arm_r = [[0.0, -12, 0, -0.25], [0.08, -40, -25, -0.35], [0.36, 150, 10, 0.0], [0.46, 145, 10, 0.0], [0.66, 25, 20, 0.2], [0.85, -10, 0, -0.25]],
-			body = [[0.0, 0, -8], [0.08, -3, -14, -4], [0.36, 0, 12, 6], [0.66, 0, 4, 10], [0.85, 0, -10, -3]], leg_l = [[0.36, 6, 0, 0, 14], [0.85, 10, 0, 0, 6]],
-		},
-	},
+	# A shot's clip starts when the missile leaves, its `aim` clip ends there.
+	shoot = { id = 6, rig = "man", length = 1.6, loop = false, aim = "shoot_aim", arm = "bow", swings = {}, keys = BOW_LOOSE },
+	shoot_aim = { id = 51, rig = "man", length = 1.1, loop = false, hold = true, arm = "bow", swings = {}, keys = BOW_DRAW },
 	crossbow = { # the kick, down with the foot in the stirrup, the string hauled up in two pulls, a bolt from the hip, up to the shoulder
 		id = 50, rig = "man", length = 3.0, loop = false, swings = {},
 		keys = {
@@ -2071,14 +2091,30 @@ const ANIM := {
 			arm_l = [[0.0, 5, 0, -0.08], [0.05], [0.22, -45, 0, 0.1], [0.34, -40, 0, -0.18], [0.42, -45, 0, 0.1], [0.58, -40, 0, -0.25], [0.74, -80, 0, -0.1], [0.86, -10], [0.94]],
 			body = [[0.0, -2, -4, -3], [0.05], [0.22, 0, 0, 48, -0.05], [0.34, 0, 0, 38, -0.02], [0.42, 0, 0, 48, -0.05], [0.58, 0, 0, 32, -0.02], [0.74, 0, -8, 10], [0.92]],
 			leg_r = [[0.06], [0.2, 34, 0, 0, 40], [0.58, 34, 0, 0, 40], [0.7]], leg_l = [[0.06], [0.2, -6, 0, 0, 12], [0.58, -6, 0, 0, 6], [0.7]],
+			string = [[0.0], [0.02, -0.05, 0, 0.45], [0.42, -0.05, 0, 0.45], [0.58]], load = [[0.0], [0.02, 0, 0, 0, 1], [0.74, -0.35, 0.3, -0.1, 1], [0.76, -0.35, 0.3, -0.1], [0.88]],
 		},
 	},
-	throw = { # wound up behind, a stride, and let fly
-		id = 7, rig = "man", length = 0.7, loop = false, swings = {}, # the slinger's arm starts raised: forward-down is the negative way
+	# The sling (slinging.org/25.html, Wikipedia "Sling (weapon)"): one cord is looped to a finger, the knot of the other held in the
+	# fist. Three turns round the head, faster and faster; as the stone comes past the right side the knot is let go: the stone flies on, the empty
+	# sling swings through and hangs from the hand, the left hand lays the next stone in its pouch.
+	throw_aim = {
+		id = 53, rig = "man", length = 1.4, loop = false, hold = true, arm = "sling", whirl = 3.0, swings = {},
 		keys = {
-			arm_r = [[0.0, -40, 10, 0.1], [0.2, -150, 25, 0.25], [0.45, -120, 20, 0.1], [0.75, 35, -30, -0.1]], arm_l = [[0.0, 40], [0.2, -30], [0.75, 35, 0, 0.1]],
-			body = [[0.0, 2, 10, 6], [0.2, 6, 36, 24, -0.08], [0.45, 4, 24, 16, -0.05], [0.75, -4, -26, -10]],
-			leg_l = [[0.2, 28, 0, 0, 24], [0.75, 6, 0, 0, 20]], leg_r = [[0.2, -24, 0, 0, 12], [0.75, -6, 0, 0, 14]],
+			hand_r = [[0.0], [0.2, 0.9, 0, -0.15], [0.45, 0.92, 0.06, -0.1], [0.65, 0.9, -0.04, -0.18], [0.82, 0.92, 0.04, -0.12], [1.0, 0.72, -0.22, -0.25]],
+			weapon = [[0.0, 0, -90], [0.22, 62, -90], [0.36, 82, -90], [0.85, 86, -90], [1.0, 88, -90]], arm_l = [[0.0], [0.25, 60, 10], [1.0, 75, 10]],
+			body = [[0.0], [0.25, 0, -8], [0.6, 0, -14, -2], [0.84, -1, -20, -6], [1.0, -3, -34, -8, 0.02]],
+			leg_l = [[0.8], [1.0, 30, 0, 0, 16]], leg_r = [[0.8], [1.0, -8, 0, 0, 10]],
+		},
+	},
+	throw = {
+		id = 7, rig = "man", length = 1.1, loop = false, aim = "throw_aim", arm = "sling", swings = {},
+		keys = {
+			hand_r = [[0.0, 0.72, -0.22, -0.25], [0.08, 0.8, 0.05, 0.25], [0.2, 0.2, 0.35, 0.25], [0.36, -0.05, 0.3, 0], [0.55, 0.48, 0.18, 0.03], [0.8, 0.46, 0.18, 0.05], [0.95]],
+			weapon = [[0.0, 88, -90], [0.08, 88, 10], [0.2, 70, 80], [0.36, 25, 95], [0.55, 25, 90], [0.8, 25, 90], [0.95, 0, 90], [1.0, 0, 90]],
+			load = [[0.0], [0.03, 0, 0, 0, 1], [0.62, -0.08, 0, -0.1, 1], [0.64, -0.08, 0, -0.1], [0.72]],
+			arm_l = [[0.0, 75, 10], [0.1, -20], [0.36], [0.5, -12], [0.62, -10], [0.74, 15, -10], [0.85, 10, -8], [1.0]],
+			body = [[0.0, -3, -34, -8, 0.02], [0.08, 4, 22, 12, -0.03], [0.2, 6, 40, 24, -0.06], [0.36, 3, 24, 14], [0.55, 0, 6, 8], [0.8, 0, 4, 6], [1.0]],
+			leg_l = [[0.0, 30, 0, 0, 16], [0.2, 30, 0, 0, 22], [0.45, 10], [0.6]], leg_r = [[0.0, -8, 0, 0, 10], [0.2, -26, 0, 0, 14], [0.45]],
 		},
 	},
 	cast = { # gathered low, then flung up and held
@@ -2188,19 +2224,21 @@ const ANIM := {
 			body = [[0.28, -2, -20, -8], [0.48, 2, 20, 26], [0.64, 2, 16, 21]], mount_fr = [[0.4, 18, 0, 0, 30]],
 		},
 	},
-	rider_shoot = {
-		id = 17, rig = "rider", length = 1.0, loop = false, swings = {},
+	rider_shoot = { id = 17, rig = "rider", length = 1.6, loop = false, aim = "rider_shoot_aim", arm = "bow", swings = {}, keys = BOW_LOOSE },
+	rider_shoot_aim = { id = 52, rig = "rider", length = 1.1, loop = false, hold = true, arm = "bow", swings = {}, keys = BOW_DRAW },
+	rider_throw_aim = { # the javelin drawn back behind the ear, then hurled with the whole trunk
+		id = 54, rig = "rider", length = 0.8, loop = false, hold = true, arm = "javelin", swings = {},
 		keys = {
-			arm_l = [[0.0, 10], [0.08, 20], [0.35, -30], [0.6, -20], [0.85, 12]],
-			arm_r = [[0.0, -12, 0, -0.25], [0.08, -40, -25, -0.35], [0.36, 150, 10, 0.0], [0.46, 145, 10, 0.0], [0.66, 25, 20, 0.2], [0.85, -10, 0, -0.25]],
-			body = [[0.08, 0, -14, -6], [0.36, 0, 14, 8], [0.85, 0, -10, -3]], neck = [[0.1, -5], [0.4, 6]],
+			hand_r = [[0.0], [0.5, -0.04, -0.1, -0.3], [0.72, -0.04, -0.1, -0.3], [1.0, 0.19, 0.04, 0.44]], weapon = [[0.0], [0.5, 8], [0.72, 8], [1.0, 2]], arm_l = [[0.0], [0.5, 50], [0.72, 50], [1.0, 5]],
+			body = [[0.0], [0.5, 0, -32, -9], [0.72, 0, -34, -10], [1.0, 2, 24, 14]], neck = [[0.6], [1.0, 5]],
 		},
 	},
-	rider_throw = { # let fly over the horse's head, then a hand down to the quiver
-		id = 18, rig = "rider", length = 0.8, loop = false, swings = {},
+	rider_throw = { # let go; then the hand goes back to the quiver on the flank for the next one
+		id = 18, rig = "rider", length = 1.2, loop = false, aim = "rider_throw_aim", arm = "javelin", swings = {},
 		keys = {
-			arm_r = [[0.0, -30, 5, 0.1], [0.16, -110, 15, 0.35], [0.4, -90, -10, 0.0], [0.6, -150, -30, -0.35], [0.82, 20, -15, -0.1]], arm_l = [[0.16, -25], [0.6, 20]],
-			body = [[0.0, 0, 14, 8], [0.16, 2, 34, 30], [0.4, 0, 0, 10], [0.6, 0, -40, 4], [0.82, 0, -16, -8]], neck = [[0.16, 8]],
+			hand_r = [[0.0, 0.19, 0.04, 0.44], [0.12, -0.46, 0.24, 0.5], [0.3, -0.5, 0, 0.2], [0.5, -0.31, -0.22, -0.28], [0.56, -0.28, -0.22, -0.28], [0.74, 0.1, -0.14, -0.1], [0.92]],
+			weapon = [[0.0, 2], [0.03, 42], [0.56, 42], [0.7, 50], [0.92]], load = [[0.0], [0.03, 0, 0, 0, 1], [0.5, 0, 0, 0, 1], [0.52]], arm_l = [[0.0, 5], [0.12, -20], [0.5, 14], [0.9]],
+			body = [[0.0, 2, 24, 14], [0.12, 4, 38, 28], [0.3, 1, 10, 10], [0.5, 0, -30, -4], [0.74, 0, -14], [0.92]], neck = [[0.0, 5], [0.16, 8], [0.4]],
 		},
 	},
 	rider_flinch = {
@@ -2263,7 +2301,21 @@ const ANIM := {
 			leg_l = [[0.5, 24, 0, 0, 50], [1.0, 20, 0, 0, 30]], leg_r = [[0.5, 10, 0, 0, 40], [1.0, -8, 0, 0, 16]],
 		},
 	},
-	giant_throw = { id = 25, rig = "giant", length = 1.1, loop = false, lean = 8.0, swings = { engine_arm = [-100.0, 0.0, 0.5], arm_l = [30.0, 0.0, 0.5] } },
+	giant_throw_aim = { # the boulder goes back over the shoulder, then the whole bulk behind it
+		id = 55, rig = "giant", length = 1.2, loop = false, hold = true, swings = {},
+		keys = {
+			engine_arm = [[0.0], [0.5, 55], [0.72, 60], [1.0, -10, 0, 0.1]], arm_l = [[0.0], [0.5, 30], [1.0, -10]],
+			body = [[0.0], [0.5, -4, -22, -14], [0.72, -5, -24, -16], [1.0, 5, 16, 14, -0.05]], leg_l = [[0.4], [0.9, 24, 0, 0, 20], [1.0, 24, 0, 0, 20]],
+		},
+	},
+	giant_throw = { # and down to the sling at the hip for the next
+		id = 25, rig = "giant", length = 2.6, loop = false, aim = "giant_throw_aim", swings = {},
+		keys = {
+			engine_arm = [[0.0, -10, 0, 0.1], [0.1, -70, 10, 0.2], [0.25, -50, 0, 0.1], [0.45, -95, 35], [0.55, -95, 35], [0.85]], load = [[0.0], [0.03, 0, 0, 0, 1], [0.5, 0, 0, 0, 1], [0.52]],
+			body = [[0.0, 5, 16, 14, -0.05], [0.1, 8, 34, 30, -0.1], [0.25, 3, 14, 12], [0.45, 2, 20, 26, -0.08], [0.55, 2, 20, 26, -0.08], [0.85]], arm_l = [[0.0, -10], [0.2, 20], [0.6]],
+			leg_l = [[0.0, 24, 0, 0, 20], [0.3, 24, 0, 0, 20], [0.7]],
+		},
+	},
 	# Engines (wheels roll with the distance travelled, the renderer keeps the angle; crew walk beside it). `then` = the clip that
 	# plays when this one ends: the arm is flung forward at the shot, then winds back while the crew crank the windlass.
 	engine_idle = { id = 26, rig = "engine", length = 4.0, loop = true, swings = { arm_l = [2.0, 0.0], arm_r = [2.0, 0.5] } },
@@ -2271,10 +2323,18 @@ const ANIM := {
 		id = 27, rig = "engine", length = 1.0, loop = true, stride = 2.4, bob = [0.012, 3.0, 0.0],
 		swings = { leg_l = [28.0, 0.0], leg_r = [28.0, 0.5], arm_l = [6.0, 0.5], arm_r = [6.0, 0.0], engine_arm = [2.0, 0.0, 2.0] },
 	},
-	engine_fire = { id = 28, rig = "engine", length = 0.4, loop = false, then = "engine_wind", swings = { engine_arm = [-125.0, 0.0, 0.25] } },
-	engine_wind = {
+	engine_fire = {
+		id = 28, rig = "engine", length = 0.4, loop = false, then = "engine_wind", swings = { engine_arm = [-125.0, 0.0, 0.25] },
+		keys = { load = [[0.0], [0.02, 0, 0, 0, 1], [1.0, 0, 0, 0, 1]] }, # the stone is on its way
+	},
+	engine_wind = { # the crew crank the arm down, then lift the next stone into the cup
 		id = 29, rig = "engine", length = 7.5, loop = false, # the engines' attack_time (8 s) less the fling
-		swings = { engine_arm = [-125.0, 0.25, 0.25], arm_l = [25.0, 0.0, 6.0], arm_r = [25.0, 0.5, 6.0] },
+		swings = {},
+		keys = {
+			engine_arm = [[0.0, -125], [0.76]], load = [[0.0, 0, 0, 0, 1], [0.8, -0.55, 0.75, -0.1, 1], [0.81, -0.55, 0.75, -0.1], [0.94]],
+			arm_l = [[0.06], [0.12, 25], [0.18, -10], [0.24, 25], [0.3, -10], [0.36, 25], [0.42, -10], [0.48, 25], [0.54, -10], [0.6, 25], [0.66, -10], [0.72, 25], [0.8, -25], [0.93, 55], [0.99]],
+			arm_r = [[0.06], [0.12, -10], [0.18, 25], [0.24, -10], [0.3, 25], [0.36, -10], [0.42, 25], [0.48, -10], [0.54, 25], [0.6, -10], [0.66, 25], [0.72, -10], [0.8, -25], [0.93, 55], [0.99]],
+		},
 	},
 	engine_ram = { id = 30, rig = "engine", length = 0.9, loop = false, swings = { engine_arm = [4.0, 0.0, 1.0, 0.7], leg_l = [20.0, 0.0, 2.0], leg_r = [20.0, 0.5, 2.0] } },
 }

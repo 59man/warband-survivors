@@ -2,7 +2,8 @@ extends SceneTree
 ## Every clip of GameData.ANIM as moving pictures for a page (tools/anim_page.sh cuts the sheets up and writes the page): all clips
 ## in one grid, one picture of the whole sheet per frame, drawn by the game's own shader and models.
 ## xvfb-run -a -s "-screen 0 1920x1680x24" godot --path . --resolution 1920x1680 -s tools/anim_page.gd -- --out=DIR [--speed=0.5]
-## Writes DIR/f_000.png ... and DIR/cells.txt (clip, rig, troop, length in s, frames, x, y; tab separated).
+## Writes DIR/f_000.png ..., DIR/cells.txt (clip, frames, x, y; tab separated) and the page, DIR/index.md. A shot is shown whole: the
+## draw before it (ANIM `aim`) and what follows it (`then`) are in its picture, not in one of their own.
 
 const FPS := 20
 const COLS := 8
@@ -28,6 +29,68 @@ func _troop(clip: String) -> String:
 			if c == clip or (c != "" and GameData.ANIM[c].get("alts", []).has(clip)):
 				return key
 	return SHOWN_BY[rig]
+
+
+## The clips one picture shows one after the other, none for a clip that is part of another's picture.
+func _parts(clip: String) -> Array[String]:
+	for other: String in GameData.ANIM:
+		var o: Dictionary = GameData.ANIM[other]
+		if o.get("aim", "") == clip or (o.get("then", "") == clip and not GameData.ANIM[clip].get("rest", false)):
+			return []
+	var a: Dictionary = GameData.ANIM[clip]
+	var out: Array[String] = [clip]
+	if a.has("aim"):
+		out.push_front(a.aim)
+	if a.has("then") and not GameData.ANIM[a.then].get("rest", false):
+		out.append(a.then)
+	return out
+
+
+## Whom a clip belongs to: "Humans: Archer, Hunter; Beasts: ..." of the troops whose own blow or shot it is, "" when it is every troop's of the rig
+## or another way to do a blow (`alts`, named with the first).
+func _users(clip: String) -> String:
+	var by := { }
+	for key: String in GameData.UNITS:
+		var u: Dictionary = GameData.UNITS[key]
+		if GameData.clip_for(GameData.rig_of(key), GameData.attack_clip_of(key)) == clip:
+			_add(by, u)
+	return _named(by)
+
+
+func _add(by: Dictionary, u: Dictionary) -> void:
+	var f: String = GameData.FACTIONS[u.faction].name if GameData.FACTIONS.has(u.get("faction", "")) else "All"
+	if not by.has(f):
+		by[f] = PackedStringArray()
+	if not by[f].has(u.name):
+		by[f].append(u.name)
+
+
+func _named(by: Dictionary) -> String:
+	return "; ".join(by.keys().map(func(f: String) -> String: return "%s: %s" % [f, ", ".join(by[f])]))
+
+
+## The page: a table of pictures per rig, and who uses what.
+func _page(cells: Array, speed: String) -> String:
+	var md := "# Animations\n\nSpeed: %s (1 = as in the game). Every clip of `GameData.ANIM`, written by `tools/anim_page.sh`.\n\n" % speed
+	md += "All factions share the same few skeletons, so these are all the animations there are; one troop shows each, and under every table is the list of who else moves like that. "
+	md += "The arrow or stone that flies away is drawn by the battle, not here: on this page it only leaves the hand.\n"
+	for rig: String in SHOWN_BY:
+		var mine := cells.filter(func(c: Dictionary) -> bool: return c.rig == rig)
+		md += "\n## %s\n\n| | | | |\n|---|---|---|---|\n" % rig
+		for at in range(0, mine.size(), 4):
+			var row := mine.slice(at, at + 4)
+			md += "| " + " | ".join(row.map(func(c: Dictionary) -> String: return "![%s](%s.gif)" % [c.clip, c.clip])) + " |\n"
+			md += "| " + " | ".join(row.map(func(c: Dictionary) -> String: return "**%s**, %s s, %s" % [c.clip, snappedf(c.length, 0.01), c.troop])) + " |\n"
+		var by := { }
+		for key: String in GameData.UNITS:
+			if GameData.rig_of(key) == rig or (rig == "mount" and GameData.rig_of(key) in ["rider", "beast"]):
+				_add(by, GameData.UNITS[key])
+		md += "\nThis skeleton: %s.\n" % _named(by)
+		for c: Dictionary in mine:
+			if _users(c.clip) != "":
+				md += "\n- **%s**: %s" % [", ".join([c.clip] + GameData.ANIM[c.clip].get("alts", [])), _users(c.clip)]
+		md += "\n"
+	return md
 
 
 func _run() -> void:
@@ -63,8 +126,15 @@ func _run() -> void:
 	var shown: Array[MultiMesh] = []
 	var frames := 0
 	var i := 0
+	var cells := []
 	for clip: String in GameData.ANIM:
 		var a: Dictionary = GameData.ANIM[clip]
+		var parts := _parts(clip)
+		if parts.is_empty():
+			continue
+		var length := 0.0
+		for p in parts:
+			length += GameData.ANIM[p].length
 		var key := _troop(clip)
 		var mesh: Mesh = load("res://assets/models/%s_ss.glb" % GameData.model_of(key)).instantiate().find_children("*", "MeshInstance3D", true, false)[0].mesh
 		var box := mesh.get_aabb()
@@ -87,16 +157,23 @@ func _run() -> void:
 		node.custom_aabb = AABB(Vector3.ONE * -500, Vector3.ONE * 1000)
 		root.add_child(node)
 		shown.append(mm)
-		var n := ceili((a.length + (0.0 if a.loop else REST)) / speed * FPS)
+		var n := ceili((length + (0.0 if a.loop else REST)) / speed * FPS)
 		frames = maxi(frames, n)
-		list.store_line("\t".join([clip, a.rig, GameData.UNITS[key].name, str(a.length), str(n), str(px.x), str(px.y)]))
+		list.store_line("\t".join([clip, str(n), str(px.x), str(px.y)]))
+		cells.append({ clip = clip, rig = a.rig, troop = GameData.UNITS[key].name, length = length, parts = parts })
 		i += 1
 	list.close()
+	FileAccess.open(args.out + "/index.md", FileAccess.WRITE).store_string(_page(cells, args.speed))
 	assert(ceili(float(i) / COLS) * CELL.y <= root.size.y, "more clips than the window holds: raise its height")
 	for f in frames:
 		i = 0
-		for clip: String in GameData.ANIM:
-			shown[i].set_instance_custom_data(0, Color(0, 2, GameData.ANIM[clip].id, float(f) / FPS * speed))
+		for c: Dictionary in cells:
+			var t := float(f) / FPS * speed
+			var k := 0
+			while k < c.parts.size() - 1 and t >= GameData.ANIM[c.parts[k]].length:
+				t -= GameData.ANIM[c.parts[k]].length
+				k += 1
+			shown[i].set_instance_custom_data(0, Color(0, 2, GameData.ANIM[c.parts[k]].id, t))
 			i += 1
 		await process_frame
 		await RenderingServer.frame_post_draw

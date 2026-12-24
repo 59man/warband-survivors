@@ -21,6 +21,11 @@ shield takes the arm whose hand holds it, horse legs and neck, engine arms and w
 hand wraps them in `with m.part(ARM_R, shoulder_point):`. The export writes UV0 = (part, 0) and UV1 = (pivot height,
 pivot depth), the pivot in Godot axes (Y up, depth along +Z = the way the model faces). A weapon or shield built by hand
 (not through an @held helper) in an arm's hand is wrapped in `with m.carry(hand_point):` (the arm whose hand is there).
+What a clip can move or hide by itself is built in `with m.loose(STRING):` (the middle of a bowstring) or `with m.loose(LOAD):` (the arrow,
+bolt, javelin or stone that leaves at the shot): its part id is 16 x the kind + the part that carries it. What swings about the
+fist (`with m.swing(hand):`, a sling, a javelin) keeps its own direction whatever the arm does. An arm built with
+`elbow=True` has the elbow for its grip. The grip and the depth of a centaur's trunk go to UV2 and UV3 (x, height; depth, 2 + trunk
+depth, -1 for its horse half, 10 + the shoulder's x for an arm with an elbow), written only for the models that have them.
 Flames (`with m.flame(base_z):`, used by cult_flame and the candles) also write UV0.y = 1 + the flame's base height in
 metres (0 = not a flame): the shader flickers and lights them whatever part they belong to (they keep their arm).
 
@@ -138,6 +143,7 @@ def ik(sh, hand, l1, l2, hint):
     return sh + dn * a + p * h, hand
 
 
+STRING, LOAD, FORE, UPPER = 1, 2, 3, 4  # Model.loose
 FAR, NEAR = -1.0, -2.0  # Model.gear: values of the flame layer (a flame's are over 1), exported as UV.y .25 and .4
 
 
@@ -158,15 +164,49 @@ class Model:
         self.gear_tag = 0.0  # see gear()
         self.pl = (self.bm.verts.layers.int.new("part"), self.bm.verts.layers.float.new("piv_y"), self.bm.verts.layers.float.new("piv_z"),
                    self.bm.verts.layers.float.new("flame"))
+        self.kind = 0  # see loose()
+        self.grip = None  # see swing()
+        self.trunk = 0.0  # depth of the axis the upper body turns about (y; a centaur's is in front of the horse)
+        self.shoulder = 0.0  # x of the shoulder of an arm with an elbow
+        self.gl = tuple(self.bm.verts.layers.float.new("grip_" + c) for c in "xyzts")
 
     @contextmanager
-    def at(self, offset):
-        old = self.off
-        self.off = old + V(offset)
+    def at(self, offset, trunk=False):
+        """trunk: what is built inside is an upper body of its own that turns about the vertical through offset (a centaur)."""
+        old = self.off, self.trunk
+        self.off = self.off + V(offset)
+        if trunk:
+            self.trunk = self.off.y
         try:
             yield
         finally:
-            self.off = old
+            self.off, self.trunk = old
+
+    @contextmanager
+    def loose(self, kind):
+        """What is built inside goes with the part that carries it, but a clip can move it (STRING) or move and hide it (LOAD).
+        FORE and UPPER are the two halves of an arm with an elbow (see arm)."""
+        old, self.kind = self.kind, kind
+        try:
+            yield
+        finally:
+            self.kind = old
+
+    @contextmanager
+    def swing(self, grip):
+        """What is built inside hangs in the fist at `grip` and turns about it by the clip's `weapon`, not with the arm."""
+        old, self.grip = self.grip, None if grip is None else V(grip) + self.off
+        try:
+            yield
+        finally:
+            self.grip = old
+
+    def cord(self, a, b, r, mat_):
+        """A cord from a, on the part being built, to b, which a clip pulls (STRING)."""
+        self.limb(a, b, r, r, mat_, n=3)
+        self.bm.verts.ensure_lookup_table()
+        for v in self.bm.verts[-3:]:
+            v[self.pl[0]] = self.part_id + 16 * STRING
 
     @contextmanager
     def part(self, pid, pivot):
@@ -240,7 +280,9 @@ class Model:
 
     def _vert(self, p):
         v = self.bm.verts.new(p + self.off)
-        v[self.pl[0]], v[self.pl[1]], v[self.pl[2]] = self.part_id, self.pivot.y, self.pivot.z
+        v[self.pl[0]], v[self.pl[1]], v[self.pl[2]] = self.part_id + 16 * self.kind, self.pivot.y, self.pivot.z
+        v[self.gl[0]], v[self.gl[1]], v[self.gl[2]] = self.grip or (0, 0, 0)
+        v[self.gl[3]], v[self.gl[4]] = self.trunk, self.shoulder
         v[self.pl[3]] = self.gear_tag if self.flame_base is None else 1.0 + self.flame_base
         return v
 
@@ -338,6 +380,9 @@ class Model:
         for v in bm.verts:  # the pivots follow the same scale and lift
             v[self.pl[1]] *= self.scale
             v[self.pl[2]] = v[self.pl[2]] * self.scale - zmin
+            for i, (k, lift) in enumerate(zip(self.gl, (0, 0, zmin, 0, 0))):
+                if v[self.gl[2]] or i > 2:
+                    v[k] = v[k] * self.scale - lift
             if v[self.pl[3]] > 0:
                 v[self.pl[3]] = (v[self.pl[3]] - 1.0) * self.scale - zmin + 1.0
         me = bpy.data.meshes.new(self.name)
@@ -432,17 +477,22 @@ def tabard(m, mat_, zt=1.47, zb=.52, w=.155, y=.14, flip=1.0):
         m.plate(pts, .025, mat_, X((0, s * y, 0)))
 
 
-def arm(m, sx, hand, sleeve, forearm, glove="leather", hint=(0, .4, -1), r=.052, l=(.30, .28), shoulder_z=1.40, sw=.25):
+def arm(m, sx, hand, sleeve, forearm, glove="leather", hint=(0, .4, -1), r=.052, l=(.30, .28), shoulder_z=1.40, sw=.25, elbow=False):
+    """An arm to `hand`; elbow: a clip can put its hand anywhere (GameData.ANIM `reach`), else it swings stiff from the shoulder. Returns the hand."""
     sh = V((sx * sw, 0, shoulder_z))
     el, hand = ik(sh, hand, l[0], l[1], (sx * .3, hint[1], hint[2]))
     pid = ARM_L if sx == L else ARM_R
     with m.part(pid, sh):
-        m.limb(sh, el, r * 1.2, r, sleeve)
-        m.limb(el, hand, r, r * .8, forearm)
-        d = (hand - el).normalized()
-        m.limb(hand - d * .085, hand - d * .035, r * 1.05, r * 1.15, glove)  # cuff
-        m.box(hand, (.078, .09, .085), glove, taper=.82)
-        m.limb(hand + V((-sx * .035, -.02, -.01)), hand + V((-sx * .05, -.055, .045)), .02, .015, glove, n=3)  # thumb
+        m.shoulder = sh.x + m.off.x if elbow else 0.0
+        with m.swing(el if elbow else None), m.loose(UPPER if elbow else 0):
+            m.limb(sh, el, r * 1.2, r, sleeve)
+        with m.swing(el if elbow else None), m.loose(FORE if elbow else 0):
+            m.limb(el, hand, r, r * .8, forearm)
+            d = (hand - el).normalized()
+            m.limb(hand - d * .085, hand - d * .035, r * 1.05, r * 1.15, glove)  # cuff
+            m.box(hand, (.078, .09, .085), glove, taper=.82)
+            m.limb(hand + V((-sx * .035, -.02, -.01)), hand + V((-sx * .05, -.055, .045)), .02, .015, glove, n=3)  # thumb
+    m.shoulder = 0.0
     m.hands.append((V(hand) + m.off, pid, V(sh) + m.off))
     return hand
 
@@ -576,19 +626,43 @@ def polearm(m, hand, d, back=.9, front=1.7, head="spear", r=.022):
     return b
 
 
+AIM_YAW, AIM_LOW = rad(35), rad(40)
+
+
+def aimed(x, f, u, depth=0.0, z=1.40):
+    """The model point of an archer's aim: x to his left, f in front, u above the shoulders. He aims side on, his trunk turned by
+    AIM_YAW, and stands at ease with the bow lowered by AIM_LOW: the shooting clips turn and lift him by just that."""
+    x, f = x * cos(AIM_YAW) + f * sin(AIM_YAW), f * cos(AIM_YAW) - x * sin(AIM_YAW)
+    return V((x, depth - f * cos(AIM_LOW) - u * sin(AIM_LOW), z + u * cos(AIM_LOW) - f * sin(AIM_LOW)))
+
+
 @held
-def bow(m, grip, h=1.2, bulge=.18, mat_="wood", x=None):
-    """Bow in the vertical YZ plane, held at grip; the limbs bend forward (-Y). Returns (top tip, bottom tip)."""
-    g = V(grip)
-    top, bot = g + V((0, bulge * .45, h / 2)), g + V((0, bulge * .45, -h / 2))
-    mt, mb = g + V((0, -bulge * .1 + bulge * .2, h / 4)), g + V((0, -bulge * .1 + bulge * .2, -h / 4))
-    m.limb(g - V((0, 0, .08)), g + V((0, 0, .08)), .028, .028, "leather")
-    m.limb(g + V((0, 0, .08)), mt, .022, .018, mat_)
-    m.limb(mt, top, .018, .010, mat_)
-    m.limb(g - V((0, 0, .08)), mb, .022, .018, mat_)
-    m.limb(mb, bot, .018, .010, mat_)
-    m.limb(top, bot, .005, .005, "cloth", n=3)
-    return top, bot
+def bow(m, grip, h=1.2, bulge=.18, mat_="wood", d=(0, -1, 0), up=(0, 0, 1), arrow=False):
+    """Bow held at grip, shooting along d, its limbs bent that way; the string's middle is a part of its own (Model.cord), as is
+    the arrow on it. Returns the string's middle."""
+    g, d, up = V(grip), V(d), V(up)
+    b = .117  # string to grip, the same for every bow: one set of clips draws them all
+    nock = g - d * b + up * .05
+    m.limb(g - up * .08, g + up * .08, .028, .028, "leather")
+    for s in (1, -1):
+        mt, tip = g + up * s * h / 4 - d * bulge * .1, g + up * s * h / 2 - d * b
+        m.limb(g + up * s * .08, mt, .022, .018, mat_)
+        m.limb(mt, tip, .018, .010, mat_)
+        m.cord(tip, nock, .009, "bone")
+    if arrow:
+        with m.loose(LOAD):
+            m.limb(nock, nock + d * .74, .010, .010, "wood", n=3)
+            m.limb(nock + d * .74, nock + d * .84, .024, 0, "steel", n=4, wide=(1, .4))
+            m.limb(nock + d * .03, nock + d * .17, .032, .018, "bone", n=4, wide=(.2, 1))
+    return nock
+
+
+def archer_arms(m, left, right, h, bulge, mat_="wood", r=.048):
+    """A shooter's arms with the bow at ease, an arrow on the string and the hand at it. left and right are (sleeve, forearm, glove)."""
+    d, up = aimed(0, 1, 0) - aimed(0, 0, 0), aimed(0, 0, 1) - aimed(0, 0, 0)
+    g = arm(m, L, aimed(-.10, .56, .10), *left, r=r, hint=(.5, .2, -1))
+    a = bow(m, g, h=h, bulge=bulge, mat_=mat_, d=d, up=up, arrow=True)
+    arm(m, R, a - d * .02, *right, r=r, hint=(-1, .3, 0), l=(.32, .30), elbow=True)
 
 
 def quiver(m, a, b, r=.055, arrows=3, mat_="leather"):
@@ -743,9 +817,13 @@ def crossbow(m, butt, d, stock=.78, span=.34):
         m.limb(g + d * .18, f + d * .06, .032, .026, "wood", n=4, wide=(1, 1.5))
         for s in (1, -1):
             m.limb(f, f + side * s * span - d * .07, .024, .014, "steel", n=4)
-        m.limb(f + side * span - d * .07, f - side * span - d * .07, .005, .005, "cloth", n=3)
+        nut = g + d * .26 + V((0, 0, .04))
+        for s in (1, -1):
+            m.cord(f + side * s * span - d * .07, nut, .009, "bone")  # the string, spanned: a clip lets it go and pulls it back
         m.box(f + d * .06, (.07, .05, .06), "steel")  # stirrup
-        m.limb(g + d * .22 + V((0, 0, .03)), f + d * .20 + V((0, 0, .03)), .009, .005, "wood", n=3)  # bolt
+        with m.loose(LOAD):
+            m.limb(nut, f + d * .14 + V((0, 0, .04)), .012, .012, "wood", n=3)  # bolt
+            m.limb(f + d * .14 + V((0, 0, .04)), f + d * .22 + V((0, 0, .04)), .022, 0, "steel", n=4)
 
 
 def lantern(m, top, s=1.0):
@@ -867,9 +945,7 @@ def hunter(m):
     hood(m, "cloth_dark", 1.62)
     quiver(m, (-.04, .17, .90), (-.14, .20, 1.50), r=.055, arrows=4)
     with m.gear("far"):
-        arm(m, L, (.27, -.46, 1.16), "leather", "cloth_dark", "leather", r=.048, hint=(0, .2, -1))
-        bow(m, (.27, -.46, 1.16), h=1.25, bulge=.20)
-        arm(m, R, (-.12, .17, 1.56), "leather", "bone", "skin", r=.048, hint=(-1, .4, 0))
+        archer_arms(m, ("leather", "cloth_dark", "leather"), ("leather", "bone", "skin"), h=1.25, bulge=.20)
     m.blob((.14, -.13, .98), (.05, .045, .06), "bone", n=5)  # trophy skull on the belt
     side_arm(m, short_axe, "leather", "cloth_dark", "leather", r=.048)
 
@@ -888,9 +964,7 @@ def archer(m):
     quiver(m, (.12, .18, .78), (-.12, .19, 1.40), r=.06, arrows=4)  # on the back, arrows over the right shoulder
     # longbow in the left hand, right hand drawing
     with m.gear("far"):
-        arm(m, L, (.33, -.48, 1.20), "padded", "leather", "leather", r=.05, hint=(.5, .2, -1))
-        bow(m, (.33, -.48, 1.20), h=1.70, bulge=.26)
-        arm(m, R, (.02, -.24, 1.32), "padded", "leather", "skin", r=.05)
+        archer_arms(m, ("padded", "leather", "leather"), ("padded", "leather", "skin"), h=1.70, bulge=.26, r=.05)
     m.blob((.30, -.02, 1.46), (.12, .11, .07), "steel", n=6)  # one pauldron
     side_arm(m, short_sword(), "padded", "leather", "leather")
 
@@ -1190,9 +1264,7 @@ def longbowman(m):
     quiver(m, (-.02, .18, .84), (-.12, .22, 1.56), r=.06, arrows=6)
     m.limb((.20, -.10, .93), (.22, -.14, .66), .03, .02, "leather")  # arrows sheaf on the hip
     with m.gear("far"):
-        arm(m, L, (.33, -.50, 1.22), "leather", "cloth_dark", "leather", r=.048, hint=(.5, .2, -1))
-        bow(m, (.33, -.50, 1.22), h=1.95, bulge=.30)
-        arm(m, R, (.02, -.26, 1.34), "leather", "bone", "skin", r=.048)
+        archer_arms(m, ("leather", "cloth_dark", "leather"), ("leather", "bone", "skin"), h=1.95, bulge=.30)
     side_arm(m, short_sword(), "leather", "cloth_dark", "leather", r=.048)
 
 
@@ -1442,6 +1514,15 @@ def export_single_surface(ob):
             fl = at["flame"].data[vi].value
             uv0.data[li].uv = (at["part"].data[vi].value, 1.0 - {FAR: .25, NEAR: .4}.get(fl, fl))
             uv1.data[li].uv = (at["piv_z"].data[vi].value, 1.0 + at["piv_y"].data[vi].value)
+    grip = [[d.value for d in at["grip_" + c].data] for c in "xyzts"]
+    if any(any(g) for g in grip):  # only the few models with a sling, a javelin or a centaur's trunk carry these two layers
+        uv2, uv3 = me.uv_layers.new(name="grip"), me.uv_layers.new(name="trunk")
+        half = any(grip[3])  # a centaur: what is not of the man's half must not turn with it
+        for q in me.polygons:
+            for li, vi in zip(q.loop_indices, q.vertices):
+                x, y, z, t, sh = (g[vi] for g in grip)
+                uv2.data[li].uv = (x, 1.0 - z)
+                uv3.data[li].uv = (-y, 1.0 - (10.0 + sh if sh else 2.0 - t if t or not half else -1.0))
     me.materials.clear()
     flat = bpy.data.materials.new("surface")
     me.materials.append(flat)
@@ -1628,9 +1709,7 @@ def gravebow(m):
     cap(m, 1.69, "mail", .95)
     quiver(m, (.12, .18, .78), (-.12, .19, 1.42), r=.06, arrows=5)
     with m.gear("far"):
-        arm(m, L, (.30, -.50, 1.20), "leather", "bone", "bone", r=.046, hint=(.5, .2, -1))
-        bow(m, (.30, -.50, 1.20), h=1.80, bulge=.28, mat_="bone")
-        arm(m, R, (.02, -.26, 1.32), "leather", "bone", "bone", r=.046)
+        archer_arms(m, ("leather", "bone", "bone"), ("leather", "bone", "bone"), h=1.80, bulge=.28, mat_="bone", r=.046)
     m.blob((.14, -.15, .98), (.05, .045, .06), "bone", n=5)  # trophy skull on the belt
     side_arm(m, short_sword("rust"), "leather", "bone", "bone", r=.046)
 
@@ -1852,9 +1931,7 @@ def wight_archer(m):
     hood(m, "cloth_dark", 1.62)
     quiver(m, (.14, .24, .78), (-.14, .27, 1.46), r=.065, arrows=6)
     with m.gear("far"):
-        arm(m, L, (.32, -.52, 1.22), "leather", "bone", "bone", r=.048, hint=(.5, .2, -1))
-        bow(m, (.32, -.52, 1.22), h=1.9, bulge=.30, mat_="bone")
-        arm(m, R, (.02, -.28, 1.34), "leather", "bone", "bone", r=.048)
+        archer_arms(m, ("leather", "bone", "bone"), ("leather", "bone", "bone"), h=1.9, bulge=.30, mat_="bone")
     m.blob((.14, -.15, .98), (.05, .045, .06), "bone", n=5)
     side_arm(m, short_sword("rust", .62), "leather", "bone", "bone", r=.048)
 
@@ -1947,8 +2024,9 @@ def bone_catapult(m):
     with m.part(ENGINE_ARM, (0, .85, .95)):                                   # the arm swings round the skein
         m.limb((0, .85, .95), (0, 2.55, 1.30), .10, .07, "bone", n=5)         # the arm, laid back
         m.blob((0, 2.70, 1.38), (.26, .26, .12), "leather", n=6)              # the cup ...
-        m.blob((0, 2.70, 1.52), .19, "bone", n=6)                             # ... and a skull for its stone
-        m.blob((0, 2.66, 1.55), (.05, .05, .05), "mud", n=5)
+        with m.loose(LOAD):
+            m.blob((0, 2.70, 1.52), .19, "bone", n=6)                         # ... and a skull for its stone
+            m.blob((0, 2.66, 1.55), (.05, .05, .05), "mud", n=5)
     m.limb((-.78, 2.05, .95), (.78, 2.05, .95), .09, .09, "bone", n=6)        # windlass
     for sx in (L, R):
         m.box((sx * .86, 2.05, .95), (.06, .06, .55), "bone")                 # its handles
@@ -2172,7 +2250,7 @@ def pyre_warden(m):
 @unit("slinger", "Ash Slinger", "enemy")
 def slinger(m):
     m.scale = FOOT * .97
-    # a ragged skirmisher with a team hood, a sling whirling over his head, a bag of ash-pots on the hip
+    # a ragged skirmisher with a team hood, a sling in his fist, a bag of ash-pots on the hip
     legs(m, trousers=("sallow", "sallow_dark"), boots=("leather", "cloth_dark"), stance=.15, fy=(-.10, .12), r=.064)
     torso(m, ["sallow", "sallow", "sallow"], bulk=.92)
     belt(m, "cloth_dark", w=.30, d=.20)
@@ -2184,17 +2262,15 @@ def slinger(m):
     for k in range(3):
         m.blob((.20 + (k - 1) * .04, -.14, .98 + (k % 2) * .02), .03, "char", n=4)
     with m.gear("far"):
-        hand = arm(m, R, (-.22, -.10, 1.94), "sallow", "bone", "skin", r=.046, hint=(-.3, .2, 1))
-        top = hand + V((.0, -.02, .02))
-        pouch = V((.30, -.18, 2.14))
-        with m.carry(hand):
-            cult_chain(m, top, pouch, sag=.0, n=3, r=.008, mat_="leather")
-            cult_chain(m, top + V((-.02, 0, .03)), pouch + V((.02, .02, .0)), sag=.06, n=3, r=.008, mat_="leather")
-            m.blob(pouch, (.05, .045, .035), "leather", n=5)
-            m.blob(pouch + V((0, -.02, .0)), .03, "char", n=4)
-        arm(m, L, (.20, -.30, 1.16), "sallow", "cloth_dark", "skin", r=.046, hint=(.5, .2, -1))
-        with m.carry(V((.20, -.30, 1.16))):
-            m.blob((.20, -.32, 1.18), .035, "char", n=4)  # a stone ready in the left hand
+        hand = arm(m, R, (-.28, -.22, 1.02), "sallow", "bone", "skin", r=.046, hint=(-.5, .6, -.2), elbow=True)
+        pouch = hand - V((0, 0, .62))
+        with m.carry(hand), m.swing(hand):  # it hangs from the fist with the stone in it; the clip whirls it round his head
+            for sx in (L, R):
+                m.limb(hand, pouch + V((sx * .035, 0, .05)), .009, .009, "leather", n=3)
+            m.blob(pouch, (.055, .055, .045), "leather", n=5)
+            with m.loose(LOAD):
+                m.blob(pouch + V((0, 0, .035)), .042, "char", n=5)
+        arm(m, L, (.22, -.24, .98), "sallow", "cloth_dark", "skin", r=.046, hint=(.5, .6, -.2))
     side_arm(m, short_axe, "sallow", "bone", "skin", r=.046)
 
 
@@ -2810,15 +2886,16 @@ def centaur(m):
             s = V((x, y, abs(x)))
             m.limb(b + s, b + s + d * .48, .014, .014, "wood", n=3)
             m.limb(b + s + d * .46, b + s + d * .66, .034, 0, "bone", wide=(1, .4))
-    with m.at((0, -.64, .56)):
+    with m.at((0, -.64, .56), trunk=True):
         torso(m, ["skin", "skin", "pelt"], bulk=1.12)
         m.limb((.20, -.10, 1.44), (-.14, -.06, .98), .05, .05, "team", wide=(1, .4))  # sash
         skirt(m, "team", 1.52, 1.30, .17, .12, flare=1.5, mud=None, jit=(0, .06, .02, .09))
         beast_head(m, 1.62, s=1.12, mat_="skin", snout=.10, horns=(.10, .16, .20))
         with m.gear("far"):
             arm(m, L, (.28, -.46, 1.30), "skin", "hide", "horn", r=.055, hint=(0, .3, -1), sw=.28)
-            hand = arm(m, R, (-.24, .06, 1.66), "skin", "hide", "horn", r=.055, hint=(.4, .6, -.2), sw=.28)
-            bone_spear(m, hand, V((0, -1, .10)), back=.55, front=1.15, head=.26)
+            hand = arm(m, R, (-.24, .06, 1.66), "skin", "hide", "horn", r=.055, hint=(.4, .6, -.2), sw=.28, elbow=True)
+            with m.carry(hand), m.swing(hand), m.loose(LOAD):  # it leaves his hand, and points at the foe whatever the arm does
+                bone_spear(m, hand, V((0, -1, .10)), back=.55, front=1.15, head=.26)
         side_arm(m, short_axe, "skin", "hide", "horn", r=.055, right=(-.28, -.30, 1.30), left=(.28, -.40, 1.24), hip=None, sw=.28)
 
 
@@ -2829,7 +2906,7 @@ def centaur_lancer(m):
     centaur_body(m, "pelt", "pelt", barrel_mats=["pelt", "horn", "pelt", "horn"])
     barrel_cloth(m, "team", .95, -.18, k=1.15, steps=6, drops=(.05, .22, .08, .27, .12, .20))
     m.blob((0, -.70, 1.34), (.34, .30, .34), "horn", n=6)  # bone chest plate
-    with m.at((0, -.64, .56)):
+    with m.at((0, -.64, .56), trunk=True):
         beast_torso(m, ["horn", "bone", "pelt"], bulk=1.38)
         skirt(m, "team", 1.54, 1.22, .22, .15, flare=1.5, mud=None)
         for sx in (L, R):
@@ -2849,7 +2926,7 @@ def centaur_bow(m):
     # lean and tall, swept-back horns, a hooded team cloak streaming behind, a great horn bow drawn from the stride
     centaur_body(m, "hide", "pelt")
     barrel_cloth(m, "team", .55, -.20, k=1.08, steps=4, drops=(.02, .14, .04, .10))
-    with m.at((0, -.64, .56)):
+    with m.at((0, -.64, .56), trunk=True):
         torso(m, ["skin", "pelt", "pelt"], bulk=1.05)
         beast_head(m, 1.62, s=1.1, mat_="skin", snout=.10, horns=(.12, .26, -.22))
         hood(m, "pelt", 1.60)
@@ -2858,9 +2935,7 @@ def centaur_bow(m):
                     X((sx * .13, .10, 1.47)) @ Matrix.Rotation(sx * .55, 4, "Y") @ RZ)
         quiver(m, (.02, .20, 1.00), (-.10, .24, 1.66), r=.06, arrows=6)
         with m.gear("far"):
-            arm(m, L, (.30, -.58, 1.50), "skin", "hide", "horn", r=.048, hint=(.3, .3, -1))
-            bow(m, (.30, -.58, 1.50), h=1.55, bulge=.30)
-            arm(m, R, (.02, -.30, 1.50), "skin", "hide", "horn", r=.048, hint=(-.3, .8, -.5))
+            archer_arms(m, ("skin", "hide", "horn"), ("skin", "hide", "horn"), h=1.55, bulge=.30)
         side_arm(m, short_axe, "skin", "hide", "horn", r=.048, right=(-.28, -.30, 1.30), left=(.28, -.40, 1.24), hip=None)
 
 
@@ -2877,7 +2952,7 @@ def stampede_lord(m):
             zc, rx, rz = barrel_at(y)
             spine.append((x, y, zc + 1.16 * rz * (1 - .293 * abs(x) / (1.16 * rx * .707)) - .04))
     thorns(m, spine, (0, .25, 1), .18, .035, "bone")
-    with m.at((0, -.64, .56)):
+    with m.at((0, -.64, .56), trunk=True):
         beast_torso(m, ["pelt", "fur_pale", "pelt"], bulk=1.6, lean=.08, d=.17)
         skirt(m, "pelt", 1.62, 1.14, .28, .19, flare=1.5, mud=None, jit=(0, .1, .02, .12, .0, .08, .1, .03))  # shaggy mantle
         skirt(m, "team", 1.66, 1.34, .30, .21, cy=.04, flare=1.35, mud=None)
@@ -2973,7 +3048,8 @@ def mangonel(m):
     with m.part(ENGINE_ARM, (0, .85, .95)):                                  # the arm swings round the skein
         m.limb((0, .85, .95), (0, 2.55, 1.30), .10, .07, "wood", n=5)        # the arm, laid back
         m.blob((0, 2.70, 1.38), (.26, .26, .12), "leather", n=6)             # the cup ...
-        m.blob((0, 2.70, 1.52), .19, "mail", n=6)                            # ... and its stone
+        with m.loose(LOAD):
+            m.blob((0, 2.70, 1.52), .19, "mail", n=6)                        # ... and its stone
     m.limb((-.78, 2.05, .95), (.78, 2.05, .95), .09, .09, "wood", n=6)       # windlass
     for sx in (L, R):
         m.box((sx * .86, 2.05, .95), (.06, .06, .55), "wood")                # its handles
@@ -3211,7 +3287,7 @@ def rock_thrower(m):
     for k in range(3):
         boulder(m, (.33 + .02 * k, -.12 + .02 * (k % 2), .93), .05)
     hand = barm(m, R, (-.30, -.34, 1.74), lean=.16, r=.085, l=(.36, .34), sw=.34, pid=ENGINE_ARM)  # the throwing arm is the engine's
-    with m.part(ENGINE_ARM, m.hands[-1][2] - m.off):
+    with m.part(ENGINE_ARM, m.hands[-1][2] - m.off), m.loose(LOAD):
         boulder(m, V(hand) + V((0, -.02, .13)), .17)
     hl = barm(m, L, (.34, .16, 1.54), lean=.16, r=.085, l=(.36, .34), sw=.34, hint=(0, .5, .2))
     boulder(m, V(hl), .13)
@@ -3226,7 +3302,7 @@ def brood_chief(m):
     for k in range(2):  # war-trophies strung along the flank
         m.limb((.27, .30 + .24 * k, 1.34), (.35, .30 + .24 * k, 1.06), .012, .012, "leather", n=3)
         m.blob((.37, .30 + .24 * k, 1.04), .045, "bone", n=5)
-    with m.at((0, -.64, .56)):
+    with m.at((0, -.64, .56), trunk=True):
         beast_torso(m, ["pelt", "hide", "pelt"], bulk=1.34, lean=.06, d=.16)
         skirt(m, "team", 1.56, 1.18, .24, .17, flare=1.5, mud=None, jit=(0, .09, .02, .11, .04, .1, .0, .07))
         for sx in (L, R):

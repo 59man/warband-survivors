@@ -67,6 +67,9 @@ func _parts_of(path: String) -> Dictionary:
 	var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var box := mi.mesh.get_aabb().grow(0.01)
 	var ids := {}
+	var kinds := {} # Model.loose: 1 a bowstring's middle, 2 what is shot, 3 and 4 the halves of an arm with an elbow
+	var custom: Variant = a[Mesh.ARRAY_CUSTOM0]
+	var elbow := [] # [shoulder, elbow] of that arm
 	var far := 0
 	var ahead := 0 # BODY vertices in front of a horse's chest
 	var flames := 0
@@ -76,9 +79,13 @@ func _parts_of(path: String) -> Dictionary:
 	var pivots_ok := true
 	var integral := uv.size() > 0
 	for i in uv.size():
-		var id := int(round(uv[i].x))
+		var tag := int(round(uv[i].x))
+		var id := tag & 15
 		ids[id] = true
-		if absf(uv[i].x - id) > 0.001 or (uv[i].y < 1.0 and absf(uv[i].y) > 0.001 and absf(uv[i].y - 0.25) > 0.002 and absf(uv[i].y - 0.4) > 0.002):
+		kinds[tag >> 4] = true
+		if tag >> 4 == 4:
+			elbow = [Vector3(custom[i * 4 + 3] - 10.0, uv2[i].x, uv2[i].y), Vector3(custom[i * 4], custom[i * 4 + 1], custom[i * 4 + 2])]
+		if absf(uv[i].x - tag) > 0.001 or (uv[i].y < 1.0 and absf(uv[i].y) > 0.001 and absf(uv[i].y - 0.25) > 0.002 and absf(uv[i].y - 0.4) > 0.002):
 			integral = false
 		if absf(uv[i].y - 0.25) < 0.002:
 			gear.x += 1
@@ -97,7 +104,7 @@ func _parts_of(path: String) -> Dictionary:
 			if uv2[i].x < box.position.y or uv2[i].x > box.end.y or uv2[i].y < box.position.z or uv2[i].y > box.end.z:
 				pivots_ok = false
 	root.free()
-	return {"count": n, "ids": ids, "uv_ok": uv.size() == n, "uv2_ok": uv2.size() == n, "integral": integral, "pivots_ok": pivots_ok, "far": far, "ahead": ahead, "flames": flames, "gear": gear, "flame_ok": flame_ok}
+	return {"count": n, "ids": ids, "kinds": kinds, "elbow": elbow, "uv_ok": uv.size() == n, "uv2_ok": uv2.size() == n, "integral": integral, "pivots_ok": pivots_ok, "far": far, "ahead": ahead, "flames": flames, "gear": gear, "flame_ok": flame_ok}
 
 
 ## The part ids a unit's model must have: the class default unless EXACT names it.
@@ -140,6 +147,27 @@ func test_vertex_counts_and_tags_of_every_model_and_variant():
 		T.ok(r.pivots_ok, "%s pivots lie inside the model's box" % name)
 		for id: int in r.ids:
 			T.ok(id >= 0 and id <= 11, "%s part id %d is 0..11" % [name, id])
+		for kind: int in r.kinds:
+			T.ok(kind <= 4, "%s kind %d is known" % [name, kind])
+
+
+## Owner 2026-12-23 (note 35): an arrow, bolt, javelin or stone is a part that leaves at the shot, a bowstring one that is drawn.
+func test_shooters_have_something_to_shoot():
+	for key: String in GameData.UNITS:
+		var u: Dictionary = GameData.UNITS[key]
+		if not u.has("missile") or u.get("cls", "") == "structure" or key == "shooter": # the Hexer's bolts come from his hands
+			continue
+		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
+		var clip := GameData.clip_for(GameData.rig_of(key), GameData.attack_clip_of(key))
+		T.ok(r.kinds.has(2), "%s has a load" % key)
+		T.eq(r.kinds.has(1), clip in ["shoot", "rider_shoot", "crossbow"], "%s has a string if it is a bow" % key)
+		var a: Dictionary = GameData.ANIM[clip]
+		T.eq(r.kinds.has(4), a.has("arm"), "%s has an elbow if its clip asks for one" % key)
+		if a.has("arm"): # GameData.ARMS holds the same arm the model is built with
+			var arm: Dictionary = GameData.ARMS[a.arm]
+			var want: Vector3 = UnitRenderer._elbow(arm, arm.hand)[0] - arm.shoulder
+			var got: Vector3 = r.elbow[1] - r.elbow[0]
+			T.ok(got.normalized().dot(want.normalized()) > 0.985 and absf(got.length() / want.length() - 1.0) < 0.08, "%s elbow %s, ARMS %s" % [key, got, want])
 
 
 func test_weapons_move_with_the_arms():
