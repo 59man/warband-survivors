@@ -50,4 +50,5 @@ render the view with `bpy.ops.render.opengl(write_still=True, view_context=True)
 - Houses of one row share style and height. Poles and arms are fixed to a post or wall.
 - Moving parts (sails, cranes) have room to turn. Torches burn at night, not by day.
 
-A new correction by the owner becomes a new line here in the same change, and a check in a script if it can be measured.
+A new correction by the owner becomes a new line here at once, in the commit that queues his note, even if the fault itself is corrected later. Word it so that it fits
+every model of the kind, not only the one he named. When the fault is corrected, add a check to a script if it can be measured.

@@ -126,7 +126,7 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   the hero block's `abilities`; `BattleSim.use_ability(side, k)`): a new ability or timed effect is a block, not a branch. (Control groups: `Controls.SELECT` / `GROUP_SET` are nine slots, key N
   selects, Ctrl+N saves, `Battle.group_slots`; they start empty every battle (the cards show as "Ungrouped") and Ctrl+N makes or overwrites one.)
 - Anything made in Blender goes through the skill `blender-asset-check` (`.claude/skills/`) before it is called good or shown (owner, 2026-12-24); each new correction
-  of his becomes a line there.
+  of his becomes a line there at once, in the commit that queues his note.
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see
   `docs/design.md` "Setting and tone"). Names, models and colours follow it. Mood only: invent our own factions,
   names, symbols and unit designs, never reuse theirs.
