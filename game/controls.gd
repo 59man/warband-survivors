@@ -75,6 +75,7 @@ static func bindable() -> Dictionary:
 			[&"charge", "Charge", "b"],
 			[&"halt", "Halt", "b"],
 			[&"run", "Walk or run", "b"],
+			[&"blades", "Bow or blade", "b"],
 		],
 		"Formations": shapes,
 		"Campaign": [
@@ -182,6 +183,7 @@ static func ensure() -> void:
 	for k: String in GameData.SHAPES:
 		_act(shape_action(k), [shape_keycode(i)])
 		i += 1
+	_act("blades", [KEY_R]) # the selected shooters take their blades or their bows (owner note 22)
 	_act("run", [KEY_F12]) # phase E Task 8: toggles run / walk of the selected regiments; keyboard only until phase 11
 	_act("ability", [KEY_G], [JOY_BUTTON_A]) # the war cry; Space moved to show_range (owner, 2026-11-16)
 	_act("ability_2", [KEY_H]) # the second hero ability; keyboard only until phase 11 (phase D2 fix round)

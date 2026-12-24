@@ -21,6 +21,7 @@ static func knobs(sim: BattleSim, side: int) -> Dictionary:
 ## Field battle without waves: _field (line, shoot first, good ground). A wave battle: every group charges. Siege: see
 ## _defend and _attack. Heroes are not steered; they keep the default behaviour.
 static func think(sim: BattleSim, side: int) -> void:
+	_blades(sim, side)
 	if sim.kind != "siege":
 		if sim.morale_on:
 			_field(sim, side)
@@ -30,6 +31,36 @@ static func think(sim: BattleSim, side: int) -> void:
 		_defend(sim, side)
 	else:
 		_attack(sim, side)
+
+
+## Bow or blade for each regiment of shooters on the ground (GameData.BLADES_CLOSE, BLADES_FAR).
+static func _blades(sim: BattleSim, side: int) -> void:
+	var bands := { } # band to {ids, shots, close, blades}
+	for u in sim.units:
+		if u.side == side and not u.dead and not u.routed and not u.on_wall and BattleSim.has_blade(u):
+			var b: Dictionary = bands.get_or_add(u.band, { ids = [] as Array[int], shots = false, close = 0, blades = false, sum = Vector2.ZERO })
+			b.ids.append(u.id)
+			b.shots = b.shots or u.ammo != 0
+			b.close += 1 if u.ranged and u.brawl else 0
+			b.blades = not u.ranged
+			b.sum += u.pos
+	for k: int in bands:
+		var b: Dictionary = bands[k]
+		if not b.blades:
+			if not b.shots or b.close >= b.ids.size() * GameData.BLADES_CLOSE:
+				sim.set_blades(side, b.ids, true)
+		elif b.shots:
+			var foe := _nearest_foe(sim, side, b.sum / b.ids.size())
+			if foe == null or foe.pos.distance_to(b.sum / b.ids.size()) > GameData.BLADES_FAR:
+				sim.set_blades(side, b.ids, false)
+
+
+static func _nearest_foe(sim: BattleSim, side: int, p: Vector2) -> SimUnit:
+	var best: SimUnit = null
+	for u in sim.units:
+		if u.side != side and not u.dead and not u.routed and not u.structure and (best == null or p.distance_squared_to(u.pos) < p.distance_squared_to(best.pos)):
+			best = u
+	return best
 
 
 ## Behind walls the defenders never charge out. The computer leaves its wall posts alone; every ground group follows its post

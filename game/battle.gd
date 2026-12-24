@@ -364,7 +364,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
 		run_order(&"hold", e is InputEventJoypadButton) # F1 holds at the pointer, the pad's R1 at the crosshair
-	var actions: Array[StringName] = [&"follow", &"charge", &"halt", &"run"]
+	var actions: Array[StringName] = [&"follow", &"charge", &"halt", &"run", &"blades"]
 	for k: String in GameData.SHAPES:
 		actions.append(Controls.shape_action(k))
 	actions.append(&"ability")
@@ -410,6 +410,12 @@ func run_order(action: StringName, at_centre := false) -> void:
 			if not deploying and not bs.is_empty():
 				sim.set_run(human, selection, not sim.sides[human].bands[sim.units[bs[0][0]].band].run)
 				audio.order_given("run")
+		&"blades": # all the selected shooters change as the first one does
+			var on := blades_of(selection)
+			if on >= 0:
+				sim.set_blades(human, selection, on == 0)
+				audio.order_given("run")
+				_slow_tick()
 		&"ability":
 			if not deploying and sim.use_ability(human):
 				audio.order_given("ability")
@@ -424,6 +430,15 @@ func run_order(action: StringName, at_centre := false) -> void:
 			for k: String in GameData.SHAPES:
 				if action == Controls.shape_action(k):
 					set_shape(k)
+
+
+## -1 with no shooter among `ids`, else 0 if the first one has his bow in hand, 1 his blade.
+func blades_of(ids: Array[int]) -> int:
+	for id in ids:
+		var u := sim.units[id]
+		if not u.dead and BattleSim.has_blade(u):
+			return 0 if u.ranged else 1
+	return -1
 
 
 ## A regiment card of the command bar: a click selects that regiment, Shift adds it.

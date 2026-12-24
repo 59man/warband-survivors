@@ -14,6 +14,7 @@ var dmg: float
 var reach: float
 var min_reach := 0.0 # ranged units: a foe inside this (plus its radius) is hit as melee for melee_dmg (BattleSim.hits_melee)
 var melee_dmg := 0.0
+var bow := { } # a shooter with his blade drawn by order (BattleSim.set_blades): what he is with the bow; { } while he shoots
 var attack_time: float
 var speed: float
 var radius: float

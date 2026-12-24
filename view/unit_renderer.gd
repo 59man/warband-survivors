@@ -189,7 +189,7 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 				s.cur_pos = u.pos.lerp(u.ride_to, k)
 				s.climb_y = lerpf(_height(u.pos, u.on_wall), _height(u.ride_to, not u.on_wall), k)
 		s.seen = _stamp
-		if s.side_arm and u.brawl and u.ranged:
+		if s.side_arm and ((u.brawl and u.ranged) or not u.bow.is_empty()):
 			s.close = _clock + 0.5
 		if u.dead and s.dying < 0.0 and not held.has(u.id): # held: a missile in flight still kills it (BattleView)
 			_start_dying(s)

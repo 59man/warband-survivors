@@ -2712,6 +2712,12 @@ const FLANK_FILES := 3 # flank units stand this many files deep before starting 
 const FORMATION_TURN := 0.8 # share of the way the follow formation turns to the threat per 0.2 s
 const SLOT_TOLERANCE := 0.3 # a unit this close to its slot is there
 const SHOOTER_MELEE_REACH := 1.5 # m: a shooter who fights a foe inside his min_reach steps up to him this near (BattleSim._close_foe)
+## Bow or blade (owner note 22, BattleSim.set_blades): a shooter's regiment ordered to its blades fights as melee men with melee_dmg every
+## BLADE_TIME seconds, about half a Recruit's blows for an Archer. The computer draws them when a regiment has no shot left or half
+## its men fight hand to hand (BLADES_CLOSE), and takes the bows again with no foe within BLADES_FAR metres.
+const BLADE_TIME := 1.0
+const BLADES_CLOSE := 0.5
+const BLADES_FAR := 20.0
 const MELEE_ENGAGE_R := 6.0 # m: a melee man of a line or loose regiment leaves his slot to fight a foe this near it (Total War style). 3.5 until the owner's note of 2026-12-23: 58 to 86 % of a regiment fought, now over 90 %; at 9 the blocks walk through each other
 const GIANT_ENGAGE_R := 9.0 # the same for a giant (radius GIANT_R or more): one body has a short front, so the far files need a longer way round it (40 Halberdiers: 15 % struck, now most)
 const GIANT_R := 1.0

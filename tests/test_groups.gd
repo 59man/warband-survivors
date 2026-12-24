@@ -114,3 +114,60 @@ func test_the_captains_portrait_selects_him_and_brings_the_camera() -> void:
 	click.shift_pressed = true
 	face.gui_input.emit(click)
 	T.eq(b.selection.size(), n + 1, "Shift adds him")
+
+
+## Owner note 22: bow or blade by key and plate, only for shooters, with a mark on the card.
+func test_shooters_change_between_bow_and_blade() -> void:
+	var b := start({ recruit = 10, archer = 20 })
+	b.select_units(b.sim.group_ids(0, "inf"))
+	b.hud.refresh_bar()
+	T.eq(b.blades_of(b.selection), -1, "no shooter selected")
+	var ids: Array[int] = b.sim.group_ids(0, "rng")
+	b.select_units(ids)
+	b.hud.refresh_bar()
+	T.ok(b.hud.bar.plate(&"blades").visible, "the plate shows for shooters")
+	var u: SimUnit = b.sim.units[ids[0]]
+	var was := [u.dmg, u.reach, u.min_reach, u.attack_time]
+	press(KEY_R)
+	T.ok(ids.all(func(id: int) -> bool: return not b.sim.units[id].ranged), "R draws the blades of the regiment")
+	T.eq([u.dmg, u.reach, u.attack_time], [u.melee_dmg, GameData.SHOOTER_MELEE_REACH, GameData.BLADE_TIME], "a melee man")
+	b.hud.refresh_bar()
+	T.eq(b.hud.bar.plate(&"blades").kind, "bow", "the plate offers the bow")
+	var card: Dictionary = b.hud.cards().filter(func(c: Dictionary) -> bool: return c.key == "archer")[0]
+	T.ok("sword" in card.marks, "a mark on the card")
+	b.hud.bar.plate(&"blades").pressed.emit()
+	T.eq([u.dmg, u.reach, u.min_reach, u.attack_time], was, "the bow again, as before")
+	T.ok(u.ranged, "and he shoots")
+	b.select_units(b.sim.group_ids(0, "inf"))
+	b.hud.refresh_bar()
+	T.ok(not b.hud.bar.plate(&"blades").visible, "gone without shooters")
+
+
+func test_blades_close_in_and_the_computer_draws_them() -> void:
+	var b := start({ archer = 20 })
+	var s: BattleSim = b.sim
+	var ids: Array[int] = s.group_ids(0, "rng")
+	for id in ids:
+		s.units[id].ammo = 0
+	SideAI._blades(s, 0)
+	T.ok(not s.units[ids[0]].ranged, "no shot left: the computer draws the blades")
+	s.order_units(0, ids, BattleSim.Order.CHARGE)
+	var foe := SideAI._nearest_foe(s, 0, s.units[ids[0]].pos)
+	var far := foe.pos.distance_to(s.units[ids[0]].pos)
+	var melee := 0
+	for i in 30 * 60:
+		s.step()
+		for e in s.events:
+			if e.kind == "hit" and e.attacker in ids:
+				T.ok(not e.ranged, "never a shot") if e.ranged else null
+				melee += 1
+		if melee > 20:
+			break
+	T.ok(melee > 20, "they close from %.0f m and strike: %d blows" % [far, melee])
+	for id in ids:
+		s.units[id].ammo = 5
+	for u in s.units:
+		if u.side != 0:
+			u.dead = true
+	SideAI._blades(s, 0)
+	T.ok(s.units.filter(func(u: SimUnit) -> bool: return u.id in ids and not u.dead and not u.routed).all(func(u: SimUnit) -> bool: return u.ranged), "shots and no foe near: the bows again")

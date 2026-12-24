@@ -185,6 +185,7 @@ func refresh_bar() -> void:
 		-1.0 if s.hero == null or s.hero.dead else _battle.sim.ability_wait(h, 1),
 		_ability(h, 1),
 	)
+	bar.set_blades(_battle.blades_of(_battle.selection))
 
 
 ## Ability `k` of side `h`'s Captain (a GameData.ABILITIES block; empty with no Captain or no such ability). The side's
@@ -285,6 +286,8 @@ func _order_marks(bd: Dictionary) -> Array[String]:
 		out.append("shape_" + bd.shape)
 	if bd.run and bd.order == BattleSim.Order.HOLD:
 		out.append("march")
+	if bd.men.any(func(u: SimUnit) -> bool: return not u.bow.is_empty()): # shooters told to use their blades
+		out.append("sword")
 	return out
 
 
@@ -984,6 +987,7 @@ static func help_tables() -> Array[Dictionary]:
 					"%s · right click on the ground" % k.call(&"hold"),
 					[&"hold"], "hold", "Go and hold", ["right"]],
 				["Run there", "right click twice quickly · %s walks or runs" % k.call(&"run"), [&"run"], "boots", "Run there", ["right_twice"]],
+				["Bows or blades", "%s · the plate beside the orders (shooters selected)" % k.call(&"blades"), [&"blades"], "sword", "Bow or blade", [k.call(&"blades")]],
 				["Keep the formation", "Alt + right click (the regiments keep their places to each other and move together)", [], "shape_line", "Keep formation", ["Alt", "right"]],
 				["Add a waypoint", "Shift + right click (the selection walks the points in order, a line on the ground shows them)", [], "banner", "Waypoint", ["Shift", "right"]],
 				["Walk a drawn route", "Ctrl + right drag (the line you draw; Alt too keeps the formation)", [], "march", "Draw a route", ["Ctrl", "right_drag"]],
@@ -1212,6 +1216,7 @@ static func _field_help() -> String:
 		shooter.melee_dmg / shooter.dmg,
 	]
 	t += "the sides count, no charge); farther off it shoots as usual.\n"
+	t += "Shooters with their blades ordered (%s) fight as weak infantry: a blow every %.1f s, no shots, until you order the bows again.\n" % [UiTheme.key_name(&"blades"), GameData.BLADE_TIME]
 	var m: Dictionary = GameData.MORALE
 	t += "MORALE: each regiment has one morale (the Captain has none and never routs). It falls as the regiment loses men, when its men are\n"
 	t += "hit from the side or behind, when a charge lands on it, when %d or more foes stand round its men and outnumber their friends %s to 1,\n" % [

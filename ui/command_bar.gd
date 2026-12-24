@@ -165,6 +165,7 @@ func _init() -> void:
 		[&"follow", "follow", "Follow the hero", ""],
 		[&"charge", "charge", "Charge", ""],
 		[&"halt", "halt", "Halt where they stand", ""],
+		[&"blades", "sword", "Blades or bows for the selected shooters", ""],
 		[], # a gap: the shapes and the war cry each stand in their own group
 	]
 	for k: String in GameData.SHAPES:
@@ -390,7 +391,7 @@ static func panel_rows(d: Dictionary) -> Array:
 		if edge != 0:
 			now.append(["up" if edge > 0 else "down", "wins" if edge > 0 else "loses", UnitCard.GOOD if edge > 0 else UnitCard.RED])
 	for m: String in d.get("marks", []):
-		now.append([m, String(GameData.SHAPES[m.trim_prefix("shape_")].name).to_lower() if m.begins_with("shape_") else { hold = "holds", charge = "charges", follow = "follows", march = "runs" }[m], pen])
+		now.append([m, String(GameData.SHAPES[m.trim_prefix("shape_")].name).to_lower() if m.begins_with("shape_") else { hold = "holds", charge = "charges", follow = "follows", march = "runs", sword = "blades" }[m], pen])
 	if not now.is_empty():
 		rows.append(now)
 	var key: String = d.get("key", "")
@@ -430,7 +431,7 @@ static func marks_text(d: Dictionary) -> String:
 		if m.begins_with("shape_"):
 			out.append(String(GameData.SHAPES[m.trim_prefix("shape_")].name).to_lower())
 		else:
-			out.append({ hold = "holds its place", charge = "charges", follow = "follows the hero", march = "runs" }[m])
+			out.append({ hold = "holds its place", charge = "charges", follow = "follows the hero", march = "runs", sword = "blades drawn" }[m])
 	if out.is_empty():
 		return ""
 	var text := "; ".join(out)
@@ -449,6 +450,8 @@ func set_orders(
 ) -> void:
 	for c in _plate_row.get_children(): # the gaps too: in deployment the formation plates stand as one group
 		# set once: a plate hidden and shown again on every tick never gets to show its tooltip
+		if c == _plates[&"blades"]: # set_blades
+			continue
 		c.visible = not deploying or c == _plate_pad or (c is Plate and c.kind.begins_with("shape_"))
 	if ability2.is_empty():
 		_plates[&"ability_2"].visible = false
@@ -468,6 +471,17 @@ func set_orders(
 			p.queue_redraw()
 	_set_ability(_plates[&"ability"], &"ability", ability, cry)
 	_set_ability(_plates[&"ability_2"], &"ability_2", ability2, cry2)
+
+
+## The bow or blade plate: only while shooters are selected (`now` 0 bows, 1 blades in hand, -1 none), its picture what a press gives.
+func set_blades(now: int) -> void:
+	var p: Plate = _plates[&"blades"]
+	p.visible = now >= 0
+	p.disabled = now < 0
+	var kind := "bow" if now == 1 else "sword"
+	if p.kind != kind:
+		p.kind = kind
+		p.queue_redraw()
 
 
 ## The look and wait bar of one ability plate: its block's icon, name and key in the tooltip, and `cry` seconds left.

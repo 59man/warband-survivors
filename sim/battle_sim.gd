@@ -423,6 +423,8 @@ func step() -> void:
 func _scale_dmg(u: SimUnit, f: float) -> void:
 	u.dmg *= f
 	u.melee_dmg *= f
+	if not u.bow.is_empty():
+		u.bow.dmg *= f
 	if not u.splash.is_empty():
 		u.splash = u.splash.duplicate() # the data's block is shared: never scale it in place
 		u.splash.dmg = float(u.splash.dmg) * f
@@ -870,6 +872,40 @@ func _class_ids(side: int, gs: Array, with_wall: bool) -> Array[int]:
 func set_run(side: int, ids: Array[int], on: bool) -> void:
 	for id in _own_ids(side, ids):
 		sides[side].bands[units[id].band].run = on
+
+
+## True if `u` can change between bow and blade (set_blades): a shooter on foot or mounted, no mage, engine or hero.
+static func has_blade(u: SimUnit) -> bool:
+	return (u.ranged or not u.bow.is_empty()) and u.melee_dmg > 0.0 and u.band >= 0 and not u.mage and not u.engine and u.cls != "hero"
+
+
+## Bow or blade for the whole bands of `ids` (owner note 22): with blades a shooter is a melee man in everything (he closes in on
+## an attack order, keeps ranks, meets a charge) until he is told to take the bow again. A band of other troops does nothing.
+func set_blades(side: int, ids: Array[int], on: bool) -> void:
+	for id in _own_ids(side, ids):
+		var u := units[id]
+		if not has_blade(u) or on != u.bow.is_empty():
+			continue
+		if on:
+			u.bow = { dmg = u.dmg, reach = u.reach, min_reach = u.min_reach, attack_time = u.attack_time, kite = u.kite }
+			u.dmg = u.melee_dmg
+			u.reach = GameData.SHOOTER_MELEE_REACH
+			u.min_reach = 0.0
+			u.attack_time = GameData.BLADE_TIME
+			u.kite = 0.0
+		else:
+			u.dmg = u.bow.dmg
+			u.reach = u.bow.reach
+			u.min_reach = u.bow.min_reach
+			u.attack_time = u.bow.attack_time
+			u.kite = u.bow.kite
+			u.bow = { }
+		u.ranged = not on
+		u.brawl = false
+		u.target = null
+		u.cooldown = minf(u.cooldown, u.attack_time)
+		_set_mods(u)
+		_orders_dirty = true
 
 
 ## The whole bands of `ids` (filtered as in order_units) each hold where they stand, in a line: each forms up afresh round
@@ -2016,7 +2052,7 @@ func _set_mods(u: SimUnit) -> void:
 		sp *= GameData.SHAPES[u.shape].get("speed", 1.0)
 	_speed[u.id] = sp * u.fx_speed
 	_reach[u.id] = u.reach * (m.get("range", 1.0) if u.ranged else 1.0) * u.fx_reach
-	if u.ammo == 0: # out of arrows: only the blow of a man at min_reach is left (PLAY-07)
+	if u.ammo == 0 and u.ranged: # out of arrows: only the blow of a man at min_reach is left (PLAY-07)
 		_reach[u.id] = u.min_reach
 
 
