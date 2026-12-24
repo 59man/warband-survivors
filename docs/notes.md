@@ -165,3 +165,5 @@ Added 2026-12-24 ("do every note, in order"):
 - [ ] **43. The archer's sword must be pinned to his belt, not to his leg** (owner, 2026-12-24). Looked up: one function, `side_arm` in `tools/blender/units.py`, hangs the
   short sword or axe of nearly every shooter at the hip point (.24, .02, .82), so it sits low against the thigh. Recommendation: hang it from the belt at the waist, in a scabbard or
   belt loop that touches the belt, leaning back, for every troop that uses this function; it stays with the body and does not swing with the leg. Done with 18 and the others.
+- [ ] **44. The War-Hound's spikes are not placed properly on its body: they float in the air** (owner, 2026-12-24). Recommendation: root every spike in the back it stands on, following the
+  height of the body or the war-coat at that place; check the Ghoul Hound's spine the same way, and every model with loose parts with `tools/blender/check_parts.py`. Done with the other model work (18, 42, 43).
