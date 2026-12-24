@@ -51,7 +51,7 @@ Added 2026-12-24 ("do every note, in order"):
   the gateway; there is no slot in the stone it was drawn up into, no groove at the sides that would guide it, its ends stop short of the
   walls, and the gateway is a square hole without an arch or a beam that would carry the wall above. Recommendation: an arched gateway of
   cut stones with depth, side grooves, and a heavy grille of wood and iron (several crossbars, thick points) whose lower end shows out of a slot
-  under the arch; the two wooden gate leaves stand open against the walls. Look at photographs of real castle gates first.
+  under the arch; the two wooden gate leaves stand open against the walls. Look at castle gates in fantasy paintings and other games first, no photographs.
 - [ ] **21. A proper tutorial for the battle and for the campaign:** how to move and so on. Looked up: today there are only eleven small first-time tip
   boxes (`ui/tips.gd`) and the help pages; both are read, nothing is practised. A real tutorial was put off as "later" in the design of 2026-11-16.
   Recommendation: two short playable lessons, started from the main menu and offered at the first start. Each step names one action, lights up
