@@ -85,9 +85,11 @@ func _ready() -> void:
 	for key in _buttons:
 		if key != "quit": # it stands on a post
 			_buttons[key].focus_entered.connect(_swing.bind(_buttons[key]))
+	_add_lessons_button() # after the loop: it is no sign and does not swing
 	_show_panel()
 	resized.connect(_fit)
 	_fit()
+	_first_start.call_deferred() # deferred: only then is this the current scene
 	var args := OS.get_cmdline_user_args()
 	var dev_campaign := Array(args).any(
 		func(a: String) -> bool:
@@ -121,6 +123,66 @@ func _unhandled_input(e: InputEvent) -> void:
 	if _slots.visible and e.is_action_pressed(&"ui_cancel", false):
 		_close_load()
 		get_viewport().set_input_as_handled()
+
+
+## The Lessons button stands in the top right corner of the window, over the street.
+func _add_lessons_button() -> void:
+	var b := UiTheme.button(
+		self,
+		"Lessons",
+		Vector2(170, 52),
+		"Learn the battle and the campaign by playing",
+	)
+	move_child(b, _panel.get_parent().get_index()) # under the parchment
+	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	b.offset_left = -186.0
+	b.offset_right = -16.0
+	b.offset_top = 16.0
+	b.offset_bottom = 68.0
+	b.pressed.connect(_open_lessons)
+	_buttons["lessons"] = b
+
+
+## The very first start asks whether to take a lesson (not on a dev run, nor in a test's own menu).
+func _first_start() -> void:
+	if (
+		get_tree().current_scene == self and OS.get_cmdline_user_args().is_empty()
+		and not Settings.tutorial_offered
+	):
+		offer_lessons()
+
+
+## The lessons on the parchment as a question; either answer and it is not asked again.
+func offer_lessons() -> void:
+	Settings.tutorial_offered = true
+	Settings.save_settings(settings_path)
+	_open_lessons("New here? Take a lesson", "Not now")
+
+
+func _open_lessons(heading := "Lessons", back_text := "Back") -> void:
+	_msg.text = ""
+	_clear_slots()
+	UiTheme.heading(_slots, heading).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for row: Array in [["battle", "A battle"], ["campaign", "A campaign"]]:
+		var b := UiTheme.button(_slots, row[1], BUTTON)
+		b.pressed.connect(
+			func() -> void:
+				change_scene(Tutorial.begin(row[0])),
+		)
+		_slot_buttons[row[0]] = b
+	var back := UiTheme.button(_slots, back_text, BUTTON)
+	back.pressed.connect(_close_load)
+	_slot_buttons["back"] = back
+	_slots.visible = true
+	_show_panel()
+	_slot_buttons.battle.grab_focus()
+
+
+func _clear_slots() -> void:
+	for ch in _slots.get_children():
+		_slots.remove_child(ch)
+		ch.queue_free()
+	_slot_buttons.clear()
 
 
 ## The street covers the window; in one narrower than 16:10 it leaves bars above and below instead of cutting signs off.
@@ -290,6 +352,10 @@ func _show_panel() -> void:
 	_street.modulate = Color(0.42, 0.42, 0.48) if _slots.visible else Color.WHITE
 	_main.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if _slots.visible else Control.FOCUS_BEHAVIOR_INHERITED
 	_main.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if _slots.visible else Control.MOUSE_BEHAVIOR_INHERITED
+	var lessons: Button = _buttons.get("lessons") # not on the street, so it is locked by itself
+	if lessons != null:
+		lessons.focus_behavior_recursive = _main.focus_behavior_recursive
+		lessons.mouse_behavior_recursive = _main.mouse_behavior_recursive
 
 
 func change_scene(path: String) -> void:
@@ -347,10 +413,7 @@ func _load(slot: String) -> void:
 
 func _open_load() -> void:
 	_msg.text = ""
-	for ch in _slots.get_children():
-		_slots.remove_child(ch)
-		ch.queue_free()
-	_slot_buttons.clear()
+	_clear_slots()
 	UiTheme.heading(_slots, "Load a campaign").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for e in SaveGame.slots(save_dir):
 		var b := UiTheme.button(

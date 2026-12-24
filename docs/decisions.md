@@ -1464,3 +1464,11 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
   camp has the building that hires them. Before, the Beasts never got a man back; nobody had decided that. The camp has the switch "Refill: on / off" of a town. The computer's Beasts do the same.
 - **The sign:** a regiment below full carries "+N" on its card in the town, the camp and the army panel: the men it gains next turn; a grey "+0" when none, the tooltip says why. Rule and sign read one
   plan (`Campaign.refill_plan`; `refill_forecast` counts with the gold the round will find), so the number shown is the number that comes, unless the gold is spent first.
+
+## The two lessons (owner note 21, 2026-12-24)
+
+- **Battle, 17 steps:** 60 spearmen, 40 archers and 30 riders against 120 skeleton swarm on a 200 x 130 field, no heroes. The foe waits until the step "Win".
+- **Campaign, 14 steps:** 2000 gold, an army of 120 spearmen, 60 archers and a ram, an empty village one turn away, a walled fort with 60 swarm one turn past it. The foe takes no turns.
+- The ram is there so the siege can be assaulted in the turn the army arrives; the last step says that without one you wait for ladders.
+- **Only "offered" is remembered** (`game/tutorial_offered`). A finished lesson needs no mark: nothing reads it.
+- The way in is a small oak button "Lessons" in the top right corner, not a new street sign: the menu pictures were being redrawn at the same time.

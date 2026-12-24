@@ -200,6 +200,7 @@ func start(setup: BattleSetup) -> void:
 		view.show_deploy_zone(sim.deploy_zone(human), sim.deploy_hole(human))
 		hud.deploy_done.connect(_deploy_done)
 		hud.show_deploy() # it shows the deploy tip beside Start
+	Tutorial.attach(self)
 
 
 func _process(delta: float) -> void:
@@ -1183,7 +1184,7 @@ func set_paused(on: bool) -> void:
 
 ## True while the battle is part of a campaign (it was started with return_scene set to the campaign).
 static func in_campaign() -> bool:
-	return return_scene != MENU_SCENE
+	return return_scene == CampaignScene.CAMPAIGN_SCENE
 
 
 ## Back to `return_scene` (the end of the battle flow), which is the menu again afterwards; a menu battle's setup and
@@ -1197,9 +1198,10 @@ func leave() -> void:
 	Engine.time_scale = 1.0
 	var scene := return_scene
 	return_scene = MENU_SCENE
-	if scene == MENU_SCENE:
+	if scene != CampaignScene.CAMPAIGN_SCENE:
 		last_setup = null
 		last_result = null
+		Tutorial.stop() # leaving the battle lesson ends it
 	if get_tree().current_scene == self:
 		get_tree().change_scene_to_file(scene)
 

@@ -3113,7 +3113,8 @@ func advance() -> Dictionary:
 			update_sight(state.current) # the faction opens its turn knowing what its armies and towns see
 			if f.controller == "human":
 				return { kind = "turn", faction = state.current }
-			CampaignAI.take_turn(self, state.current)
+			if f.controller != "idle": # the campaign lesson's foe (Tutorial) takes no turns
+				CampaignAI.take_turn(self, state.current)
 			end_turn()
 	return { } # unreachable, keeps the parser content
 

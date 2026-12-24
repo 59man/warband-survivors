@@ -56,7 +56,7 @@ const TIPS := {
 ## tip shows at a time: showing another replaces it. `parent` may be any node (a CanvasLayer for the battle HUD):
 ## when it is not a Control, the viewport size places the tip.
 static func show(parent: Node, key: String, near: Rect2) -> void:
-	if not Settings.tips:
+	if not Settings.tips or Tutorial.lesson != "": # a lesson says it all itself, and keeps nothing
 		return
 	if Settings.seen_tips.has(key):
 		return
@@ -117,6 +117,8 @@ static func _make_panel(key: String, data: Dictionary) -> PanelContainer:
 
 ## The player did what tip `key` tells: it is seen, and its box goes.
 static func done(parent: Node, key: String) -> void:
+	if Tutorial.lesson != "":
+		return
 	if not Settings.seen_tips.has(key):
 		Settings.seen_tips.append(key)
 		Settings.save_settings()

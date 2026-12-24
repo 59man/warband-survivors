@@ -150,6 +150,7 @@ func _ready() -> void:
 	_mark_clean()
 	if not _apply_waiting_result():
 		_advance()
+	Tutorial.attach(self)
 	if shot != "":
 		_shots.call_deferred(shot)
 
@@ -249,10 +250,10 @@ func _advance() -> void:
 	var moves: Array = current.take_moves() # the walks of the computer's turns: the map plays them back
 	match r.kind:
 		"turn":
-			SaveGame.save(current.state, "auto", save_dir)
+			_autosave()
 			_present_turn(r.faction, moves, false)
 		"battle":
-			SaveGame.save(current.state, "auto", save_dir) # a quit or a crash in the battle comes back to this panel
+			_autosave() # a quit or a crash in the battle comes back to this panel
 			_present_turn(int(r.get("faction", current.state.current)), moves, true)
 		"over":
 			show_map()
@@ -269,6 +270,12 @@ func _advance() -> void:
 		_:
 			show_map()
 			map.say("The campaign is over.")
+
+
+## The autosave; a lesson leaves no saves.
+func _autosave() -> void:
+	if Tutorial.lesson == "":
+		SaveGame.save(current.state, "auto", save_dir)
 
 
 ## Shows the turn for `faction`: with two or more people a "Pass to <faction>" plate goes up first, so one person never
@@ -989,6 +996,10 @@ func _refresh_menu() -> void:
 		"" if auto.is_empty() else " (" + describe(auto) + ")"
 	)
 	_menu_buttons.loadauto.disabled = auto.is_empty() or auto.error != ""
+	if Tutorial.lesson != "": # a lesson is neither saved nor swapped for a saved game
+		for key: String in _menu_buttons:
+			if key.begins_with("save") or key.begins_with("load"):
+				_menu_buttons[key].disabled = true
 
 
 ## Save asks first when the slot already holds a game.
@@ -1031,6 +1042,7 @@ func _load_from(slot: String) -> void:
 
 
 func _quit_to_menu() -> void:
+	Tutorial.stop()
 	current = null
 	_goto(MENU_SCENE)
 
