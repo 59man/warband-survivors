@@ -5,16 +5,29 @@ Commands, files and rules: `CLAUDE.md`. Where each document is: `docs/README.md`
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
 
-- **NOW (2026-12-24, evening):** all open notes are being built on the branch `town-screen` (worktree `.claude/worktrees/menu`), order and ticks in `docs/plans/notes-round.md`. Nothing of it is
-  merged to `main` yet, only plans and notes. No waiting for him on drafts; one push to GitHub when all is done, not before.
-- **Done on `town-screen`: notes 59 (towns) and 60 (check of every Blender asset).** New town pictures in `docs/refs/`. Blender draws on the graphics card (`hip-runtime-amd`); long runs can crash, see `docs/tools.md`.
-- **Also merged into `town-screen`:** the menu pictures and the gate (20, 32) and the two lessons (21; a lesson box that covers a panel's edge is still being corrected on `notes-tutorial`).
-- **Agents at work, each in its own worktree:** `siege` (12c, F, 27, O; branch `notes-siege`), `endings` (31; `notes-endings`), `tutorial` (the box). Only Claude agents in this round. Then note 29 (after the siege
-  balance), one full self-check, the merge to `main`, one push. `CLAUDE.md` still names `buildings.py` (deleted) and `menu.py -- street` (now `-- <humans|dead|beasts|cult>`): correct it with the merge.
-- **Then the siege balance (12c, F, 27, O):** `GATE_HP_SCALE` is 2.75; both main targets are met without ladders. Still to measure in the frozen worktree `.claude/worktrees/measure`: assault with 4 ladders, 1 ram,
-  2 Mangonels (`tests/siege_balance.gd -- --gate-scale=2.75`). After that the stored hashes in `tests/test_classes.gd` and `tests/test_morale.gd`, and the calculated sieges. Remove that worktree at the end.
-- **Not run since notes 35 to 39:** the full self-check. The code map and decisions are complete up to note 33 (`adf9968` on `town-screen`); 25, F, 27 and O come with the `siege` agent.
-- **New from him while he played `main` (2026-12-24), not begun, all in the plan:** 61 (skill `map-check`, wide roads), 62 (Ctrl + A), 63 (portrait brings the camera), 64 (Clear in the quick battle), 65 (charge damage: ask him), 66 (in a melee the whole regiment fights: idle men of a line come up, formations break out when they attack; his picture is in `docs/refs`), 67 (every man's place shown under the right button), 68 (height map and slopes: design first). 62, 63 and 67 after `tutorial` and `endings` are merged, 66 after `siege`: the same files.
+- **STOPPED by him on 2026-12-24, 17:02 ("continue in the next session").** No agent and no job runs. Nothing of the round is merged to `main` yet, only plans, notes and reference pictures. All unfinished work is
+  committed on its own branch. Order and ticks: `docs/plans/notes-round.md`; what each note asks: `docs/notes.md`. No waiting for him on drafts; one push to GitHub when all is done, not before. Only Claude agents in this round.
+
+| Branch (worktree in `.claude/worktrees/`) | Holds | State |
+|---|---|---|
+| `town-screen` (`menu`) `96c4a08` | the round so far: towns, asset check, menu pictures, first lessons, animation page | good; everything is merged into it |
+| `notes-tutorial` (`tutorial`) `a30ed3f` | note 21 complete: box beside the panels, camera left alone, "Try again" after a loss | ready to merge; tests of the agent passed (tutorial 9, battle_scene 105, campaign_flow 19), its last pictures not looked at by the main session |
+| `notes-mapcheck` (`models`) `c637d55` | note 61, first part: double roads gone, armies take the cheapest way, `tests/map_check.gd` | ready to merge; 21 map and campaign test files passed before the last formatting, after it only `map_check` (0 faults on 120 maps) |
+| `notes-siege` (`siege`) `4b6193d` | 12c, F, 27, O | balance not right yet, see below |
+| `notes-endings` (`endings`) `77c21db` | note 31: eight pictures done (`5f14c22`), end screen, banner and cheer begun | half way, scripts parse, nothing tested; open: hook the screen into the end of a campaign, the 3 s ending on the battlefield, two music tracks, tests, pictures of the screens |
+
+- **Next steps, in this order:** (1) merge `notes-tutorial` and `notes-mapcheck` into `town-screen`, `--import`, their tests; (2) go on with `endings` and `siege` (new agents: the old ones are gone; the rules for a brief are in
+  `build/handoff/brief.md`, not in git); (3) rest of note 61: the skill `map-check` with the list of his corrections, and the battle map part; (4) notes 62, 63, 64, 67; (5) 66 after `siege`; (6) 29 after the siege balance;
+  (7) 65, 68 and 69 need his answers first; (8) one full self-check, merge to `main`, one push, finished worktrees and built notes deleted.
+- **Questions waiting for him:** 65, what "charge attack bonus damage" means: show the real number (recommended), make it stronger, or show it in the battle. 68, slopes: only the look, or the rules too (recommended: both, the look
+  first). 69: he chooses from a list of new units that is still to be written.
+- **Siege balance, where it stands:** `GATE_HP_SCALE` 2.75, `LADDER_PUSH_WORK` 13 (committed). Since the computer attacks several sides (`fronts`), old measurements do not count. With 4 ladders there is a sharp edge: at 13
+  no besieger stays on the wall in the first 2 minutes, at 15 and more they pour over; at 14 the defender lost 5 of 5 (target: wins 3 of 5), and with 2 ladders 4 of 4. A number on such an edge is a poor rule: look for a softer one. Not measured with 13 to the end:
+  `build/siege_measure.sh` in the worktree runs the whole queue (slow, 4 at once). Then the stored hashes in `tests/test_classes.gd` and `tests/test_morale.gd`, and the calculated sieges (O).
+- **Not run since notes 35 to 39:** the full self-check. The balance of a campaign was not measured after the better ways of note 61.
+- With the merge to `main`: `CLAUDE.md` still names `buildings.py` (deleted) and `menu.py -- street` (now `-- <humans|dead|beasts|cult>`). `docs/tools.md` says how to go on when Blender crashes on the graphics card.
+- **Worktrees to remove at the end:** `menupics` (merged), `measure` (frozen copy for the old siege measurements, no longer needed), then the others once merged. His `image.png` in the project folder is saved as
+  `docs/refs/2026-12-24_ranks_stand_idle_in_melee.jpg`; the file itself is his.
 
 ## Small things still open
 
