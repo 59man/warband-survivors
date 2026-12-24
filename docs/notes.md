@@ -167,3 +167,7 @@ Added 2026-12-24 ("do every note, in order"):
   belt loop that touches the belt, leaning back, for every troop that uses this function; it stays with the body and does not swing with the leg. Done with 18 and the others.
 - [ ] **44. The War-Hound's spikes are not placed properly on its body: they float in the air** (owner, 2026-12-24). Recommendation: root every spike in the back it stands on, following the
   height of the body or the war-coat at that place; check the Ghoul Hound's spine the same way, and every model with loose parts with `tools/blender/check_parts.py`. Done with the other model work (18, 42, 43).
+- [ ] **45. The Ghouls (the Dead's swarm) must hold their axe properly; now it looks as if it slips out of the hand** (owner, 2026-12-24). Looked up: `ghoul(m)` in `tools/blender/units.py`
+  stands a thin upright hatchet on a small box of a hand, while all three claws point forward past the haft instead of closing round it, and the strike clip is `claw`, made for an
+  empty hand. Recommendation: a closed fist round the haft, thumb and claws wrapped over it, the haft thicker and gripped above its end, the axe following the forearm; the left hand keeps its open
+  claws. The strike becomes a chop with that axe. Done with 18, 42, 43.
