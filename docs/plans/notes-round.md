@@ -48,6 +48,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 26. One bridge for each road crossing, along the road, bank to bank.
 - [x] 28. The Beasts refill in camp; a sign on each card with the men it gets next turn.
 - [x] 30. Raiding reach 5 cells with its own number, the area shown on the map, nearest town counts.
+- [ ] 61. A skill `map-check` for the faults of the campaign map and the battle map, with a command that counts them over many maps; first fault: roads several cells wide.
 
 ## Part 4: pictures
 
