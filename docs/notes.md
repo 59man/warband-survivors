@@ -181,3 +181,5 @@ Added 2026-12-24 ("do every note, in order"):
   `tools/blender/units.py` gives him horns that curl 0.4 m out and forward, into the path of the throwing arm. Recommendation: horns rooted in the skull that sweep straight back; check the whole throw frame by frame.
 - [ ] **49. The Ranger has a strange block sticking out of his neck: look at it and change it** (owner, 2026-12-24). Looked up: it is meant as a scarf over the mouth, a four-sided wedge that
   juts forward from the throat (`ranger(m)` in `tools/blender/units.py`). Recommendation: a scarf wound close round the neck.
+- [ ] **50. The soldiers at the ram hold a part that is not connected to the ram** (owner, 2026-12-24). Looked up: the push bar behind the ram hangs 0.3 m above the frame, on the Humans' Ram and
+  the Cult's Martyr Ram alike (`ram(m)`, `martyr_ram(m)` in `tools/blender/units.py`). Recommendation: two braced uprights that join the bar to the skids.
