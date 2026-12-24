@@ -26,7 +26,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 17. Click on the Captain's portrait selects him, double click brings the camera.
 - [x] 42, 43, 46. The Zealot's axe, the side arms on the belt.
 - [x] 18, 19, 24, 40, 41, 45. The weapon as a part of its own, both hands on it, quivers and bolt cases reached properly.
-- [ ] 33, 34. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
+- [x] 33, 34. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
 - [x] 44. The War-Hound's spikes on its body, not in the air.
 - [x] 47. The Sky Reader: one pair of antlers, rooted in his head.
 - [x] 48. The Rock Thrower's horns out of the way of his stone.
@@ -45,9 +45,9 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 
 ## Part 3: the campaign
 
-- [ ] 26. One bridge for each road crossing, along the road, bank to bank.
-- [ ] 28. The Beasts refill in camp; a sign on each card with the men it gets next turn.
-- [ ] 30. Raiding reach 5 cells with its own number, the area shown on the map, nearest town counts.
+- [x] 26. One bridge for each road crossing, along the road, bank to bank.
+- [x] 28. The Beasts refill in camp; a sign on each card with the men it gets next turn.
+- [x] 30. Raiding reach 5 cells with its own number, the area shown on the map, nearest town counts.
 
 ## Part 4: pictures
 
