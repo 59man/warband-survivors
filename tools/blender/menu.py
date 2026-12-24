@@ -1,4 +1,4 @@
-"""Pictures of the main menu and the oak buttons (owner note 13, plan docs/plans/menu-and-buttons.md).
+"""Pictures of the main menu and the oak buttons (owner note 13).
 
 blender -b -P tools/blender/menu.py -- street [--percent 100] [--samples 64] [--only new,quick]
     assets/ui/menu/street.png   the street without signs and flames, 2560 x 1440

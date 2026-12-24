@@ -1,43 +1,29 @@
-# Owner notes, 2026-12-23 (midday)
+# Open owner notes
 
-One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/decisions.md`, owner task 47). Open: note 12.
+What the owner asked for and is not built yet, in his numbering (notes of 2026-12-23 and 2026-12-24). A new note gets the next number (40), with
+what was looked up about it. When a note is built, its entry and its picture in `docs/refs/` are deleted and its numbers go to `docs/decisions.md`; the notes built
+so far are in git: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 
-- [x] **1. Men break ranks more in a melee**, so that most of a regiment attacks. Picture:
-  `docs/refs/owner/2026-12-23_halberdiers_stand_while_giant_fights.png`: a Horned Colossus fights the end of a Halberdier
-  regiment, two or three men strike back, the other thirty stand in their ranks.
-- [x] **2. More and finer battle sounds**, not only clashing: a sword's swing, a club's smash, a bow's shot and so on, and they
-  follow the animation (the sound comes with the stroke that is seen).
-- [x] **3. Shooters change to a hand weapon in a melee**: the animation, and a small sword, axe or knife in the hand.
-- [x] **4. Icons in the small panel over a regiment's card**, instead of only words. Picture:
-  `docs/refs/owner/2026-12-23_card_panel_words_to_icons.png` ("41 of 60 men, morale 40%; Fighting, winning; wavering; charges;
-  Steadfast on 25: +2 armour, x0.5 morale lost").
-- [x] **5. Nobody can tell what a Horned Colossus counts as** (cavalry? a beast?), so nobody knows which bonuses apply to it.
-- [x] **6. A selection takes whole regiments.** A box over a part of a regiment selected only the men inside it; it should
-  select all of them. Picture: `docs/refs/owner/2026-12-23_box_selects_part_of_a_regiment.png`.
-- [x] **7. Forests, marshes and hills much bigger, and not circles any more:** more varied outlines. Look first at how Total War:
-  Warhammer lays out its battlefields. Picture: `docs/refs/owner/2026-12-23_small_round_woods.png`.
-- [x] **8. A cavalry charge breaks ranks and falls on the whole foe regiment.** In the picture the riders reach the end of a
-  crossbow line, two or three fight and the rest stand in their block. Picture:
-  `docs/refs/owner/2026-12-23_cavalry_charge_stays_in_ranks.png`.
-- [x] **9. Alt + right click in battle** (keep the formation): check whether it works.
-- [x] **10. A more detailed, clear campaign map:** "now it looks like few pixelated mess".
-- [x] **11. A menu in the settings to change the key bindings.**
+## His answers (2026-12-23, evening)
+
+- **Order of work:** small tasks 1 to 5, then the town screen, then the other notes.
+- **Town (12):** the town screen first; the siege town after it, with walls on several sides, dense streets and a main square (with the flag of note 25).
+  - Town screen: a painted, animated view with bigger details, over the whole screen; a click on a building opens its panel over the picture. Style like the street
+    of the main menu, not the ink drawings. What moves: fire, smoke and flags; people and animals; buildings going up behind scaffolding; weather and time of day.
+  - Each faction has its own town shape and its own buildings (the Beasts a war camp).
+- **Split by type (16):** remove the button, F11 and the help line.
+- **Tutorial (21):** two short lessons from the main menu, with the Lantern Holds, text only.
+- **Bow or blade (22):** key R, and a button beside the orders.
+- **End of a campaign (31):** a victory and a defeat scene of its own for each faction (eight scenes).
+- **Owner task 46 F, ladders:** more than two men on a ladder and faster climbing, and the defenders get something against it: they can push ladders off the wall. Needs
+  new balancing (with three or four men and no such defence the defender lost every siege).
+- **Owner task 46 O, a calculated battle:** the loser keeps 50 % of his men, not 75 % (`CampaignData.AUTO_ROUT_KEEP`).
+
+## Notes
+
 - [ ] **12. Redesign the town** (asked again; first noted 2026-12-22 in `phase-10-design.md` "4b", and on 2026-12-18 for the
   town screen's graphics in `phase-9-owner-answers.md`). Part 4b dressed the siege towns; the town itself was not redesigned.
   **Ask him the clarification questions first, before any plan** (owner, 2026-12-23).
-- [x] **13. New buttons and a new main menu:** "now it just bland standard rectangles"; look at Age of Empires II's menu of the early 2000s and
-  at similar games. References: `docs/refs/menus/`. Mockups first, the owner picks one, then the plan.
-  Picked 2026-12-23: menu A (street with hanging signs), buttons 2 (oak board). Plan: `docs/plans/menu-and-buttons.md`.
-  While it was built (evening): the picture must make sense as a place: through the town gate lies an open road, not more town.
-  Then: a sign's iron pole came out of a window and the houses had different heights; make the houses identical, and the road behind
-  the gate as wide as the gate. Pictures: `docs/refs/owner/2026-12-23_menu_pole_out_of_window.png`, `2026-12-23_menu_houses_differ.png`.
-- [x] **14. The panel beside a pointed-at regiment is one long line across the screen:** its items should stand in rows, one under the other. Picture:
-  `docs/refs/owner/2026-12-23_pointed_regiment_panel_too_wide.png`.
-- [x] **15. F1, F2 and F3 for the speed in a battle: taken back by the owner** the same evening. They are Hold, Follow me and Charge and stay so; the
-  speed keeps P (stop) and T (double).
-
-## Notes given while the small fixes were built (evening): only written down, built after
-
 - [ ] **16. Is the "Split by type" button in a battle still needed?** Looked up: it (and F11) only acts on a control group saved with Ctrl + number that
   holds several troop types, and puts each type into its own number. Since every regiment has its own card it is hardly needed.
   Recommendation: remove the button, the key and the help line.
@@ -52,7 +38,7 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
 - [ ] **19. The Flagellant does not move as with a flail.** Looked up: he plays the same `strike` as a swordsman, and the chain and spiked ball are one stiff
   piece with his arm. Recommendation: with note 18; a clip that whirls overhead and lashes down, and the ball on a joint of its own that lags
   behind the hand.
-- [ ] **20. The gate on the start screen (main menu) does not make sense.** Picture: `docs/refs/owner/2026-12-23_menu_gate_grille_makes_no_sense.png`, the raised
+- [ ] **20. The gate on the start screen (main menu) does not make sense.** Picture: `docs/refs/2026-12-23_menu_gate_grille_makes_no_sense.png`, the raised
   iron grille. Looked up (`gate()` in `tools/blender/menu.py`): it is one row of thin bars with a single crossbar, hung in the open middle of
   the gateway; there is no slot in the stone it was drawn up into, no groove at the sides that would guide it, its ends stop short of the
   walls, and the gateway is a square hole without an arch or a beam that would carry the wall above. Recommendation: an arched gateway of
@@ -88,7 +74,7 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   flagpole in its middle, in the defender's colour; while attackers hold it alone the defender's flag sinks and theirs rises over the 10 s, and
   the ring fills; when both sides stand in it, it flashes as contested. The flag also on the minimap, and seen from outside the wall.
   Belongs to the town redesign (note 12): plan the square and its flag together.
-- [ ] **26. The bridges on the campaign map are wrong.** Picture: `docs/refs/owner/2026-12-23_campaign_bridges_wrong.png`: three bridges side by side where one road crosses,
+- [ ] **26. The bridges on the campaign map are wrong.** Picture: `docs/refs/2026-12-23_campaign_bridges_wrong.png`: three bridges side by side where one road crosses,
   two of them lead nowhere, their ends are sunk in the banks, and none lies in line with the road. Looked up: where a road crosses a river, all
   river cells round that point (1.5 cells, sometimes 2.5) are marked as bridge so that an army gets over (`MapGrid._bridge_crossings`), and `MapView._add_bridge` draws one whole bridge for each such cell; it turns the bridge
   square to the river, not along the road, and lays it flat at the water's height, so rising banks swallow its ends; it is two plain boxes
@@ -125,7 +111,7 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   of 3, with a border on the ground round each town that can be raided. Two things to mind: the same number also serves the Cult's converts
   (`own_town_near`) and the supply of a besieger, so raiding needs a number of its own; and towns may lie only 5.5 cells apart, so the areas will
   overlap, and `foe_town_near` takes the first town of the list: it must take the nearest. The computer's Beasts use the same number. Change the help text with it.
-- [ ] **31. Proper animations for the victory and defeat screens, not these bland ones.** Picture: `docs/refs/owner/2026-12-23_defeat_screen_too_bland.png` (the end of a campaign: a red bar
+- [ ] **31. Proper animations for the victory and defeat screens, not these bland ones.** Picture: `docs/refs/2026-12-23_defeat_screen_too_bland.png` (the end of a campaign: a red bar
   "DEFEAT", one sentence, one button on a dark map). Looked up: three places show it, all plain panels that appear at once: the end of a campaign and the
   result of a battle on the campaign (`game/campaign_scene.gd`), and the end of a battle (`BattleHud.show_result`); only a sound differs. Recommendation: the end of a
   campaign as a full moving scene, victory: the player's banner is raised over a town, soldiers cheer, fires and sparks; defeat: the town burns, the
@@ -155,42 +141,3 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   ("Audit of all our clips"). Worst: crossbows are swung overhead, five lance riders use the lance as a sword, thrusts tear the arm off, walk and run limp.
   The five cheap ones are fixed (2026-12-23: lance riders, crossbow, limp, horse's face plate, horse's walk; the mounts that were modelled in mid-gallop too).
   Open: everything that needs the new weapon part (pole weapons, flail, two-handed weapons, javelin), climbing and the sling.
-
-- [x] **35. Shots: string, arrow, javelin, stone** (from the page of animations, `tools/anim_page.sh`; asked to be fixed at once). His words, item by item:
-  - `shoot`, 1 s: the archer does not use the string of his bow. `rider_shoot` (Centaur Bowman): the same.
-  - `crossbow`: the crossbow shows no string.
-  - `rider_throw` (Centaur Skirmisher): the javelin should leave the hand.
-  - `throw` (Ash Slinger): wrong; look up how a real sling is used.
-  - `engine_wind` (Mangonel): the stone still lies in the cup after the throw; it should be gone and then be loaded again.
-  Also asked: are these all the animations, or do the other factions have their own? All of them: every faction shares the same skeletons (`rig`).
-
-- [x] **36. The mages shoot arrows** (2026-12-24). Picture: `docs/refs/owner/2026-12-24_hexers_shoot_arrows.png`: Hexers of the Dead (`shooter`:
-  hood, staff with a glowing green head) stand in a line, and feathered arrows fly from them and stick in the ground.
-  Seen in the data, not fixed yet: the Hexer's block has `missile = "bolt"`, the crossbow's bolt, so it also gets the crossbow's sound (`loose`) and,
-  through `GameData.attack_clip_of`, the `crossbow` clip. It needs a shot of its own in `GameData.MISSILES` (a hex in the staff's green that does not
-  stick in the ground), with its own sound and a casting move. The real mages (`cls = "mage"`) have no `missile`. Fits with note 35.
-
-- [x] **37. Cavalry does not go where it is sent** (2026-12-24). Riders sometimes do not move to, or do not attack, the regiment they were
-  ordered at. He suspects the pathfinding, possibly for cavalry only. No picture; not reproduced yet, cause unknown.
-- [x] **38. Cavalry still stands in formation while it attacks** (2026-12-24; note 8 was closed too early). When riders attack, the formation should
-  break and all of them fight; now the regiment stands in its ranks and only one rider strikes. Known so far: since note 8 the ranks break only
-  once a rider in the ranks is in reach of the regiment the band was sent at (`burst` in `BattleSim._update`, used by `_brawl_target`). To check first:
-  attacks without such a target, attacks on another regiment than the one ordered, and attacks without a run-up.
-- [x] **39. Cavalry gets out of a melee more easily, to charge again** (2026-12-24). Riders should disengage without much trouble, ride off and attack again,
-  and the new charge should give its bonus damage. Today a charge counts again after a run of `GameData.CHARGE_RUN` (6 m) and `CHARGE_REST` (3 s)
-  without a hit; there is no rule of its own for disengaging. To check: what holds riders back when they are ordered out, and that the second charge does get its bonus.
-
-## The owner's answers to the open questions (2026-12-23, evening)
-
-- **Order of work:** small tasks 1 to 5, then the town screen, then the other notes.
-- **Town (12):** the town screen first; the siege town after it, with walls on several sides, dense streets and a main square (with the flag of note 25).
-  - Town screen: a painted, animated view with bigger details, over the whole screen; a click on a building opens its panel over the picture. Style like the street
-    of the main menu, not the ink drawings. What moves: fire, smoke and flags; people and animals; buildings going up behind scaffolding; weather and time of day.
-  - Each faction has its own town shape and its own buildings (the Beasts a war camp).
-- **Split by type (16):** remove the button, F11 and the help line.
-- **Tutorial (21):** two short lessons from the main menu, with the Lantern Holds, text only.
-- **Bow or blade (22):** key R, and a button beside the orders.
-- **End of a campaign (31):** a victory and a defeat scene of its own for each faction (eight scenes).
-- **Owner task 46 F, ladders:** more than two men on a ladder and faster climbing, and the defenders get something against it: they can push ladders off the wall. Needs
-  new balancing (with three or four men and no such defence the defender lost every siege).
-- **Owner task 46 O, a calculated battle:** the loser keeps 50 % of his men, not 75 % (`CampaignData.AUTO_ROUT_KEEP`).

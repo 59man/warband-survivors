@@ -206,7 +206,7 @@ const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the l
 const AUTO_RESOLVE_ODDS := 3.0 # only the scripted campaign bot (tests/scripted_campaign.gd) calculates at this ratio of squared (Lanchester) strengths or better (3 is about 1.7 x the troops); the panel offers Auto-resolve always
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
 # Phase 4 Task 3 (bows 50 to 90 m, half the fire rate): re-fitted on the 12 shards re-fought: siege rng 6 -> 48, wall 1.5 -> 0.15,
-# tower 25 -> 17, gate 0.25 -> 0.1; field rng 6 -> 12, loss 1.0 -> 0.8, rout keep 0.25 -> 0.15. See docs/plans/phase-4-notes.md Task 3.
+# tower 25 -> 17, gate 0.25 -> 0.1; field rng 6 -> 12, loss 1.0 -> 0.8, rout keep 0.25 -> 0.15.
 # Phase B: the gate, tower and wall weights were re-fitted on 80 setups (the 56 below plus 24 sieges with ladders and a hungry
 # defender), see docs/decisions.md "Auto-resolve (phase B)".
 # The class weights below were fitted to 56 fought battle setups (tests/auto_resolve_check.gd, docs/decisions.md
@@ -313,7 +313,7 @@ const QUICK_BUDGETS: Array[int] = [5000, 10000, 20000, 40000]
 const QUICK_BUDGET_DEFAULT := 20000
 const QUICK_LADDER_PRICE := 40
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
-# A siege (docs/plans/phase-b-siege-rework.md Task 3): the army stands on the city's node, rounds pass, the assault comes when it likes.
+# A siege: the army stands on the city's node, rounds pass, the assault comes when it likes.
 const FOOD := { "village": 4, "town": 6, "city": 8 } # rounds of food a city holds; a siege uses one per round, no siege refills one
 const STARVE_SHARE := 0.15 # at food 0 the garrison loses this share of each troop type per round (at least one man each)
 const SIEGE_ATTRITION := 0.03 # the besieger loses this share of each troop type per round (rounded: small groups lose none)

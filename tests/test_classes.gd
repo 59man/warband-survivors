@@ -2,7 +2,7 @@ extends RefCounted
 ## Phase 7 Task 1 (Rulings 3, 4): troop classes as data (GameData.CLASSES) and counters as lists (GameData.BEATS). The
 ## refactor changes nothing for today's troops: every preset's state hash after 600 steps equals the Task 0 value.
 
-## BattleSim.state_hash() after 600 steps of Presets.make(name, 1), taken before Task 1 (docs/plans/phase-7-notes.md "Task 0").
+## BattleSim.state_hash() after 600 steps of Presets.make(name, 1), taken before Task 1 of phase 7.
 ## Task 3 moved two of them on purpose (the Spearman's `vs cav 1.25` and `brace`: last_stand and mirror have cavalry meeting
 ## Spearmen inside 20 s; was last_stand 2598739633, mirror 1487702040); the others have no Spearman hit by then, or no Spearman.
 ## Task 14 gave towers hit points (Ruling 13): siege and defence moved only by the towers' hp in the hash (with the old hp

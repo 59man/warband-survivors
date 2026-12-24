@@ -1,5 +1,5 @@
 extends RefCounted
-## Phase D2 Task 9 (owner notes, docs/owner/user_task.md task 32): Space never moves the camera, a double click centres it,
+## Phase D2 Task 9 (owner notes): Space never moves the camera, a double click centres it,
 ## Alt keeps the formation, Shift queues waypoints, Ctrl + right drag draws a route, Ctrl + right click on a foe faces it,
 ## control groups start empty and Ctrl+N makes one. The order rules are tested on the sim, the keys on a Battle.
 

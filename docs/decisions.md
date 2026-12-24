@@ -101,7 +101,7 @@ The battles end before 30 s (the computer wins quickly), so each line covers 6 t
 
 Headless sim, `scripted_battle.gd --preset=field --seed=1 --size=S --profile`, before and after Task 2 (step_avg /
 step_max in ms): size 1 6.0 / 31 then 4.5 / 23; size 2 15.5 / 86 then 9.3 / 51; size 3 25.0 / 142 then 15.4 / 98.
-Task 2 kept results identical and could not reach its 5 ms goal (see `docs/plans/phase-1-notes.md`).
+Task 2 kept results identical and could not reach its 5 ms goal (see `git show 08fc173:docs/plans/phase-1-notes.md`).
 
 Pass rule: `avg_fps >= 60` and `low1_fps >= 50`. 1000 and 2000 pass; 3000 fails on its slow frames.
 **Ceiling `MAX_BATTLE_UNITS` = 2000. Default battle size = 1.0** (the largest size with 1500 x size <= 2000).
@@ -204,125 +204,9 @@ Findings for the owner (not changed):
   with unrelated code edits (the same seed gave walls_hold 4/5 and then 0/5 after a cosmetic change to the measuring
   script). `tests/siege_balance.gd` uses String keys. The presets and the tests still use StringName keys.
 
-## Gamepad deferred to phase 11 (2026-11-16)
-
-Owner, approving the gameplay phases: "ignore the gamepad and mark that that will be solved during the implementation
-of Steam Deck compatibility". New features are built for mouse and keyboard only; the pad bindings that exist keep
-working. Phase 11 adds a pad path for every control listed here.
-
-Mouse/keyboard-only controls added since:
-
-- Minimap left-drag pans the camera and a click on a regiment's banner selects that regiment (audit task 8, 2026-12-21):
-  mouse only; the pad has no minimap or banner cursor yet.
-- Campaign right click and hover path, phase 9 UI Task 2 (2026-12-17): the right button orders the selected army and the
-  path shown when the mouse rests over a place (`MapScreen.hover_at`) are mouse only; the pad's map controls stay as they
-  are, and a pad path (a cursor with an order button) is phase 11.
-- Options screen, phase 9 UI Task 1 (2026-12-17): dropdowns (Screen, Resolution, Monitor, Frame limit, Battle size), two
-  sliders (Interface size, 3D sharpness), check boxes and the Keep / Back bar are mouse and keyboard (Tab / arrows / Enter,
-  Esc = Back). They are ordinary focusable controls, so the pad's focus moves through them, but no pad path was designed
-  (a slider needs left / right, which the focus walk does not give it).
-- New Campaign screen rows, phase 8 Part 1 (2026-12-15): one row per faction (Person / Computer / Absent), the hero
-  type button on a person's row, and Difficulty are mouse buttons; the pad's focus moves through them as through any
-  menu button, but no dedicated pad path was designed.
-- Audit task 5 (2026-12-21): the Sound tab sliders, the help pages' Previous / Next page buttons, the Pause speed button and its
-  keys (P stops the clock, T toggles 2x speed; keyboard only), the order cues, the Leave / Quit / Save / Load / Auto-resolve
-  and army builder yes / no questions are mouse and keyboard. The questions' focus starts on No and the pad's focus walk
-  reaches them, but no dedicated pad path was designed. The new-campaign row <-> Hero focus fix covers arrow keys only.
-- Formation shapes, phase 3 Task 4 (2026-11-17): F5, F6 and F7 (line, shield wall, loose; one `shape_<key>` action per `GameData.SHAPES` key,
-  `Controls.shape_action`) set the shape of the selection, keyboard only. A pad path needs a shape picker (for example a radial
-  menu on a button) in phase 11.
-- Three more formation shapes, phase 4 Task 6 (2026-11-20): F8, F9 and F10 (hollow square, ring, wedge) and their three
-  command bar plates, keyboard and mouse only like the first three; the same phase 11 shape picker covers them.
-- Map clicks and the build confirm, phase 4 Task 1 (2026-11-19): (amended by phase 6 Task 1: left click on a place marches the selected army, right click deselects and never marches) (path drawn while the pointer is over a place); mouse only. The pad keeps A on a place (march) and B (deselect). One `ConfirmDialog` serves End turn, leave a siege and Build (it has pad focus and B already).
-- Raise an army, phase 4 Task 2 (2026-11-19): the town panel's "Raise an army" plate and the army picker beside the Army
-  heading (an OptionButton, shown with two or more own armies in the town) are mouse only; a click on the shared pin
-  of a place with more than six armies steps to the next own army under it (the pad reaches the pin, but focus
-  between overlapping pins is not ordered). A pad path needs the plate and the picker in the panel's focus chain.
-- Unit stats on Space, phase 6 Task 3 (2026-11-22): while Space is held the stat panel (`UnitStats`) shows the troop card of the type under the mouse pointer (a foe too) and, on a foe, that side's Captain; with nothing under it, the selection's most numerous type. Picking by the pointer is mouse only; the pad (no pointer in battle) gets the most numerous selected type, and gets Space itself in phase 11.
-- New campaign screen, phase 6 Task 11 (2026-11-24): the map size, number of factions and "You play" buttons step on a click or with left / right, "New map" rerolls the seed, the preview is a picture only. All are focusable buttons, so a pad reaches them with D-pad left / right already; no pad-only path is missing, but the screen was only tried with mouse and keyboard.
-- Pan and zoom of a generated map, phase 6 Task 10 (2026-11-24): the wheel zooms about the pointer, a drag on empty map (left or middle button) pans. Mouse only; the pad has no pointer. What the pad keeps: moving the cursor to a place brings it into the frame (the D-pad already works on a generated map); phase 11 needs a pad zoom (shoulder buttons) and a pan (right stick) for the overview.
-- `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
-- Map side panel, phase B (2026-11-16): the Assault and Sally out buttons are mouse-only panel buttons (no key, no focus); a pad path needs them reachable from the map cursor. The panel's icon rows only have tooltips (a mouse hover), which a pad cannot show.
-- Encamp, Raid and Open camp, phase 8 Part 3 Task 4 (2026-12-15): the horde's three panel buttons on the map (Encamp grows the camp, Raid takes from the foe land, Open camp opens the camp screen) are mouse-only, like Assault and Sally out beside them; phase 11 needs them reachable from the map cursor.
-- Place converts, phase 8 Part 4 Task 2 (2026-12-15): the plate on the map's side panel (own army selected or own town in focus) and in the town's garrison panel is mouse-only, like Encamp and Raid; phase 11 needs it reachable from the map cursor. The computer places its pool itself every turn (`CampaignAI.place_converts`).
-- Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
-  there in deployment. Right-click placement in deployment, selecting and the Start button are mouse-only too (a pad
-  path needs a crosshair line: two points).
-- Control groups (2026-11-17): Ctrl+1..9 saves the selection as group N and 1..9 selects it (double press: the camera
-  moves over it). Keyboard only; the pad keeps the D-pad's select 1..4 (the four starting groups) and gets a way to
-  save and recall groups in phase 11 (e.g. a modifier button plus the D-pad, and a group wheel for 5..9).
-- Split, phase 7 Task 9 (2026-11-28, Ruling 16): F11 and the Split plate (right of the formation plates) split the selected control
-  group by subclass (`Battle.split_group`, `Battle.split_slots`): the largest subclass keeps the slot, each other takes
-  the next free slot of 7, 8, 9, 5, 6 (5 and 6 only while their class has no men). Keyboard and mouse only (action `split`, no pad
-  button); phase 11 needs it on the pad (for example the same modifier button as saving a group, or a group wheel entry).
-- Quick battle builder, phase 7 Task 15 (2026-11-28, Ruling 20): the cards (a click buys a batch, a right click or Delete on a
-  focused card sells one), the faction and "Person / Computer" plates, the wall, tower and ladder steppers and the ground, gold
-  and map plates are mouse-first. Cards and plates do take focus, so the pad's A presses them and moves between them, but selling
-  needs a right click or Delete (phase 11 needs a sell path for the pad: a sell button, or a held button with A).
-- Regiment strips of the town panel, phase E Task 16 (2026-12-05): the Shift-click on a strip card (moves every regiment of that type)
-  and the Merge plate under a regiment below full (pours the smallest mate of its type into it) are mouse only. The cards and plates take
-  focus, so the pad's A moves one regiment and presses a plate; Shift needs a pad modifier or a "move all" plate in phase 11.
-- Regiment orders, phase E Task 8 (2026-12-05): a right click on a foe regiment attacks it (`BattleSim.attack`), on a tower, wall
-  section or gate with engines selected aims them (`BattleSim.aim`), a double right click runs (`set_run`), a right drag lays the
-  selected regiments side by side along the line (`Battle.line_slots`), a box takes whole regiments. All need a pointer: mouse only.
-  The run toggle is key F12 (action `run`, keyboard only). The pad keeps its orders (hold, follow, charge, halt), its pick and box,
-  and has no attack, aim or run: phase 11 needs a crosshair attack (a button on the foe at the crosshair) and a run button.
-- Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
-  builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
-- Hold Space for ranges (2026-11-17): `show_range` is a key-only action (the war cry moved from Space to G; its pad A stays). A
-  pad path needs a held button (a shoulder or stick click is taken; probably a menu-wheel or a toggle).
-- Wall orders, phase C Task 4 (2026-11-17): defending a town in battle, a right click or right drag on the wall-top
-  (`Battle.line_order` -> `BattleSim.wall_order`; the pointer is picked on the wall-top's height, `Battle._point_at`;
-  F1 at the pointer does the same) sends the selected ranged troops and infantry up the nearest stair door to the
-  places nearest the point. Mouse only: the pad's R1 picks the crosshair on the ground plane, so it makes a wall order
-  only where that ground point falls inside the wall's block (needs a wall-top crosshair pick in phase 11).
-- Battle command bar, phase C Task 6 (2026-11-18): bottom centre, one unit card per control group (click selects, Shift + click
-  adds) and iron order plates above them (Hold at the screen centre, Follow, Charge, Halt, one per formation shape, War cry;
-  each runs the same `Battle.run_order` as its key). Mouse only: cards and plates take no focus, so the pad never reaches
-  them; every order and the groups 1..4 keep their pad buttons, the shapes stay keyboard and mouse (see Formation shapes).
-  The left order list and the group chips are gone. Phase 11 needs a pad path to the bar (e.g. a shoulder-button bar mode).
-- Garrison and recruit card strips, phase C Task 10 (2026-11-18): Shift + click on a garrison or army card moves all of that
-  type (mouse only; a plain click moves a batch). The cards, the recruit cards and the Promote plates do take focus, so the pad
-  keeps what it had (arrows choose, A hires, moves a batch or promotes, B closes); phase 11 needs a pad path for "move all"
-  (e.g. a button held with A). The price of a Promote is only in its tooltip (a pad cannot show it).
-- Owner notes of task 23 (2026-11-21): the campaign map's "Game menu" plate in the top bar opens the in-game menu (mouse
-  only; Start opens it as before). Formations while placing the army (formation plates and F5 to F10 before Start) are
-  keyboard and mouse, as the shapes in battle.
-- Regiment cards, phase E Task 9 (2026-12-05): a click on a regiment card selects it (Shift adds), a click on a box's
-  heading selects the group, and a drag of a waiting card onto another in deployment reorders the waiting regiments: mouse only.
-  The number keys, Ctrl + number and the existing pad bindings are unchanged. A pad path (a regiment cursor, and a "move
-  waiting" step) belongs to phase 11.
-- Living map, phase D Task 7 (2026-12-11): the campaign map is a 3D view now (a `SubViewportContainer` holding a
-  `SubViewport` with `MapView` and a `CameraRig`). Mouse only: left click one of your armies selects it (again on the same
-  cell: the next army there); left click the land shows the march and a second left click on the same spot marches; left
-  click a foe army you can see orders an attack; left click a town marches there, Shift + left into one of your own towns;
-  a double click opens your own town; right click clears the selection; the wheel zooms and a drag on the land (or the
-  middle button) pans. The map's old pad controls (the D-pad moving focus over the map places, A on a place marching, the
-  shared-pin stepping) stop working; the pad keeps B (deselect), X (end turn), Y (open the city at the cursor) and Start
-  (menu). Phase 11 needs a pad cursor on the 3D map (a place picker, and pan / zoom on the sticks or shoulders) and a pad
-  path for the panel's Assault / Sally out plates.
-- Battle controls, phase D2 Task 9 (2026-12-13, owner notes `docs/owner/user_task.md` task 32): Alt + right click (the regiments keep
-  their places to each other), Shift + right click (a waypoint; the selection walks the points in order, a route line shows them),
-  Ctrl + right drag (a drawn route, `Battle.route_points` -> `BattleSim.move_route`), Ctrl + right click on a foe regiment (move up
-  and face it, no charge, `BattleSim.face`), a double left click on a regiment or its card (the camera goes over it) and Ctrl + N
-  (control groups now start empty every battle, the rest of the cards are "Ungrouped"). All need a pointer and modifier keys:
-  mouse and keyboard only. Space (rings) no longer moves the camera. Phase 11 needs a pad path: a modifier button for the
-  waypoint, formation-keeping and face orders at the crosshair, a route as several crosshair points, and groups saved with a modifier + D-pad.
-- Heroes and camps screens, phase D2 Task 7 (2026-12-14): the town panel's "Raise an army" plate opens a hire panel of 2-3
-  hero-type cards, a click picks one (the army is raised with that hero); the map side panel's hero card (`HeroPanel`) shows
-  the level, xp bar, skill icons, the six gear slots and the pack, where a click or a drag moves an item between a slot and
-  the pack, and its "Level up" plate opens the level-up panel; the level-up panel (`LevelUpPanel`) shows 2-3 skill cards and a
-  click picks one; the map panel's camp section shows the guards as last seen. All are mouse-only. The cards and plates take
-  focus, so the pad's A presses them, but the drag, the hire panel and the camp panel need a pad path in phase 11 (a cursor
-  for the gear slots, and a button to confirm the level pick).
-- Second hero ability (H, phase D2 fix round): the second hero ability's plate (`ability_2`, shown with two abilities) and its key H are keyboard and mouse only; phase 11 adds a pad path.
-- First-time tips and hover names, phase 9 UI Task 7 (2026-12-17): tips appear the first time something can be done and hover names show on buttons after a short delay; both are mouse only and can be switched off in Settings (first-time tips, hover names). A pad path needs them reachable from the pad cursor.
-- Phase 9 UI layout (2026-12-20): a click on the round minimap jumps the camera (campaign map and battle); the campaign hero card (open the hero panel), the army panel's order plates (split, merge, encamp, raid, open town, assault, sally), the round End turn plate and the battle Captain card's ability buttons are mouse-only buttons with no focus path. Phase 11 needs them in the pad's focus order.
-- Hero armies, phase 9 Part 2 (2026-12-20): the army panel's Exchange view (a click moves a regiment to the other army, Shift-click every regiment of that type) and the story panel's choice plates are mouse-only; a pad path needs them in the focus order.
-
 ## Gameplay phases A and B (2026-11-16)
 
-Approved by the owner the same day. Design: `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`.
+Approved by the owner the same day. Design: `git show 08fc173:docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`.
 Phase A fixes his playtest list, Phase B reworks sieges (ladders as a campaign counter, starving out, attrition on
 both sides, sally as a field battle, one wall across the whole siege map).
 
@@ -667,14 +551,14 @@ or lost) or by recapture before the food (4 to 8 rounds) runs out. Balance is th
 
 ## Battle depth (phase 3, 2026-11-17)
 
-Planner rulings (made without the owner, `docs/plans/phase-3-battle-depth.md` "Rulings"; owner questions in
-`docs/owner/user_task.md` task 19) and the controller's rulings during the build (`docs/plans/phase-3-notes.md`, per task):
+Planner rulings (made without the owner, `git show 08fc173:docs/plans/phase-3-battle-depth.md` "Rulings"; owner questions in
+`git show 08fc173:docs/owner/user_task_finished.md` task 19) and the controller's rulings during the build (`git show 08fc173:docs/plans/phase-3-notes.md`, per task):
 - Morale and routing only in field battles without waves (`BattleSim.morale_on`); sieges and wave presets fight to the
   last. Every unit has a `morale` number, the Dead too (their "never rout" needs their hero, phase 8). The hero never
   routs; his fall is a morale shock. A routed unit that reaches the edge has fled and is a survivor. A battle ends when a
   side has nobody fighting; both sides fully routed is a draw.
 - Facing: melee only, x`FLANK_DMG` 1.25 from the side, x`REAR_DMG` 1.5 from behind; arrows are front hits.
-- Shapes are band orders on held bands, keys F5/F6/F7 (keyboard only, see "Gamepad deferred to phase 11"); a new Hold
+- Shapes are band orders on held bands, keys F5/F6/F7 (keyboard only); a new Hold
   keeps the shape, Charge / Follow / Halt reset to line. A routed unit runs in line (review fix).
 - Rivers: a north-south strip, one bridge (8 m) and one ford (30 m, slow, no charge bonus), arrows not blocked; on the
   campaign map a battle ground only (nodes 6 and 11), marches unchanged until phase 6.
@@ -692,7 +576,7 @@ Planner rulings (made without the owner, `docs/plans/phase-3-battle-depth.md` "R
 
 ## Phase C (2026-11-18)
 
-Owner's playtest fixes and the UI pass, `docs/plans/phase-c-fixes-and-ui.md`; per task `docs/plans/phase-c-notes.md`.
+Owner's playtest fixes and the UI pass, `git show 08fc173:docs/plans/phase-c-fixes-and-ui.md`; per task `git show 08fc173:docs/plans/phase-c-notes.md`.
 Measured on `phase-c` after Task 12 (same machine as the Task 0 baseline):
 
 | Check | Task 0 (882be9f) | Close | Target |
@@ -703,7 +587,7 @@ Measured on `phase-c` after Task 12 (same machine as the Task 0 baseline):
 | `siege_balance.gd` walls_hold | 5/5 | 5/5 | >= 3/5 |
 | no_walls | 0/5 | 0/5 | 2 fewer than walls_hold |
 | assault | 0/5, gate 29.5 s | 0/5, gate 31.1 s, lost_whole 0 | <= 1/5, lost_whole 0 |
-| gate_time (0 ladders) | gate never breaks, 95.2 s | gate never breaks, 80.4 s | gate 30-120 s: **missed, as before phase C** (`docs/plans/phase-3-notes.md`) |
+| gate_time (0 ladders) | gate never breaks, 95.2 s | gate never breaks, 80.4 s | gate 30-120 s: **missed, as before phase C** (`git show 08fc173:docs/plans/phase-3-notes.md`) |
 | field `--size=1.99 --profile` step_avg | 9.01 ms | 10.36 ms | +10 % per task |
 
 - `CampaignData.AUTO_MORALE_POWER` re-fit 6 -> 1.0 for the calmer morale (Task 1).
@@ -716,7 +600,7 @@ Measured on `phase-c` after Task 12 (same machine as the Task 0 baseline):
 
 ## Phase 4 part 1 (2026-11-20)
 
-The owner's notes of task 21, `docs/plans/phase-4-notes-and-city.md` Tasks 1 to 7; per task `docs/plans/phase-4-notes.md`.
+The owner's notes of task 21, `git show 08fc173:docs/plans/phase-4-notes-and-city.md` Tasks 1 to 7; per task `git show 08fc173:docs/plans/phase-4-notes.md`.
 Measured on `phase-4` after the part 1 review fixes (5f33c2e):
 
 | Check | Task 0 (7718022) | Part 1 close | Target |
@@ -744,7 +628,7 @@ Measured on `phase-4` after the part 1 review fixes (5f33c2e):
 ## Phase 4 (2026-11-21, close)
 
 Part 2 (City depth, Tasks 9 to 14), the whole-Part-2 review and its fix wave (0987529), then the owner's notes of task 23
-(slower bows, Game menu plate, formations while placing the army). Per task: `docs/plans/phase-4-notes.md`.
+(slower bows, Game menu plate, formations while placing the army). Per task: `git show 08fc173:docs/plans/phase-4-notes.md`.
 Measured on `phase-4` at the close:
 
 | Check | Part 1 close | Phase 4 close | Target |
@@ -930,7 +814,7 @@ Scripted campaigns after the Part 2 review fixes (`--seed=1`, winner and turn; f
 
 ## Roster (phase 7 Part 1, 2026-11-28)
 
-Built on `phase-7` (plan `docs/plans/phase-7-roster.md`, notes `docs/plans/phase-7-notes.md`). Measured numbers:
+Built on `phase-7` (plan `git show 08fc173:docs/plans/phase-7-roster.md`, notes `git show 08fc173:docs/plans/phase-7-notes.md`). Measured numbers:
 
 - **Mages** (`tests/mage_check.gd`, target 3 or 4 wins of 5 per mage): mend 4/5, steadfast 3/5, grave_fire 4/5, rot 4/5;
   grave_fire against the Ghoul swarm 3/5. `ai_dps` measured in battle units; mend counts half (6.0 of a measured 11 to 12
@@ -947,7 +831,7 @@ Built on `phase-7` (plan `docs/plans/phase-7-roster.md`, notes `docs/plans/phase
 - **Campaign**: fixed map seed 1 unchanged (`turns=7 result=loss`, the bot loses its home at turn 7, an open balance
   question); medium map seed 1 runs to turn 50 (the Dead win). The computer builds barracks 2 to promote, a sanctum and a
   workshop in its muster city, mages up to 5 % of its men (`AI.mage_share`), siege troops up to 2 batches per city.
-- Answered by the owner 2026-11-28: towers reach 90 m, as far as the Longbowman (was 80 m; `docs/owner/user_task.md` 28 item 9).
+- Answered by the owner 2026-11-28: towers reach 90 m, as far as the Longbowman (was 80 m).
 - Was open for the owner: a 150-man Humans
   army with 3 Lamp Sisters and 2 rams took a 300-Dead town losing no men in all 3 auto-resolve seeds (setup 85). Probed:
   not a bug (the Dead engage at the gate and in the yard, 24,446 hits land) but balance: a Ghoul's hit is about 1 health
@@ -964,7 +848,7 @@ Built on `phase-7` (plan `docs/plans/phase-7-roster.md`, notes `docs/plans/phase
 
 ## Roster (phase 7 Part 2, 2026-11-28)
 
-Built on `phase-7` (notes `docs/plans/phase-7-notes.md` Tasks 13 to 16): the Beasts and the Cult (quick battle only,
+Built on `phase-7` (notes `git show 08fc173:docs/plans/phase-7-notes.md` Tasks 13 to 16): the Beasts and the Cult (quick battle only,
 `campaign = false`), the Mangonel (towers, then wall sections, then the gate; a broken section is a breach), the quick
 battle army builder by gold.
 - **Mangonel:** one breaks a level 1 tower in 120.5 s, a level 1 wall section (`section_hp` [0, 6000, 9000]) in 216.9 s.
@@ -1072,7 +956,7 @@ give-up cannot retreat. `AI.give_up_share` stays 0.5.
 
 ## Heroes and camps (phase D Part 2, 2026-12-14)
 
-Built from `docs/plans/phase-d2-heroes-camps.md` (design `phase-d2-heroes-camps-design.md`, notes `phase-d2-notes.md`).
+Built from `git show 08fc173:docs/plans/phase-d2-heroes-camps.md` (design `git show 08fc173:docs/plans/phase-d2-heroes-camps-design.md`, notes `git show 08fc173:docs/plans/phase-d2-notes.md`).
 Every army has a hero (hired from `HERO_HIRE` types of the faction when an army is raised; a hero with no troops is an
 army of his own that pays `HERO_UPKEEP`), who levels up (`HERO_XP`, a pick of `HERO_OFFER` skills from
 `GameData.HERO_SKILLS`), wears gear in six slots plus a pack of `HERO_PACK` (`GameData.ITEMS`) and escapes home when his
@@ -1092,15 +976,15 @@ army is wiped out (lost if his faction has no town; his gear goes to the winning
   highest computer hero level reaches 2 to 4 by the end (80 turns). The plan's target was level 3 to 5 by turn 60: met
   by the factions that win battles, not by those that sit at home. Balance is the owner's call when he plays.
 
-**Auto-resolve with heroes at level 1, no gear** (Task 3, `phase-d2-notes.md`): AUTO 22/24 (0.220), HOLDOUT 29/32
+**Auto-resolve with heroes at level 1, no gear** (Task 3, `git show 08fc173:docs/plans/phase-d2-notes.md`): AUTO 22/24 (0.220), HOLDOUT 29/32
 (0.201), SIEGE 14/24 (0.230), ROSTER 5/8 (0.304), MANGONEL 3/4. Agreement holds against phase E (23/24, 29/32, 14/24,
 4/8); loss_err rose for AUTO (+0.05) and ROSTER (+0.13). Left open: which change of D2 moved it was not traced.
 
 
 ## Phase 8 Part 1: the faction framework (2026-12-15)
 
-Design `docs/plans/phase-8-factions-design.md`, owner answers `docs/plans/phase-8-owner-answers.md`, plan
-`docs/plans/phase-8-part1-framework.md`, notes `docs/plans/phase-8-notes.md`.
+Design `git show 08fc173:docs/plans/phase-8-factions-design.md`, owner answers `git show 08fc173:docs/plans/phase-8-owner-answers.md`, plan
+`git show 08fc173:docs/plans/phase-8-part1-framework.md`, notes `git show 08fc173:docs/plans/phase-8-notes.md`.
 
 - Buildings per faction: `CampaignData.buildings_of(kind)` is the base `BUILDINGS` with `FACTION_BUILDINGS[kind]` laid
   over it (a block replaces, a new key adds, `{ removed = true }` takes one away; cached, `clear_building_cache()`).
@@ -1122,7 +1006,7 @@ Design `docs/plans/phase-8-factions-design.md`, owner answers `docs/plans/phase-
 
 ## Phase 8 Part 2: the Dead (2026-12-15)
 
-Plan `docs/plans/phase-8-part2-dead.md`, notes `docs/plans/phase-8-notes.md`.
+Plan `git show 08fc173:docs/plans/phase-8-part2-dead.md`, notes `git show 08fc173:docs/plans/phase-8-notes.md`.
 
 - Bones and binding: a Ghoul regiment costs 120 bones. The Dead started with 100 bones and earned them only from
   battles and graveyards, so a bot-played Dead faction recruited 0 men in a whole campaign. Now `START_BONES` 400 and
@@ -1147,8 +1031,8 @@ Plan `docs/plans/phase-8-part2-dead.md`, notes `docs/plans/phase-8-notes.md`.
 
 ## Phase 8 Part 3: the Beasts, a horde (2026-12-15)
 
-Design `docs/plans/phase-8-factions-design.md` section D; the plan Task 4 worked from is written in
-`docs/plans/phase-8-part3-beasts.md` as the code was built, notes in `docs/plans/phase-8-notes.md`. The Beasts are a
+Design `git show 08fc173:docs/plans/phase-8-factions-design.md` section D; the plan Task 4 worked from is written in
+`git show 08fc173:docs/plans/phase-8-part3-beasts.md` as the code was built, notes in `git show 08fc173:docs/plans/phase-8-notes.md`. The Beasts are a
 campaign faction now (`FACTIONS.beasts.campaign = false` removed, `heroes = [brood_chief, stone_seer, howl_mother]`); the
 Cult still waits for its part. Its economy is data (`ECONOMY.beasts = { food = false, horde = true, meat = true }`), read
 by shared code; no rule branches on the faction key.
@@ -1174,7 +1058,7 @@ foe land while its meat is under `HORDE_MEAT_LOW` 80, else encamps to grow, buil
 raids only what it has seen. **Screens:** the map's side panel gains Encamp, Raid and Open camp for an own horde army and
 a meat line in its top bar; the town screen opens on the camp (`CityScreen.open_camp`, its own buildings and recruits,
 no wall or towers); an encamped army draws tents and a totem on the 3D map, a burned town a ruin. The Encamp / Raid /
-Open camp buttons are mouse-only, listed under "Gamepad deferred to phase 11".
+Open camp buttons are mouse-only.
 
 **Review round (2026-12-15).** A horde beaten in the field has no town to fall back to: it stays on its cell with no
 moves left (`Campaign._retreat`, `_rally_node` returns -1). A ruin is not foe land: nothing to raid or eat free there,
@@ -1251,7 +1135,7 @@ damage over a siege) is needed, not another weight. Left at the phase D2 knobs. 
 
 ## Phase 9 Part 1: campaign clicks (2026-12-17)
 
-Total War rules on the campaign map (phase 9 UI Task 2, design `docs/plans/phase-9-ui-design.md`): the left button
+Total War rules on the campaign map (phase 9 UI Task 2, design `git show 08fc173:docs/plans/phase-9-ui-design.md`): the left button
 selects, the right button orders.
 
 - Left click: one of your armies (again on the same cell: the next army there), a town (the panel describes it; a double
@@ -1264,7 +1148,7 @@ selects, the right button orders.
   (`Campaign.plan`, `MapView.show_path`), once per cell. `MapScreen.hover_action(local)` returns "", "select", "march",
   "attack" or "siege" for the hover icons of Task 3.
 - Removed: the two-click march (`_shown_cell`, `_land_click`), Shift + left into an own town (now a right click), the
-  "Select one of your armies first" hint. Right click and hover are mouse only, listed under "Gamepad deferred to phase 11".
+  "Select one of your armies first" hint. Right click and hover are mouse only.
 
 ## Phase 9 Part 1: tips (2026-12-20)
 
@@ -1276,13 +1160,12 @@ selects, the right button orders.
 
 ## Audit fixes (2026-12-20)
 
-Owner asked for every item of the outside audit (`docs/plans/audit-2026-12-20.txt`, plan `docs/plans/audit-fixes.md`).
+Owner asked for every item of the outside audit (`git show 08fc173:docs/plans/audit-2026-12-20.txt`, plan `git show 08fc173:docs/plans/audit-fixes.md`).
 - A faction is out only when it holds no towns (a horde: no armies left). Losing the home town alone no longer ends
   the campaign (BUG-03).
 - Balance numbers from the audit are applied (PLAY-12, PLAY-13) and checked with scripted campaigns; the owner judges
   them in play.
 - New sound files, arrow ammunition and a MultiMesh trial for units are in scope.
-- Gamepad parts of the audit stay deferred to phase 11 (gear panel A button, new-campaign D-pad focus, pad glyphs).
 
 ### Audit task 5: options, sound, pause (2026-12-21)
 - Volumes are `Settings.master_vol` / `sfx_vol` / `music_vol` (0..1, `[audio]` in the settings file) on three buses made in
@@ -1321,19 +1204,19 @@ Owner asked for every item of the outside audit (`docs/plans/audit-2026-12-20.tx
 
 The owner's desktop now has a dedicated AMD Radeon RX 9060 XT 16 GB (Mesa radeonsi / RADV). The "integrated GPU only"
 limit is gone from the docs. The owner also dropped the Steam Deck frame-rate bar the same day: the desktop is the only
-performance target. He will probably not port to the Deck at all (phase 11 stays deferred). Earlier frame-rate numbers in this file were measured on the old integrated GPU (Radeon 610M) and stay as
+performance target. He will probably not port to the Deck at all (dropped the same day, below). Earlier frame-rate numbers in this file were measured on the old integrated GPU (Radeon 610M) and stay as
 history; re-measure with `tools/perf_game.sh` when a number matters.
 
 ## Desktop only (2026-12-21)
 
 The owner dropped the Steam Deck: no port, no gamepad requirement and no 1280x800 readability rule. New features are
-built for mouse and keyboard at the desktop resolution. The "Gamepad deferred to phase 11" list is closed; existing pad
+built for mouse and keyboard at the desktop resolution. The list of controls without a gamepad path was closed and removed; existing pad
 bindings may stay in `game/controls.gd` but need not be kept working. Phase 11 is dropped.
 
 ## Melee at contact: Total War style (owner, 2026-12-22)
 
 The owner saw two regiments meet and stay in neat overlapping rows (reference
-`docs/refs/owner/2026-12-22_bands_hold_formation_in_melee.png`). Decision: regiments stop at contact and never walk
+`git show 08fc173:docs/refs/owner/2026-12-22_bands_hold_formation_in_melee.png`). Decision: regiments stop at contact and never walk
 through each other; at contact the front breaks into a melee: each man steps to the nearest foe within a short
 engage radius of his slot, rear ranks push in to fill gaps, and the block loosens into a fighting crowd while it stays
 a regiment (band morale, orders, banner). When no foe is near any more, the men walk back to their slots (the ranks
@@ -1445,7 +1328,7 @@ own rules unless the owner says otherwise.
 
 ## Playtest round 1: what its fixes decided (2026-12-23)
 
-The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.md`.
+The list, with what stays for the owner (A to N): `git show 08fc173:docs/plans/playtest-2026-12.md`.
 
 - **Camera:** close up it comes down to 30 degrees with a 50 degree lens (`CameraRig.CLOSE_PITCH`, `CLOSE_FOV`); the far view
   is unchanged. The campaign map keeps the old view (`close_view` false).
@@ -1497,14 +1380,14 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   look out when they have no foe, and the stairs come out behind them. The spikes of the Dead's and the Cult's walls moved from the middle
   of the walkway to between the merlons.
 - **Two men on a ladder stay** (choice F measured, not built): three or four take the defender from 2 wins of 4 to 0 of 4 at 1.5 to 1 with two
-  ladders. Numbers in `docs/plans/playtest-2026-12.md` line F.
+  ladders. Numbers in `git show 08fc173:docs/plans/playtest-2026-12.md` line F.
 - **`tests/siege_balance.gd` names its result files by ladders, rams and mangonels** too: two measurements at once in one checkout wrote over
   each other's results.
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.
 
 ## Owner notes of 2026-12-23 (branch `melee-2`)
 
-The list with pictures: `docs/plans/owner-notes-2026-12-23.md`.
+The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 
 - **More of a regiment fights:** a man leaves his rank for a foe within 6 m of his place (`MELEE_ENGAGE_R`), 9 m for a giant
   (`GIANT_ENGAGE_R`). Halberdiers striking a Colossus went from 15 % to 78 %; regiment against regiment 90 to 99 %. 9 m for everybody let

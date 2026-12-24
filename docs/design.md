@@ -223,7 +223,7 @@ free, in an own town or an army near one). Difficulty makes the computer smarter
 seen, gathers before striking, holds and shoots at even odds, aims spells at the thickest foes, uses the Captain's
 abilities in the press). Each faction's towns have their own look (phase 8 Part 5): the Dead black barrow stone and
 bone spikes, the Beasts a log palisade, totems and hide tents, the Cult dark brick, braziers and iron spikes. Design:
-`docs/plans/phase-8-factions-design.md`.
+`git show 08fc173:docs/plans/phase-8-factions-design.md`.
 
 What "all playable" means for how the game is built:
 
@@ -285,7 +285,7 @@ them.
   The ground around the city is part of the layout, with terrain features placed by rule.
 - Later additions: defensive works such as stakes and ditches, fire. (Rams came in phase B and 7, the Mangonel and wall
   breaches in phase 7 Task 14 and 14b.)
-- **Built in Phase B (2026-11-17, `docs/plans/phase-b-siege-rework.md`):** a siege lasts several turns on the map
+- **Built in Phase B (2026-11-17, `git show 08fc173:docs/plans/phase-b-siege-rework.md`):** a siege lasts several turns on the map
   (an army that marches onto a walled enemy city stops and besieges it; ladders are built each turn, more men build
   faster; food runs out, then the garrison starves; both sides lose men; the owner may sally out once a round, a
   field battle; an empty city falls without a battle; a Charger army can assault at once). The siege battle has one
@@ -359,7 +359,7 @@ barracks level t.
 | Cult | Zealot, Ash Slinger | Flagellant or Ashguard; Penitent Crossbow | Pyre Warden (from Flagellant) | Pyre Priest, Veiled Seer, Ember Mother, Fiend-Caller, Horror-Binder | Martyr Ram |
 
 Mages and siege troops are hired, not promoted, in small batches (mages 2, a ram 1). The Beasts and the Cult (Part 2)
-have their own kinds (`docs/plans/phase-7-roster.md` Ruling 1b); they are in the quick battle builder only (`campaign =
+have their own kinds (`git show 08fc173:docs/plans/phase-7-roster.md` Ruling 1b); they are in the quick battle builder only (`campaign =
 false`) until phase 8 puts them on the campaign map. Hero types grow the same way: a hero type is
 data (stats, abilities) plus a model.
 
@@ -564,7 +564,7 @@ bows shoot slower than the phase 4 Part 1 2.2 / 2.0).
 
 
 **Built in phase 3 (2026-11-17)**, numbers in `data/game_data.gd` (`MORALE`, `FLANK_*`/`REAR_*`, `SHAPES`, `RIVER`, `AI_*`), the
-rulings and measured results in `docs/plans/phase-3-notes.md` and `docs/decisions.md` "Battle depth (phase 3)":
+rulings and measured results in `git show 08fc173:docs/plans/phase-3-notes.md` and `docs/decisions.md` "Battle depth (phase 3)":
 - **Facing.** A melee hit from the side is x1.325, from behind x1.65; arrows and hits on gates are front hits. Infantry
   braces only against a charge into its front.
 - **Morale.** Field battles without waves only (sieges and wave battles fight to the last). Every unit has a morale
@@ -584,7 +584,7 @@ rulings and measured results in `docs/plans/phase-3-notes.md` and `docs/decision
 - **After the battle.** The beaten side's surviving armies retreat to their home city and cannot move that round;
   auto-resolve lets the loser keep a quarter and counts morale.
 
-**Changed in phase C (2026-11-18, owner's playtest notes)**, `docs/plans/phase-c-fixes-and-ui.md`:
+**Changed in phase C (2026-11-18, owner's playtest notes)**, `git show 08fc173:docs/plans/phase-c-fixes-and-ui.md`:
 - **Morale** losses count 35 % less (`MORALE.loss_scale`). A rallied unit joins its group's current order.
 - **The Dead crumble** instead of routing (unit field `breaks = "crumble"`): at morale zero they keep their order and
   fight, losing 4 % of their max health a second until morale returns above the waver mark.
@@ -694,7 +694,7 @@ and sounds are not made for mechanics that later change.
 - Each layer (battle, city, map, campaign) has a scripted self-check that plays it without a person, as the
   battle prototype has today.
 - Performance is measured, not assumed: frame rate on the desktop is checked whenever unit counts or model
-  detail go up. The Deck is tested last, in phase 11, once version one is complete (owner, 2026-11-14).
+  detail go up.
 - One save format with a version number. While the game is being built, a save from an older phase may stop
   working; the game then says so and offers a new campaign instead of crashing. Keeping old saves alive across
   versions starts once the campaign rules settle (after phase 6).
@@ -710,76 +710,11 @@ and sounds are not made for mechanics that later change.
 
 ## 15. Phases at a glance
 
-Detailed steps for each phase are in the implementation plan, written after this design is approved.
-
-| Phase | Result you can play |
-|---|---|
-| 0. Foundations | A performance measurement first, then today's battle running in 3D with free camera and the new models; rules split from drawing |
-| 1. Thin slice | The whole loop, rough, with movement by code and a handful of sounds, Humans against the Dead on equal rules: your city with four buildings and one wall with a gate, a fixed map of four cities, the Dead, turns, saving |
-| 2. Sieges | Walls, gate, towers and garrison that make defence and assault feel different from field battles |
-| 3. Battle depth | Morale and routing, flank and rear attacks, formation shapes, rivers with bridges and fords |
-| 4. City depth | Full building list, city sizes, economy that needs decisions; armour and weapon types through the smithy |
-| 5. Research | The research tree with its four branches |
-| 6. Map depth | Random map generator, map sizes, faction behaviour on the map |
-| 7. Roster | Subclasses and higher tiers for the Humans, choosing a subclass on promotion, split command groups, hero abilities |
-| 8. Playable factions | The Dead become playable (full roster, hero, buildings); then the Beasts and the Cult are added, each playable |
-| 9. Hero armies | More hero types leading their own armies, hero stories |
-| 10. Look and sound | Model fixes and detail, real animation, effects, lighting and atmosphere, full sound, music |
-| 11. Steam Deck | Deck build, gamepad polish, performance |
-
-**Phase 1 in detail,** since everything later builds on it:
-- Map: four cities on fixed positions, yours, two held by the Dead, one empty ruin to take. No generator yet.
-- City: keep, barracks, market, and a wall with one gate. Building takes turns and gold.
-- Battles: field battle, city defence and city assault all exist. The siege is the simplest form: the wall
-  blocks, the gate can be broken, the keep must be taken. No towers, no troops on walls yet (phase 2).
-- Armies: the Captain's army and a garrison per city, with transfer while the army is in the city.
-- The Dead take turns: they recruit and send an army at you every few turns.
-- Saving and loading work.
-- **Done when** the owner can start a campaign and play it to a win or a loss in about an hour, on the desktop,
-  and say which part to deepen first. The order of phases 2 to 9 is then reviewed with him.
+See the status table in `docs/plan.md`.
 
 ## 16. What exists today
 
-- Phase 0 (done 2026-11-14): a 3D battle with the camera above the field, in `sim/` (rules on a flat 2D plane,
-  deterministic), `view/` (unit models drawn as single-surface meshes with a side-colour shader, ground, hill /
-  forest / marsh, effects), `ui/` (HUD, order menu, help) and `game/` (quick battle menu with three presets,
-  input, camera). Group orders, terrain, class counters and the charge bonus carry over from the 2D prototype,
-  which is deleted. A computer side plays any faction; scripted battles and about 100 tests run headless.
-- Phase 1 (built 2026-11-15, owner's playtest pending): a campaign as the Humans against the computer-played Dead on
-  a map of four cities (map and city screens, buildings, recruiting, turn loop, the Dead's turn, save and load),
-  battles handed over and back at the chosen battle size (ceiling 2000 units), calculated battles, Total War style
-  troop selection, blocked ground with paths, the simplest siege (gate, keep), a city kit, a handful of sounds.
-- Phase 2 (built 2026-11-15, owner's exit test pending): archers on wall-tops, towers that shoot, gate battering,
-  garrison placement before a siege, siege plans for the computer and a 15-minute siege limit, gate damage that stays
-  on the city and is repaired, village / town / city layouts. Numbers in `docs/decisions.md` "Siege balance (phase 2)".
-- Phases A, B, 3 and C (2026-11-16 to 2026-11-18): the owner's playtest fixes, the siege rework, battle depth (see
-  10.3 and 10.5) and a UI pass after `docs/plans/ui-design-pass.md`: a battle command bar with a unit card per group,
-  a top bar, banners over bands, unit cards in the battle, result, town and map panels, help as tables, a menu
-  backdrop.
-- Phase 4 (2026-11-19 to 2026-11-21): the owner's task 21 notes and City depth (building places, upkeep, the smithy,
-  hired captains). Battle pace (2026-11-22): even battles last minutes, not seconds.
-- Phase 6 Part 1 (2026-11-23): the owner's task 25 notes: left click marches on the map, range zones, unit stats on
-  Space, formation keys while placing the army, shorter battles with routs that spread, Charge that uses the ladders.
-- Phase 6 Part 2 (2026-11-26): a new generated map every campaign (small, medium or large, 2 to 6 factions, rivals with their
-  own names and colours, unclaimed cities to take); computer factions that expand, defend, fight each other and gather at a
-  muster city; their income grows from turn 15; strength dots on every banner, red arrows and a turn report for an army
-  marching on you; saves that keep loading across versions.
-- Phase 7 Part 1 (2026-11-26 to 2026-11-28): full rosters for the Humans and the Dead (section 10.4), mages and siege
-  troops, classes, traits, effects, spells and hero abilities as data, promotion with a choice and three tiers, the
-  sanctum and the siege workshop, up to eight control groups with Split, stat rows and glyphs for the new types, and an
-  auto-resolve that counts mages and rams.
-- Phase 7 Part 2 (2026-11-28): the Beasts and the Cult with rosters of their own (quick battle only until phase 8), the
-  Mangonel that breaks towers and wall sections (a breach is a way in for both sides), and the quick battle army builder
-  by gold for any two factions.
-- Phase E (built 2026-12-06): regiments. Bands are regiments with ranks, facing, wheeling and morale of their own; a
-  charge hits harder the faster it comes; one routing regiment can set its neighbours running; a card per regiment in
-  the battle bar; Total War style orders (attack a regiment, aim engines, run, draw a line); the computer commands
-  regiments too; reinforcements past the field cap; the campaign holds armies and garrisons as regiments that are
-  recruited whole and refilled in own towns (saves converted, version 7). Balance is judged by the owner playing.
-- A scripted Blender pipeline that builds the unit models (Humans and Dead, 25 models) and the city kit.
-- Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
-  at the peak of `last_stand` (`docs/decisions.md`).
-- Not tested by anyone: a real gamepad, the Steam Deck, frame rate with vsync off.
+See `docs/plan.md` for what is built and `docs/code-map.md` for how it works.
 
 ## 17. Open points
 

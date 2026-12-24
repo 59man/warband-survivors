@@ -22,8 +22,6 @@ const WARN := Color("#8c2208")
 const BODY_FONT := "res://assets/fonts/Alegreya.ttf"
 const HEAD_FONT := "res://assets/fonts/IMFeENsc28P.ttf"
 const PANEL_TEXTURE := "res://assets/ui/panel.png"
-## Behind the main menu and the quick battle menu: a siege picture, darkened with a vignette. Made once, see
-## docs/plans/phase-c-notes.md (Task 12) for the commands.
 const BACKDROP := "res://assets/ui/menu/street.png" # the main menu's street, dimmed behind the other menu screens
 const BACKDROP_DIM := Color(0.27, 0.27, 0.3)
 const BAR_TEXTURE := "res://assets/ui/iron_normal.png"

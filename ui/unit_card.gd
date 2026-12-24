@@ -1,6 +1,6 @@
 class_name UnitCard
 extends Button
-## A troop as the UI shows it everywhere (docs/plans/ui-design-pass.md "Shapes"): a small upright parchment card with an
+## A troop as the UI shows it everywhere: a small upright parchment card with an
 ## iron frame, the troop's picture (assets/ui/portraits, made from its model; else GameData.UNITS[k].icon, an ink icon), a faction-colour strip on top, its count (20 px) and a
 ## thin strength bar (living / start). `set_loss(n)` adds a blood-red "-n" line under the bar (the result panels);
 ## the card grows by LOSS_H and nothing else moves; `set_price(n, ok, bones)` does the same with a coin and a price (the

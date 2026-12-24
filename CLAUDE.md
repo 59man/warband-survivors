@@ -3,8 +3,8 @@
 Single-player game made for its owner to play, on a CachyOS desktop (dedicated AMD Radeon RX 9060 XT 16 GB since 2026-12-21; no integrated-GPU limits any more). Desktop only: no Steam Deck port, gamepad or 1280x800 rules (owner, 2026-12-21).
 Godot 4.7, GDScript, no addons.
 
-**Start here, in this order:** `docs/owner/user_task.md` (the owner's open tasks; read his comments there and act on them; finished ones move to `docs/owner/user_task_finished.md`), `tasks/todo.md` (handoff and next action), `docs/plan.md` (12 phases, status table,
-how sessions run), the current phase plan in `docs/plans/`, `docs/decisions.md` (dated decisions with their numbers),
+**Start here, in this order:** `tasks/todo.md` (handoff and next action), `docs/notes.md` (what the owner asked for and is not built yet, with his answers; new notes from the chat go there), `docs/plan.md` (status table,
+how sessions run), the plan of the current work in `docs/plans/` if there is one, `docs/decisions.md` (dated decisions with their numbers),
 and `docs/design.md` (the approved design) when a task needs the why.
 
 ## Commands
@@ -58,7 +58,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
   writes `assets/ui/menu/*.png` and `places.json` (full size about 6 min, a draft 1 min), `-- oak` writes `assets/ui/oak_*.png`; then `--import`.
 - Building pictures for the town screen (ink lines, light wash, transparent, 512 px; each building at levels 0 to last):
   `blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N]` writes `assets/ui/buildings/<key>_<level>.png`
-  (about 8 s for all 16; contact sheet: `montage` them, see `docs/plans/phase-a-notes.md` Task 9).
+  (about 8 s for all 16).
 - Unit pictures for the cards (`assets/ui/portraits/<key>.png`, 256 px, from the models): `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tools/make_portraits.gd [-- --only=a,b]`, then `godot --headless --path . --import`.
 - Unit models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` writes
   `assets/models/<key>.glb` and the single-surface `<key>_ss.glb` the game draws. Look at one: `tools/view_model.sh <key>`.
@@ -73,6 +73,8 @@ Godot 4.5 to 4.7 came out after the models' training data: before writing Godot 
 `docs/engine-reference/godot/` (breaking changes, best practices, per-module notes; see its `SOURCE.md`).
 
 ## Files
+
+Which document holds what: `docs/README.md`. When a plan is built, move its numbers to `docs/decisions.md`, how it works to `docs/code-map.md`, and delete the plan.
 
 Layers talk downward only: `game/` drives `campaign/`, `sim/` and `view/`; `campaign/` uses `sim/` types only for the
 battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read the sim and never write to it.
@@ -126,8 +128,7 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   or by the computer as a setting, and the computer must be able to play every faction. Local multiplayer may come
   later, so never assume exactly one human. See `docs/design.md` sections 9 and 18.
 - Desktop only (owner, 2026-12-21): no Steam Deck port, no gamepad rule and no 1280x800 rule. Build for mouse and
-  keyboard at the owner's desktop resolution; existing pad bindings may stay but need not be kept working, and the
-  "Gamepad deferred to phase 11" list in `docs/decisions.md` is closed (add nothing to it).
+  keyboard at the owner's desktop resolution; existing pad bindings may stay but need not be kept working.
 - Controls follow Bannerlord and Total War conventions by default, because that is how the owner thinks about them.
 - The help screen text (`help_text()` in `ui/battle_hud.gd`) and the terrain `desc` strings in `data/game_data.gd`
   describe the rules to the player. Update them in the same change as the rule.
@@ -137,4 +138,4 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   foe is broken or after `GameData.AI_STALL` s of waiting (`SideAI._field`, numbers `GameData.AI_*`); wave battles and sieges charge or
   hold their posts as before. Scripted battle results show that a battle runs to its end
   without errors, not that the balance is right. Balance is judged by the owner playing.
-- Not yet tested by anyone: a real gamepad, the Steam Deck, frame rate with vsync off. Do not describe them as working.
+- Not yet tested by anyone: a real gamepad, frame rate with vsync off. Do not describe them as working.

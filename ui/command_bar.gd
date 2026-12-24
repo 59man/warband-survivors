@@ -1,6 +1,6 @@
 class_name CommandBar
 extends Control
-## The battle command bar (docs/plans/ui-design-pass.md fix 2), bottom centre: one row of oak order plates above one
+## The battle command bar, bottom centre: one row of oak order plates above one
 ## card bar in army order. No class boxes, no group headings: a regiment in a saved control group (Ctrl + N) shows its
 ## group number as a small badge on its card. The regiments waiting to march in stay in a waiting strip at the end of
 ## the bar (they are not on the field). A card click emits regiment_pressed (Shift: add), a plate order_pressed, a

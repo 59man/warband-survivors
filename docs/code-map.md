@@ -8,7 +8,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   ), class counters `BEATS` (a list per class), timed effects `EFFECTS` (time, attack_speed, dmg, dmg_taken, armour, speed, reach, morale_loss), spells `SPELLS` (kind heal / buff / area / curse, targets, radius, effect, friendly, morale, colour, `ai_dps`, desc; a mage's unit block names its `spell`, its `dmg` is the power; `SPELL_WAIT`) and hero abilities `ABILITIES` (name, icon, radius, wait, effect, desc; the hero block's `abilities` lists them; `effect_product` / `effect_sum`, `abilities_of`, `hero_abilities`), charge, terrain with its help `desc`, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`; a troop block's `cls`, `sub` (subclass), `tier`, `next` (promotion choices, a list), `up` (one promotion's price), `batch`, traits `brace` / `shield` / `vs`, siege fields `engine` / `breaks_walls` / `gate_mult` / `ladder_work` / `ranged_in`; `FACTIONS[].recruits` lists what each faction hires; `FACTIONS[].town_style` names the faction's town kit folder, `GameData.town_style(kind)`, "" = the Humans' base kit). `data/campaign_data.gd` (`CampaignData`:
   buildings with `place` / `income` / `support` / `armour` lists, upkeep and desertion numbers, the map, start state, the computer's turn `AI`, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city; `places` for the buildings on even metres, `DEFAULT_STANDING`). Change balance only in `data/`.
-- Factions (phase 8, `docs/plans/phase-8-factions-design.md`): `CampaignData.buildings_of(kind)` / `building(kind, key)`
+- Factions (phase 8): `CampaignData.buildings_of(kind)` / `building(kind, key)`
   (the base `BUILDINGS` with `FACTION_BUILDINGS[kind]` laid over; `promotes_key`), `CampaignData.ECONOMY` / `economy(kind)`
   (the rules a faction runs: food, bones, ...), `CampaignData.AI_LEVELS` / `ai_level` (difficulty = decision knobs only,
   never resources; `state.difficulty`, carried to battles as the side's `ai_level`, `SideAI.knobs`; Hard's knobs `gather`,
@@ -16,7 +16,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   auto-resolve counts fear with `CampaignData.AUTO_FEAR`), `Campaign.setup(seed,
   size, plan, difficulty)` (one plan entry per faction: kind, controller human / ai / absent, hero), `game/new_campaign.gd`
   (a row per faction, hero type, difficulty).
-- The Dead (phase 8 Part 2, `docs/plans/phase-8-part2-dead.md`): `ECONOMY.dead` switches `bones` and `binding` (no
+- The Dead (phase 8 Part 2): `ECONOMY.dead` switches `bones` and `binding` (no
   food, upkeep or desertion). Bones: `state.factions[i].bones`, a troop's `bones` price beside its gold, the fallen of a
   battle (`CampaignData.BONES_PER_MAN`), the graveyard's `bones_income`; `Campaign.bones` / `bone_price` / `binding`
   (the `binding` lists of the Dead keep and graveyard) / `bound` (men in regiments, heroes not counted); `refill` pays
@@ -25,7 +25,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   spared) and `raise = {radius, max}` (a man who falls near it rises after `RAISE_DELAY` with `RAISE_CHANCE` as the
   side's `raise_key`, `_raise_fallen`, `raise` events; the winner keeps them as a regiment). Dead tier 3 and a second
   promotion per line, the `bone_catapult` engine.
-- The Cult's converts (phase 8 Part 4, `docs/plans/phase-8-part4-cult.md`): `ECONOMY.cult` switches `converts`
+- The Cult's converts (phase 8 Part 4): `ECONOMY.cult` switches `converts`
   (`convert_unit` zealot). A won battle gives `CONVERT_SHARE` of the beaten living men (`Campaign.convert_worth`: no
   `breaks = "crumble"`, no `summoned`, no `engine`), a taken town `CONVERT_TOWN[size]`; the pool `state.factions[i].converts`,
   `converts_of`, `place_converts({army = id} | {city = i}, n)` (full regiments only, the rest waits; an army only near an own
@@ -34,7 +34,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   (`BattleSim.spawn`, `_cast_summon`; auto-resolve does not read them). Computer: `CampaignAI.place_converts` first every turn.
   Screens: `Converts n` in the top bars, Place converts plates on the map panel and the garrison panel, a help page.
 - `data/regiments.gd` (`Regiments`, phase E): a band is a regiment. `size_of(key)` (a troop's full size: `GameData.CLASSES[cls].regiment`, overridden by a unit's `regiment`; the hero and structures count 1), `split`, `from_counts`, `counts`, `men`, `take_losses`, `losses_of`, `fit(regs, cap)` (what takes the field and what waits). Campaign armies and garrisons hold `{id, key, men}` lists.
-- The Beasts horde (phase 8 Part 3, `docs/plans/phase-8-part3-beasts.md`): `ECONOMY.beasts` switches `horde` (no towns:
+- The Beasts horde (phase 8 Part 3): `ECONOMY.beasts` switches `horde` (no towns:
   every army carries its own camp) and `meat` (no food). Camp: an army's `camp` (buildings, growth, level, `encamped`,
   `building`), `Campaign.is_horde` / `camp_of` / `encamp` / `can_build_camp` / `start_build_camp` / `can_recruit_camp` /
   `recruit_camp`, growth `CampaignData.CAMP_GROWTH` / `CAMP_LEVELS`, `camp_core` (the Den). Plunder: `raid` (an army within
@@ -44,7 +44,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   raid only seen towns, burn, go to foe land when meat is below `HORDE_MEAT_LOW`). Screens: `city_screen.gd` opens on a
   camp (`CampaignScene.show_camp`), the map panel's Encamp / Raid / Open camp plates, tents and a totem on the map. Sieges:
   the Horned Colossus on gates, the `rock_thrower` engine.
-- Heroes and camps (phase D Part 2, `docs/plans/phase-d2-notes.md`): data `GameData.HERO_SKILLS`, `GameData.ITEMS`, hero
+- Heroes and camps (phase D Part 2): data `GameData.HERO_SKILLS`, `GameData.ITEMS`, hero
   type blocks (`cls = "hero"`, the faction's `heroes` list), `CampaignData.HERO_*`, `CAMPS`, `CAMP_*`, `AI.camp_worth` /
   `hire_weights`. `campaign/heroes.gd` (`Heroes`: `new_record`, `effect`, `level_for`, `offer`, `wear`, `value`); an army's
   `champion` record (type, name, xp, level, pending, skills, gear, pack); in `campaign.gd`: `hire_offer`,
@@ -57,7 +57,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   (`LevelUpPanel`), the hire choice in `city_screen.gd`, the camp panel in `map_screen.gd`, camps on the 3D map
   (`MapView.set_camps`). Battle controls (Task 9): Alt / Shift / Ctrl + right button orders (`BattleSim.move_route`,
   `face`), groups start empty (Ctrl + N), Space never moves the camera, double click centres it.
-- Living map (phase D, `docs/plans/phase-d-notes.md`): `campaign/map_grid.gd` (`MapGrid`: the map as square cells of
+- Living map (phase D): `campaign/map_grid.gd` (`MapGrid`: the map as square cells of
   `CampaignData.MAP_CELL`, ground kind and flags road / river / bridge / ford / town per cell, built from the map Dictionary
   every time (never saved); `path` (A*, ground `MAP_TERRAIN` costs, held cells, unknown cells priced as plain for the
   computer), `circle`, `rivers` in order), `campaign/fog.gd` (`Fog.sight`), and in `campaign.gd`: movement points
@@ -84,7 +84,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   `battle_result.gd` (what goes into and comes out of a battle; side `smithy`; `add_city` builds a siege, `standing` says which buildings stand on which place, `add_river` a river with a
   bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
 - Regiments in the sim (phase E): a band is a regiment, made once at spawn (`BattleSim._new_band`), with an anchor, facing, width, ranks, `morale`, `state` (`enum BattleSim.Morale`: STEADY, WAVERING, ROUTING, SHATTERED, CRUMBLING; `band_state(side, b)`, `band_ids`). Men keep slots (`Formations.lay_bands` sets several bands of one Hold side by side; `Formations.step_up` fills a gap from behind) and march in ranks; a band halts where its men fight (`band.fight`, `_march`), and a melee man of a line or loose band whose slot has a foe within `GameData.MELEE_ENGAGE_R` leaves it to fight him (`SimUnit.brawl`, `_brawl_target`; Total War style, owner 2026-12-22) and walks back when none is near; shapes with `holds_ranks` (shield wall, square, ring, wedge) still strike from their slots. Orders go to whole bands: `attack(side, ids, target_band)`, `aim(side, ids, structure)` (engines), `set_run`. Charge damage grows with speed (`Combat.impact`, `Combat.impact_fraction`, `SimUnit.speed_now`, `GameData.IMPACT_*`). Morale is the band's (`_shake_band`, `_break_band`, `_spread_rout`: one break can spread). A field bigger than `BattleSetup.cap` keeps the rest waiting (`BattleSetup.side_cap` / `fit`, `SimSide.waiting`, `BattleSim.waiting` / `entry_point` / `set_waiting_order`).
-- Weather (phase 10 Part 3, `docs/plans/phase-10-part3-weather.md`): `GameData.WEATHER` (clear / rain / fog / storm: battle
+- Weather (phase 10 Part 3): `GameData.WEATHER` (clear / rain / fog / storm: battle
   multipliers, `map_cost_mult`, `sight`, `look`, `desc`), `BattleSetup.weather`, `BattleSim.apply_weather` at spawn
   (engines keep their reach), auto-resolve `_weather_dps`; `view/weather_fx.gd` (`WeatherFx`: rain, depth fog, storm
   light and lightning), `BattleAudio.set_weather`, the builder's Weather button, the top bar label. Campaign:
@@ -93,7 +93,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   (sight), `MapView.set_weather`, the map's season text and hover line, the pre-battle weather row, help page 8.
   Model building also has `Model.carry(hand)` (everything built inside follows that arm) and `flame` (UV.y flag: flames
   flicker and glow in the shader whatever the clip).
-- Animation (phase 10 Part 2, `docs/plans/phase-10-part2-animation.md`): every `_ss.glb` vertex carries a part tag (UV.x:
+- Animation (phase 10 Part 2): every `_ss.glb` vertex carries a part tag (UV.x:
   `GameData.PARTS`, body, legs, arms with what each hand holds, mount legs and neck, engine arm, wheel) and its joint
   (UV2: pivot height, depth), set by `tools/blender/units.py` (`Model.part`, `@held`). `view/unit_anim.gdshaderinc` turns
   each part about its joint by the clip in `GameData.ANIM` (swings, lean, bob; a table texture from
@@ -120,8 +120,8 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   band banners (`set_banners`: one billboard per band from `BattleSim.band_banners`, troop icon on the side colour,
   amber / red / gold frame; selected bands show gold there, only the Captain keeps a ring; under it the men left and one's own morale as bars, `_bars_tex`), the regiment under the pointer lit red or gold (`UnitRenderer.set_pointed`), order lines (`set_route_lines`: march and, in red, attack), light, effects, ground height incl. wall-tops, spell looks from `spell` events (`_show_spell` -> `view/spell_fx.gd` `SpellFx` by `GameData.SPELLS[k].fx`, the target's banner flashes), missiles (`view/missiles.gd` `Missiles`: one MultiMesh per `GameData.MISSILES` kind, a troop's `missile` field; a man a missile kills falls when it lands, `_held_deaths` / `flush_deaths`), band dust, charge bursts, blood, wall debris and smoke columns (phase 10 Part 1)), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
-- Phase 9 Part 1 UI (`docs/plans/phase-9-ui.md`, design `phase-9-ui-design.md`): `game/options_screen.gd` (Display rows; Controls tab: click a key, press the new one, `Controls.rebind` swaps with the action that had it, kept in `Settings.keys`; `Settings.apply(window)`, `Settings.file` the settings path, tests point it at a scratch file), `ui/minimap.gd` (`Minimap`: round, drawn from data, `set_world` / `set_ground` / `set_marks` / `set_view`, `jump`; campaign and battle), `ui/hero_card.gd` (`HeroCard`: campaign bottom-left hero, or the battle Captain card with abilities), `ui/army_panel.gd` (`ArmyPanel`: the campaign bottom panel, orders through `action`), `ui/cursors.gd` (`Cursors.use(kind)`: the drawn mouse pointers; `Battle.cursor_at`, `MapScreen._show_cursor` choose), `ui/input_chip.gd` (`InputChip`: a key cap or a mouse with the button to press), `ui/tips.gd` (`Tips.show(parent, key, near)`: one first-time tip at a time, `Settings.tips` / `seen_tips`; the test runner turns tips off), unit pictures `UnitCard.portrait_of(key)` on every card.
-- Hero armies (phase 9 Part 2, `docs/plans/phase-9-part2.md`, design `phase-9-part2-design.md`): hero record fields `main` (the starting hero, never dies), `wounded` (turns left), `won`, `took`, `story`, `traits` (summed by `Heroes.effect`; save version 11); `Campaign.can_exchange` / `exchange(a, rid, b)` (own armies side by side or in one town, `CampaignData.ARMY_CAP`), `hero_escape` wounds (`HERO_WOUND_TURNS`) or kills (`HERO_DEATH_CHANCE`; skill `hard_to_kill`, effect `deathless`), `_wound_step` at a faction's turn start, `can_march` refuses a wounded hero; stories `GameData.HERO_STORIES` (3 moments per hero type, trigger level / won / took, two choices: trait, skill, item, gold, xp), `Campaign.story_due` / `choose_story`, `ui/story_panel.gd` (`StoryPanel`), the army panel's Exchange view; computer `CampaignAI._choose_stories` / `_exchange`.
+- Phase 9 Part 1 UI: `game/options_screen.gd` (Display rows; Controls tab: click a key, press the new one, `Controls.rebind` swaps with the action that had it, kept in `Settings.keys`; `Settings.apply(window)`, `Settings.file` the settings path, tests point it at a scratch file), `ui/minimap.gd` (`Minimap`: round, drawn from data, `set_world` / `set_ground` / `set_marks` / `set_view`, `jump`; campaign and battle), `ui/hero_card.gd` (`HeroCard`: campaign bottom-left hero, or the battle Captain card with abilities), `ui/army_panel.gd` (`ArmyPanel`: the campaign bottom panel, orders through `action`), `ui/cursors.gd` (`Cursors.use(kind)`: the drawn mouse pointers; `Battle.cursor_at`, `MapScreen._show_cursor` choose), `ui/input_chip.gd` (`InputChip`: a key cap or a mouse with the button to press), `ui/tips.gd` (`Tips.show(parent, key, near)`: one first-time tip at a time, `Settings.tips` / `seen_tips`; the test runner turns tips off), unit pictures `UnitCard.portrait_of(key)` on every card.
+- Hero armies (phase 9 Part 2): hero record fields `main` (the starting hero, never dies), `wounded` (turns left), `won`, `took`, `story`, `traits` (summed by `Heroes.effect`; save version 11); `Campaign.can_exchange` / `exchange(a, rid, b)` (own armies side by side or in one town, `CampaignData.ARMY_CAP`), `hero_escape` wounds (`HERO_WOUND_TURNS`) or kills (`HERO_DEATH_CHANCE`; skill `hard_to_kill`, effect `deathless`), `_wound_step` at a faction's turn start, `can_march` refuses a wounded hero; stories `GameData.HERO_STORIES` (3 moments per hero type, trigger level / won / took, two choices: trait, skill, item, gold, xp), `Campaign.story_due` / `choose_story`, `ui/story_panel.gd` (`StoryPanel`), the army panel's Exchange view; computer `CampaignAI._choose_stories` / `_exchange`.
 - `ui/`: `battle_hud.gd` (selection, deploy panel and hint, help pages `help_pages()` built from the control tables
   `help_tables()`, shown in the pause menu as picture tabs and tiles, `rule_tiles`; the rule's words appear under the tiles on hover), `top_bar.gd` (`TopBar`, the battle top bar: sides, balance, time, Captain, his ability, siege line), `command_bar.gd` (the battle
   command bar: unit cards per control group, order and formation plates and the Captain's ability plate from his `abilities`; `Battle.run_order` is the one order path),
@@ -134,7 +134,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   street, dimmed, behind the other menu screens, `hint(action)` key + pad text), `oak_plate.gd` (`OakPlate`, the StyleBox of every button:
   a nine-slice of `assets/ui/oak_<state>.png` at 2.5 picture pixels to a unit, the `oak_tall_` planks for high buttons), `ink.gd` (ink drawing kit: wobble lines,
   mountains, forests, castles, banner pins, buildings) + `parchment.gdshader`, `ui_sound.gd`, `confirm_dialog.gd` (`ConfirmDialog`, the one yes/no dialog: End turn, leave a siege, Build). Fonts in `assets/fonts/`,
-  UI textures in `assets/ui/` (panel and bar: `tools/make_ui_textures.gd`; oak buttons and the main menu's pictures: `tools/blender/menu.py`). The look and why: `docs/plans/look-pass.md`.
+  UI textures in `assets/ui/` (panel and bar: `tools/make_ui_textures.gd`; oak buttons and the main menu's pictures: `tools/blender/menu.py`).
 - Regiment UI (phase E): `command_bar.gd` is the card bar, one `UnitCard` per regiment (`UnitCard.set_regiment(men, full, morale, state)`: men / full, men bar, morale bar, frame by state) in a box per control group under a heading, plus a "Waiting n" box in entry order (`BattleHud.card_groups()`, `waiting_cards()`; a drag reorders them through `Battle.move_waiting`). `game/battle.gd`: right click on a foe regiment attacks it (`right_click_target`), on a structure with engines selected aims them, a second right click runs (`set_run`, key F12), right drag lays the selected regiments along a line (`line_slots`); box select takes whole regiments. Help has a "REGIMENTS" page (15 pages). Mouse and keyboard only; listed under "Gamepad deferred to phase 11" in `docs/decisions.md`.
 - `game/`: `main_menu.tscn` (main scene; `main_menu.gd` lays `assets/ui/menu/street.png` over the window, puts the signs where `places.json` says (picture pixels, `_fit`), each a Button whose text is live, and adds flames (`flame.gdshader`), embers and ash; the load list and messages lie on a parchment panel, `_show_panel`), `campaign_scene.gd` (owns the campaign, screens, battle hand-over; the pre-battle and result panels with unit cards),
   `quick_battle.tscn` (preset menu and the "Build armies" plate), `army_builder.gd` / `.tscn` (`ArmyBuilder`: the quick battle army builder by gold, any faction incl. those with `campaign = false`; `price`, `siege_price`), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
@@ -167,7 +167,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   (`BattleSetup._fits`, `_touch`) and the view (`_patch_mesh`, `_scatter`, `ground_height_at`) all use it, so the drawn
   edge is the rule's edge. Props in `view/battle_view.gd`: pines, leafy and dead trees, bushes, boulders, reeds, `_grass`.
   Tests: `tests/test_terrain_shape.gd`.
-- Fix round 2026-12-22 (`docs/plans/fix-round-2026-12-22.md`): battle: `SimSide.hero_auto` (a person's Captain fights by
+- Fix round 2026-12-22: battle: `SimSide.hero_auto` (a person's Captain fights by
   himself, `BattleSim._auto_target`, `_steered`; the Auto button of `HeroCard`, action `hero_auto`, `Settings.hero_auto`);
   a shooter with a foe inside his `min_reach` fights him hand to hand (`BattleSim._close_foe`, `SHOOTER_MELEE_REACH`).
   Campaign: a person's march order of an earlier turn waits (`Campaign.has_order` / `can_march_on` (the next step can be paid) / `march_on` / `cancel_march`;

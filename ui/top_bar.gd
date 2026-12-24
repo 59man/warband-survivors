@@ -1,6 +1,6 @@
 class_name TopBar
 extends PanelContainer
-## The battle top bar (docs/plans/ui-design-pass.md fix 2) on a dark iron plate, top centre: each side's colour swatch, faction
+## The battle top bar on a dark iron plate, top centre: each side's colour swatch, faction
 ## display name and living count with a slim strength-balance bar between the first two; below it time, Captain health, the war
 ## cry as an icon with its cooldown, the selection count, the mode and FPS; and the siege line when there is one. At the top
 ## right, pause / play / fast-forward. Made once; the HUD calls update() a few times a second and only changed text is written.

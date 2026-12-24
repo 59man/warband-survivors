@@ -5,7 +5,7 @@ extends RefCounted
 ## garrisons are hundreds of men. The Dead now pay for their troops with bones and are capped by the men their buildings
 ## bind (phase 8 Part 2), and those fixtures are far over that cap, so the cap is lifted for this file and their bone
 ## store filled: the bones, the cap and its refusal are tested in tests/test_bones.gd, and the fit of the campaign's own
-## start is measured in docs/plans/phase-8-notes.md (Part 2 Task 1).
+## start was measured in phase 8 Part 2.
 
 const BONES := 100000 # the Dead's bone store in these cases: a hoard, since gold is what they are about
 
