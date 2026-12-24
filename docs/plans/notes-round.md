@@ -51,6 +51,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 
 ## Part 4: pictures
 
+- [ ] 59. A check of whole scenes, then the four town pictures corrected. First in this part, because 20, 32 and 31 use the same check.
 - [ ] 20. The menu's gate.
 - [ ] 32. A main menu picture for each faction, one drawn by lot at each start.
 - [ ] 31. Victory and defeat: eight scenes, two music tracks, a short ending on the battlefield.

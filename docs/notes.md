@@ -200,3 +200,8 @@ Added 2026-12-24 ("do every note, in order"):
 - [ ] **58. The Archer's model `archer_v2_ss` has three hands; check whether that comes from the weapon switching** (owner, 2026-12-24). Looked up: every shooter's model holds two sets of arms, one with the bow and one with
   the sword or axe (`Model.gear`), and the game's shader folds away the set not in use, so a model viewer shows both. To check: in the game itself, in both states and on the cards, that no
   hand is left over, for all shooters and their variants.
+- [ ] **59. The new town pictures have the same kind of faults as the main menu: things that make no sense as a real place** (owner, 2026-12-24, on `docs/refs/2026-12-24_town_screen_humans_day.jpg`). Looked up, seen in the
+  enlarged picture: the spear rack stands in front of the archery range's door; the market hall's little tower is a plain orange block on the front slope of the roof; the roofs on the left are pushed into each other; the
+  paved roads end in the grass and reach hardly any door; there is a town wall only at the back; the windmill's sail reaches over the barn's roof; torches burn by day. No script checks a whole town, only single models
+  (`tools/blender/check_parts.py`). Recommendation: check the scene itself before drawing it (nothing floats, no building inside another, every door free and on a road, roads lead somewhere), then view every building
+  enlarged and from above; do it for all four towns, and use the same check for the main menus and end scenes (20, 31, 32).
