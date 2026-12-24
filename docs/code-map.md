@@ -144,6 +144,11 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
+- Checking models: `tools/blender/asset_check.py` (one run over every unit, or `--glb` files such as the city kit): faces in
+  one plane (`ZFACE` with both colours, area and place), inside-out faces, loose parts (`check_parts.loose_parts`; z 0 is the
+  ground, a footing goes below it), and four views of each. In `units.py`: `_outward` turns closed parts that came out inside
+  out, `legs(bone=)` shortens thigh and shin under a long robe, `cult_chain` draws flat links turned in turn. `folk.py`:
+  `skirt_cone` stretches a long coat to where the legs are.
 - Unit detail (phase 10 Part 5): the shared builders in `tools/blender/units.py` give every man a face (`face`: eyes, brow,
   nose, jaw; bone gets sockets and teeth), cuffs and thumbs (`arm`), knee caps and boot cuffs (`legs`), a buckle and a pouch
   (`belt`), a rim and a chest strap on a back quiver (`quiver`), rivets and a scar on heater shields. Median model: 846
