@@ -46,7 +46,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [ ] 63. One click on the Captain's portrait selects him and brings the camera (17 did it with the second click).
 - [ ] 64. A button Clear beside Random in the quick battle's army builder, for each side.
 - [ ] 65. The charge's bonus damage; asked what he means (show it on the cards, make it stronger, or show it when it lands).
-- [ ] 66. A regiment in a formation breaks out at contact when it attacks; only one that holds its place keeps its ranks.
+- [ ] 66. In a melee the whole regiment fights: idle men of a line come up too, and a regiment in a formation breaks out when it attacks; only one that holds its place in a formation keeps its ranks.
 - [ ] 67. The right button shows every man's place in the formation as it will stand, not only a line.
 - [ ] 68. One height map for the battlefield: hills as part of the land, varied fields, slopes with rules. Big: its own design and plan first.
 
