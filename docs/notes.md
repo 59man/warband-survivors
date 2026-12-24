@@ -195,3 +195,5 @@ Added 2026-12-24 ("do every note, in order"):
   "trophy jaw on the belt" in `brute(m)` (`tools/blender/units.py`); the loose-part check finds exactly that piece in the air. Recommendation: delete it, new picture for his card.
 - [ ] **56. The Brood Chief's antlers float in the air: set them directly on his head** (owner, 2026-12-24). Looked up: `brood_chief(m)` takes his horns from `beast_head` (`horns=(.20, .18, .24)`), whose roots stand at the
   edge of the skull. Recommendation: root the horns inside the skull in `beast_head` itself, so that every horned beast is right at once; look at all of them afterwards (see 47 and 48).
+- [ ] **57. The Bramblehide's antlers float as well** (owner, 2026-12-24: "bramblehide same", right after note 56). Looked up: `bramblehide(m)` uses the same `beast_head`, and the loose-part check finds two pieces
+  of 0.18 m in the air beside his shoulders and two of 0.20 m at his back (thorns). Recommendation: with 56; root those thorns in the bark armour too.
