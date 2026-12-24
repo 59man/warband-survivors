@@ -210,15 +210,21 @@ Approved by the owner the same day. Design: `git show 08fc173:docs/superpowers/s
 Phase A fixes his playtest list, Phase B reworks sieges (ladders as a campaign counter, starving out, attrition on
 both sides, sally as a field battle, one wall across the whole siege map).
 
-## Building pictures: Blender Freestyle ink (2026-11-16)
+## The painted town screen (2026-12-24, note 12)
 
-The town screen shows one picture per building and level (`assets/ui/buildings/<key>_<level>.png`, 512 x 512, level 0 =
-empty plot of stakes and rope). Rendered by `tools/blender/buildings.py` from the city kit's own parts (keep, tower, wall,
-gate, barracks, stall) plus new ones (palisade, yard, racks, hall): Workbench engine with flat sepia wash (colour per
-palette entry, darker where the kit colour is dark), Freestyle lines in ink `#3b2a1a` with a little wobble, transparent
-film, orthographic three-quarter view from above. All levels of a building share one frame, so a higher level is drawn
-bigger. Chosen over code-drawn symbols (look-pass approach 3, "upgrade path") because the shapes then match the 3D town
-and a new building or level is a function, not drawing code. Cost: PNGs are about 130-310 kB each (16 of them, 3 MB).
+The town screen is one painted scene over the whole screen for each faction, in the style of the main menu. It replaced the ink
+plan and the ink drawings of the buildings (2026-11-16). The owner asked for a town as in Heroes 3 and Total War: buildings of
+their own for each faction, things that move, day and night, weather, and a click on a building to open it.
+
+- **Layers, not finished pictures.** `tools/blender/town.py` draws the land once and each building at each level, its plot and
+  its scaffold apart, each once by daylight (with its own shadow) and once by its own fires and windows only. The game multiplies
+  the daylight by the colour of the hour and adds the lamplight, so any hour, weather and state of the town comes from one set.
+  One picture for each combination was never possible (eleven buildings with two to four states each).
+- **What moves** is drawn by the game over it (`TownPicture`): flames, smoke, flags, walkers behind and before the houses, clouds,
+  rain, snow, mist. A day takes 300 s; the turn decides the hour it starts at.
+- **Four shapes of town:** the Lantern Holds a castle town round a market, the Hollow Host an avenue of ribs up to a black crag, the
+  Sallow Covenant rings of brick round a pyre, the Briarhorn Kin a camp round a fire in the forest.
+- Shadows on the ground are drawn at 62 % (`day.gdshader`): where two layers' shadows meet they would add up to black.
 
 ## Auto-resolve (phase A)
 
@@ -1120,8 +1126,7 @@ damage over a siege) is needed, not another weight. Left at the phase D2 knobs. 
 ## Phase 8 Part 5: town kits and the smarter computer (2026-12-16)
 
 - **Town kits** (Task 1, `474ab41`): `tools/blender/city.py --style dead|beasts|cult` writes `assets/models/city/<style>/`,
-  every piece within 5 % of the Humans' size so collision and sieges do not change; `buildings.py --style` writes the
-  faction pictures (`assets/ui/buildings/<style>/` for shared buildings). The Dead and Cult keep the Humans' outlines in
+  every piece within 5 % of the Humans' size so collision and sieges do not change. The Dead and Cult keep the Humans' outlines in
   their own materials; the Beasts' wall, tower, house and keep are new shapes (palisade, log tower, hide tent, long hall).
 - **Towns in their owner's style** (Task 2): `GameData.FACTIONS[k].town_style`, `GameData.town_style(kind)` ("" = base:
   the Humans, a neutral town, a ruin). Used by `CityView` (siege), `MapView.set_towns` (`style`, redrawn on owner change)

@@ -191,7 +191,7 @@ func test_the_humans_are_unchanged() -> void:
 ## The city screen and the map load a picture and an ink icon for the Dead's own building and store.
 func test_the_graveyard_pictures_and_the_bone_icon_exist() -> void:
 	for level in 4:
-		T.ok(ResourceLoader.exists(CityScreen.PICTURES % ["graveyard", level]), "graveyard picture level %d" % level)
+		T.ok(CityScreen.picture("graveyard", level, "dead") != null, "graveyard picture level %d" % level)
 	T.ok(InkIcons.has("bone"), "the ink bone icon")
 	T.eq(CampaignData.effect_text("graveyard", 1, "dead"), "20 bones a turn, 200 bound troops", "the level 1 effect text")
 

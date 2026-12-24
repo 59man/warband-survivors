@@ -1,6 +1,7 @@
 extends SceneTree
 ## Dev picture of the city screen, not a test: any layout size, optionally fully built. Run on a virtual display:
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_city_shot.gd -- --out=build/shots/t4/town.png
+##   [--hour=21] [--weather=rain] [--winter] [--work=<building key>] [--open=<building key>|list] [--kind=dead|cult|beasts (a camp)] [--wait=2]
 ##   [--size=village|town|city] [--have=barracks,market] [--built] [--focus=<building key>] [--city=<index>] [--gold=N] [--panel [--full]]
 ## --panel opens the garrison and recruits panel; --full puts every troop type at 4 digits in the garrison and the army.
 ## --have=a,b keeps the keep and the wall and gives exactly these buildings level 1 (empty places stay empty).
@@ -18,6 +19,8 @@ func _initialize() -> void:
 	var gold := -1
 	var panel := false
 	var full := false
+	var opt := { hour = "", weather = "", work = "", open = "", kind = "", wait = "0" }
+	var winter := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -31,6 +34,10 @@ func _initialize() -> void:
 			gold = int(a.get_slice("=", 1))
 		elif a.begins_with("--have="):
 			have = a.get_slice("=", 1)
+		elif opt.has(a.trim_prefix("--").get_slice("=", 0)):
+			opt[a.trim_prefix("--").get_slice("=", 0)] = a.get_slice("=", 1)
+		elif a == "--winter":
+			winter = true
 		elif a == "--built":
 			built = true
 		elif a == "--panel":
@@ -39,15 +46,25 @@ func _initialize() -> void:
 			full = true
 	var camp := Campaign.create(1)
 	var ct: Dictionary = camp.state.cities[idx]
-	if size != "":
+	if opt.kind != "":
+		camp.state.factions[ct.owner].kind = opt.kind
+		ct.buildings = { }
+	if opt.kind == "beasts":
+		camp.state.armies[0].faction = ct.owner
+		camp.state.armies[0].camp = { buildings = { }, building = { }, encamped = true }
+		ct = camp.state.armies[0].camp
+	elif size != "":
 		ct.size = size
 	if have != "":
 		ct.buildings = { keep = 1, wall = 1 }
 		for key in have.split(","):
 			ct.buildings[key] = 1
 	if built:
-		for key: String in CampaignData.BUILDINGS:
-			ct.buildings[key] = CampaignData.BUILDINGS[key].levels.size()
+		for key: String in CampaignData.buildings_of(opt.kind):
+			ct.buildings[key] = CampaignData.building(opt.kind, key).levels.size()
+	if opt.work != "":
+		ct.buildings[opt.work] = ct.buildings.get(opt.work, 1) - 1
+		ct.building = { key = opt.work, turns_left = 2 }
 	if gold >= 0:
 		camp.state.factions[ct.owner].gold = gold
 	if full:
@@ -65,12 +82,23 @@ func _initialize() -> void:
 	var screen := CityScreen.new()
 	root.add_child(screen)
 	await process_frame # focus needs the screen in the tree
-	screen.open(camp, idx)
-	screen.build_button(focus).grab_focus()
+	if opt.kind == "beasts":
+		screen.open_camp(camp, camp.state.armies[0].id)
+	else:
+		screen.open(camp, idx)
+	if opt.hour != "":
+		screen._picture.hour = float(opt.hour)
+	if opt.weather != "":
+		screen._picture.set_weather(opt.weather, winter)
+	if screen.build_button(focus) != null:
+		screen.build_button(focus).grab_focus()
+	if opt.open == "list":
+		screen._toggle_list()
+	elif opt.open != "":
+		screen._open_building(opt.open)
 	if panel:
 		screen.open_panel()
-	for i in 3:
-		await process_frame
+	await create_timer(maxf(0.2, float(opt.wait))).timeout
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	print("SHOT ", out, " err=", root.get_texture().get_image().save_png(out))

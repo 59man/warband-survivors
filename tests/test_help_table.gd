@@ -216,26 +216,6 @@ func test_quick_battle_describes_the_focused_preset() -> void:
 	q.free()
 
 
-func test_town_name_bands_never_meet_in_any_size() -> void:
-	for size in ["village", "town", "city"]:
-		var c := Campaign.create(1)
-		c.state.cities[0].size = size
-		var s := CityScreen.new()
-		vp.add_child(s)
-		s.open(c, 0)
-		var rects := s.label_rects()
-		var keys := rects.keys()
-		for i in keys.size():
-			T.ok(CityScreen.PLAN_RECT.encloses(rects[keys[i]]), "%s: %s inside the plan"
-				% [size, keys[i]])
-			for j in range(i + 1, keys.size()):
-				T.ok(
-					not (rects[keys[i]] as Rect2).intersects(rects[keys[j]]),
-					"%s: the names of %s and %s meet" % [size, keys[i], keys[j]],
-				)
-		s.free()
-
-
 func test_the_deploy_hint_shows_and_goes_after_the_first_placement() -> void:
 	var b := _battle()
 	T.ok(b.hud.deploy_visible() and b.hud.deploy_hint_visible(), "the hint shows in deployment")

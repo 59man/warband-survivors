@@ -1,0 +1,177 @@
+"""The painted towns of the town screen (owner note 12): one wide picture for each faction, cut into layers.
+
+blender -b -P tools/blender/town.py -- <humans|dead|cult|beasts> [--only base,keep,smithy] [--percent 100] [--samples 64]
+    assets/ui/town/<kind>/<layer>.webp       the layer by daylight, transparent round it, its shadow on the ground included
+    assets/ui/town/<kind>/<layer>_lamp.webp  the light of its own fires and windows, on black: the game adds it
+    assets/ui/town/<kind>/places.json        where everything goes, in pixels of the 2560 x 1440 picture (ui/town_picture.gd)
+blender -b -P tools/blender/town.py -- <kind> --view 3 [--hour day|night] [--work keep] --out build/shots/town.png [--percent 50] [--samples 16]
+    a look at the whole town with every building at that level
+
+Layers: "base" (the land, with an empty sky: the game draws it), "houses_1", "houses_2" (a town's and a city's houses), and for each
+building <key>_0 (its plot), <key>_1 ... <key>_<last>, and <key>_work (the scaffold round it).
+Local coordinates of a building: its front looks to -y, the camera's side. One unit is a metre.
+"""
+import importlib
+import json
+import os
+import sys
+
+import bpy
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from town_kit import *  # noqa: E402,F403
+import town_kit as kit  # noqa: E402
+
+town = importlib.import_module("town_" + kit.KIND)
+S = kit.S
+MARGIN = 34  # pixels round a layer for its shadow and the light it throws
+
+
+def made(fn, *args):
+    """The objects and marks that fn makes."""
+    old, n = len(MADE), {k: len(v) for k, v in MARKS.items()}
+    fn(*args)
+    marks = {k: v[n[k]:] for k, v in MARKS.items()}
+    return set(MADE[old:]), marks
+
+
+def px(p):
+    q = world_to_camera_view(S, S.camera, V(p))
+    return q.x * SIZE[0], (1 - q.y) * SIZE[1]
+
+
+def per_metre(p):
+    return SIZE[0] * S.camera.data.lens / 36 / -(S.camera.matrix_world.inverted() @ V(p)).z
+
+
+def hull(pts):
+    pts = sorted(set((round(x), round(y)) for x, y in pts))
+    def half(ps):
+        out = []
+        for p in ps:
+            while len(out) > 1 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+    return [list(p) for p in half(pts) + half(pts[::-1])]
+
+
+def corners(objs, shadow=False):
+    """The pixels of every corner; `shadow`: where the sun throws it on the ground."""
+    pts = [o.matrix_basis @ v.co for o in objs if o.type == "MESH" for v in o.data.vertices]
+    if shadow:
+        d = bpy.data.objects["sun"].rotation_euler.to_matrix() @ V((0, 0, -1))
+        pts = [p - d * (max(0, p.z - land(p.x, p.y)) / d.z) for p in pts[::3]]
+    return [px(p) for p in pts]
+
+
+def light(day, lamps):
+    """Daylight and lamplight are drawn apart; the game adds them up for the hour."""
+    for o in bpy.data.objects:
+        if o.type == "LIGHT":
+            o.hide_render = not (day if o.data.type == "SUN" else lamps)
+    S.world.node_tree.nodes["Background"].inputs[1].default_value = .62 if day else 0
+    for m in bpy.data.materials:
+        for n in m.node_tree.nodes if m.use_nodes else ():
+            if n.name == "haze":
+                n.inputs[1].default_value = 1 if day else 0
+            elif n.name == "light":
+                n.inputs[1].default_value = (2.2 if m.name.startswith("window") else 9) if lamps else 0
+
+
+def camera():
+    cam = bpy.data.cameras.new("cam")
+    cam.lens, cam.clip_end = town.CAMERA[2], 2000
+    co = bpy.data.objects.new("cam", cam)
+    co.location, co.rotation_euler = town.CAMERA[0], (rad(90 - town.CAMERA[1]), 0, 0)
+    S.collection.objects.link(co)
+    S.camera = co
+    S.render.resolution_x, S.render.resolution_y = SIZE
+    S.render.resolution_percentage = A.percent
+    sun = bpy.data.lights.new("sun", "SUN")
+    sun.energy, sun.color, sun.angle = town.SUN
+    so = bpy.data.objects.new("sun", sun)
+    so.rotation_euler = (rad(48), 0, rad(-42))
+    S.collection.objects.link(so)
+    world(town.SKY, .62)
+    S.view_settings.view_transform, S.view_settings.look, S.view_settings.exposure = "AgX", "AgX - Medium High Contrast", town.EXPOSURE
+    S.render.use_persistent_data = True
+    S.render.film_transparent = True
+    bpy.context.view_layer.update()
+
+
+def main():
+    camera()
+    base, base_marks = made(town.land_and_roads)
+    layers = {}  # name -> (key, objects, marks, place)
+    for n, fn in enumerate(town.HOUSES):
+        layers["houses_%d" % (n + 1)] = ("houses_%d" % (n + 1), *made(fn), None)
+    want = set(A.only.split(",")) if A.only else None
+    for key, (x, y, turn, size, last, fn) in town.BUILDINGS.items():
+        levels = range(last + 1) if A.view < 0 else [min(A.view, last)]
+        for lv in levels:
+            def one(lv=lv):
+                with Spot(x, y, turn, z=None if size else 0):
+                    fn(lv) if lv else (plot(size[0], size[1]) if size else None)
+            if lv or size:
+                layers["%s_%d" % (key, lv)] = (key, *made(one), (x, y))
+        if size and (A.view < 0 or key == A.work):
+            def poles():
+                with Spot(x, y, turn):
+                    scaffold(*size)
+            layers[key + "_work"] = (key, *made(poles), (x, y))
+    bpy.context.view_layer.update()
+    print("TOWN %s objects=%d layers=%d" % (kit.KIND, len(bpy.data.objects), len(layers)))
+    if A.view >= 0:
+        S.render.film_transparent = False
+        light(A.hour == "day", A.hour != "day")
+        S.render.image_settings.file_format = "PNG"
+        render(os.path.abspath(A.out), A.samples)
+        return
+
+    os.makedirs(OUT, exist_ok=True)
+    marks = lambda ms: {k: [[round(c, 1) for c in px(p)] + [round(s * per_metre(p), 1)] for p, s in v] for k, v in ms.items() if v}
+    order = sorted(town.BUILDINGS, key=lambda k: -(town.BUILDINGS[k][1] if town.BUILDINGS[k][3] else 999))
+    places = {"size": SIZE, "order": order, "folk": town.FOLK, "layers": {"base": {"rect": [0, 0, *SIZE], **marks(base_marks)}}, "hit": {}, "walks": []}
+    for name, (key, objs, ms, _) in layers.items():
+        outline = corners(objs)
+        pts = outline + corners(objs, True)
+        x0, y0 = max(0, int(min(p[0] for p in pts)) - MARGIN), max(0, int(min(p[1] for p in pts)) - MARGIN)
+        x1, y1 = min(SIZE[0], int(max(p[0] for p in pts)) + MARGIN), min(SIZE[1], int(max(p[1] for p in pts)) + MARGIN)
+        places["layers"][name] = {"rect": [x0, y0, x1 - x0, y1 - y0], **marks(ms)}
+        if not name.startswith("houses") and not name.endswith("_work"):
+            places["hit"][name] = hull(outline)
+    for walk in town.WALKS:
+        line = curve(walk["at"], 4)
+        places["walks"].append({"after": walk["after"], "at": [[*(round(c, 1) for c in px((p.x, p.y, land(p.x, p.y)))), round(per_metre((p.x, p.y, 0)), 2)] for p in line]})
+    with open(os.path.join(OUT, "places.json"), "w") as f:
+        json.dump(places, f, separators=(",", ":"))
+        f.write("\n")
+
+    S.render.image_settings.file_format, S.render.image_settings.quality = "WEBP", 90
+    S.render.use_border = S.render.use_crop_to_border = True
+    everything = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE")]
+    spots = [o for o in bpy.data.objects if o.type == "LIGHT" and o.data.type != "SUN"]
+    for name in ["base"] + list(layers):
+        if want and name not in want and name.rsplit("_", 1)[0] not in want:
+            continue
+        mine = base if name == "base" else layers[name][1]
+        x, y, w, h = places["layers"][name]["rect"]
+        S.render.border_min_x, S.render.border_max_x = x / SIZE[0], (x + w) / SIZE[0]
+        S.render.border_min_y, S.render.border_max_y = 1 - (y + h) / SIZE[1], 1 - y / SIZE[1]
+        for day in (True, False):
+            light(day, not day)
+            S.render.film_transparent = day
+            for o in everything:
+                o.hide_render = not (o in mine or o in base)
+                o.is_shadow_catcher = day and name != "base" and o in GROUND
+                o.visible_shadow = name == "base" or o in mine or o in GROUND or not day  # the land's own shadows are on the land
+                o.is_holdout = day and name != "base" and o in base and o not in GROUND
+            for o in spots:
+                o.hide_render = day or o not in mine
+            render(os.path.join(OUT, name + ("" if day else "_lamp") + ".webp"), A.samples if day else max(16, A.samples // 2))
+        print("LAYER", name, w, h, flush=True)
+
+
+main()

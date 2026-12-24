@@ -56,9 +56,11 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - City kit (wall, gate, tower, keep, stair door, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
 - Main menu pictures and oak buttons: `blender -b -P tools/blender/menu.py -- street [--only street,new,..] [--percent 60] [--samples 16]`
   writes `assets/ui/menu/*.png` and `places.json` (full size about 6 min, a draft 1 min), `-- oak` writes `assets/ui/oak_*.png`; then `--import`.
-- Building pictures for the town screen (ink lines, light wash, transparent, 512 px; each building at levels 0 to last):
-  `blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N]` writes `assets/ui/buildings/<key>_<level>.png`
-  (about 8 s for all 16).
+- Town screen (one painted scene for each faction, cut into layers for each building and level, by day and by lamplight):
+  `blender -b -P tools/blender/town.py -- humans|dead|cult|beasts [--only keep_3,market_work] [--percent 40] [--samples 48]`
+  writes `assets/ui/town/<kind>/*.webp` and `places.json`; `--view 3 --hour day|night --out <file>` draws one whole picture of the town at that level instead. The
+  walkers: `blender -b -P tools/blender/folk.py`. Then `--import`. Look at it in the game's own light:
+  `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1920x1080 -s tests/render_city_shot.gd -- --out=build/shots/t.png --size=city --built [--kind=dead] [--hour=21] [--weather=rain] [--winter] [--work=market] [--open=keep|list]`
 - Unit pictures for the cards (`assets/ui/portraits/<key>.png`, 256 px, from the models): `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tools/make_portraits.gd [-- --only=a,b]`, then `godot --headless --path . --import`.
 - Unit models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` writes
   `assets/models/<key>.glb` and the single-surface `<key>_ss.glb` the game draws. Look at one: `tools/view_model.sh <key>`.

@@ -104,12 +104,12 @@ func test_city_screen_reads_owner_set() -> void:
 	T.eq(c.kind_of(2), "dead", "city 2 is the Dead's")
 	T.ok(not c.free_places(2) < 0, "free places is a count")
 	var s := _screen(c, 2)
-	T.ok(s.build_button("market") == null, "the Dead city offers no market")
-	T.ok(s.build_button("farm") != null, "but the farm of the Dead set stands")
-	T.ok(s.build_button("barracks") != null, "and the barracks")
+	T.ok(not s._rows.has("market"), "the Dead city offers no market")
+	T.ok(s._rows.has("farm"), "but the farm of the Dead set stands")
+	T.ok(s._rows.has("barracks"), "and the barracks")
 	# Harrowgate (city 0) is the Humans': its market still stands
 	var h := _screen(c, 0)
-	T.ok(h.build_button("market") != null, "the Humans city still offers its market")
+	T.ok(h._rows.has("market"), "the Humans city still offers its market")
 	s.free()
 	h.free()
 

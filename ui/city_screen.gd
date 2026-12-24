@@ -1,67 +1,37 @@
 class_name CityScreen
 extends Control
-## The city screen: the town as an inked plan on stained parchment (ui/ink.gd; the same look as the campaign map). The
-## fixed layout from CityLayouts is drawn in ink: the wall across the plan, gate and towers (dashed before they are
-## built), the keep and every building by kind and level (Ink.building), scenery houses. A building stands on one of the
-## city's building places (CityLayouts places; Campaign.place_of), a free place is an empty plot ("Free place"). Each
-## building of the faction is a Button on the plan (it draws nothing but its name and level, over the building's picture of its level; the focused
-## place gets a red ink outline), so the D-pad moves between places with Godot's focus. At the side the buildings are a
-## list of rows (the picture of its level, name, level pips, coin and cost and hourglass and turns of the next level, or a
-## lock and what it needs, or "Complete") and under it the focused building: its next level's picture, what that level
-## gives, a Build button. A on a place builds its next level (a place that cannot be built is disabled but still takes
-## the cursor, so its reason can be read). A row can be clicked to put the cursor on its place.
-## X opens the panel (phase C Task 10): recruit cards with their price on top, under them the garrison strip (left) and the
-## army strip (right) of own troops standing here, all UnitCards, one per regiment (men over a full regiment on the bar).
+## The town screen: the faction's painted town over the whole screen (TownPicture), a plate of iron on top (name, gold,
+## upkeep) and three buttons below. A click on a building, or on the plot where one can be built, opens its panel over the
+## picture: what it is, what its next level gives, price and turns, a Build button that asks before it spends. "Buildings"
+## opens the same panel with the list of them all (picture, name, level pips, cost and turns of the next level, or a lock and
+## what it needs), which also holds what has no place in the picture yet (a wall, a village's fourth building). The arrows
+## move between the buildings with Godot's focus; the one pointed at or focused is lit and named.
+## "Garrison and recruits" opens the big panel (phase C Task 10): recruit cards with their price on top, under them the
+## garrison strip (left) and the army strip (right) of own troops standing here, all UnitCards, one per regiment.
 ## A click on a recruit card hires a regiment; a click on a strip card moves that regiment to the other side, Shift-click
-## every regiment of its type (mouse only; the pad's A moves one regiment); a small Promote plate under a garrison card
-## promotes that regiment (price in its tooltip; one plate per choice of the type's `next`, named after the target when
-## there are several); a Merge plate under a regiment below full that has a mate of its type in the same strip pours the
-## smallest mate into it (Campaign.merge). Beside the army heading a "Raise an
-## army" plate raises a new, empty army here (Campaign.raise_army; price on it, the reason in its tooltip when it
-## cannot), and with several own armies here a picker chooses which one the strip shows (mouse only). B / Esc / Start closes the panel, then the screen (signal `closed`; the scene around it hides it).
+## every regiment of its type; a small Promote plate under a garrison card promotes it, a Merge plate joins two. The "Raise an
+## army" plate raises a new, empty army here (Campaign.raise_army), and with several own armies here a picker chooses which one
+## the strip shows. A horde's camp is the same screen (open_camp) with its recruits in a panel of their own.
+## Esc closes a panel, then the screen (signal `closed`; the scene around it hides it).
 ## It changes the campaign only through Campaign's city actions. The scene calls MapScreen.refresh() on `closed`.
 
 signal closed
 
-const PLAN_RECT := Rect2(16, 68, 800, 716) # the town of any layout fits in it, at plan_scale
-const SIDE_RECT := Rect2(832, 68, 432, 716)
-const MAX_SCALE := 10.0 # pixels per metre; a bigger city is drawn smaller (plan_scale)
-const PLAN_MARGIN := 30.0 # the burnt edge of the parchment: the walls stay inside it
-const PLACE_SIZE := Vector2(180, 124)
-const NAME_WIDTH := 150.0 # a structure (wall, gate, towers) is only a name this wide
-const LABEL_GAP := 10.0 # at least this much paper between two name bands
-const PICTURE_PLAN := 164.0 # the picture on the plan is a square this big at most; it reaches up over the ground above its place
-const PICTURES_STYLE := "res://assets/ui/buildings/%s/%s_%d.png" # a faction's own version of a building (GameData.town_style), tried first
-const PICTURES := "res://assets/ui/buildings/%s_%d.png" # per building key and level, level 0 = the empty plot (tools/blender/buildings.py)
-const PICTURE_WASH := Color(0.86, 0.8, 0.74) # the light wash of the pictures is darkened a little to stand out on the parchment
-const PICTURE_CROP := Rect2(24, 24, 464, 464) # of the 512 px picture: the sixteen drawings fit in it
-const PLAN_WASH := Color(0.72, 0.64, 0.56) # darker still on the plan, where the pictures stand on stained paper
+const SIDE_W := 432.0
+const EDGE := 16.0 # between a panel and the edge of the screen
+const TOP := 68.0 # below the plate on top
+const FOOT := 76.0 # above the buttons below
+const CAMP_W := 800.0
 const ROW_PICTURE := 44.0 # the rows are text-bound; the list scrolls when they do not all fit (_list)
 const DETAIL_PICTURE := 120.0
 const DETAIL_HEIGHT := 176.0 # name, two lines of effect, a line of reason and the Build button
 const RED := Color("#a3150c") # a cost the faction cannot pay, what a building needs: red ink readable on parchment
-const LABEL_H := 48.0 # the band at the bottom of a place that holds its name and level
-const FOOT_UP := 64.0 # how much of a picture's top two places keep clear of each other (see _clear_of_places)
-const MIN_PICTURE := 120.0 # a picture on the plan is at least this tall (see _fits)
-const NAME_FONT := 18
-const BACKDROP := Color("#14160f")
-const GHOST_COLOURS := [
-	"font_color",
-	"font_hover_color",
-	"font_focus_color",
-	"font_pressed_color",
-	"font_hover_pressed_color",
-	"font_disabled_color",
-	"font_outline_color",
-]
 const STRIP_MIN := 140.0 # a troop strip is as tall as its cards (and a Promote plate), up to STRIP_MAX, then it scrolls
 const STRIP_MAX := 280.0
 const PANEL_W := 1160.0
 const CELL_W := 156.0 # a garrison cell: wide enough for the widest Promote plate (a choice shows its target's name, "Crossbowman"), every card centred in one
 const STRIP_PAD := 6 # room inside the scroll area for the focus outline of a card at its edge
 const DIM := Color(1, 1, 1, 0.55) # a card that cannot be used now
-const UNOWNED := Color("#6b6a5c")
-const WALL_FILL := Color("#8f7a55") # stone on the plan: a little darker than the paper
 
 var c: Campaign
 var city := -1
@@ -69,8 +39,14 @@ var panel_open := false
 var _help: CampaignHelp
 var _confirm: ConfirmDialog
 
-var _places := { } # building key to its Button on the plan
-var _plots: Array[Button] = [] # the Buttons of the free building places (empty plots, no building yet)
+var _picture: TownPicture
+var _drawn := "" # what the picture was laid out for: it is laid out again only when a building changes
+var _plate: PanelContainer # the name of the building pointed at
+var _plate_name: Label
+var _plate_pips: Label
+var _buildings: Button # opens the list of them all
+var _tools: HBoxContainer # the buttons below
+var _recruits: Control # a camp's own panel of recruits
 var _rows := { } # building key to its row (a PanelContainer) in the list at the side
 var _side: PanelContainer # the side panel: it must not change size with the focused building
 var _list: ScrollContainer # holds the rows: nine (smithy since phase 4) no longer fit with the detail at 1280x800
@@ -80,11 +56,6 @@ var _d_effect: Label
 var _d_build: Button
 var _said := false # _msg shows a message of say(), not the reason the focused building cannot be built
 var _focus_key := ""
-var _scale := MAX_SCALE # pixels per metre of the open city's plan
-var _metres := { } # building key to the layout rect (metres) its place stands for
-var _seed := 0
-var _ink: Control # the plan's ink: walls, buildings (redrawn on refresh)
-var _top: Control # the red focus outline (redrawn when focus moves)
 var _back: Button
 var _bar_name: Label
 var _bar_gold: Label
@@ -128,10 +99,10 @@ func open(camp: Campaign, idx: int) -> void:
 	camp_army = -1
 	panel_open = false
 	_army_pick = -1
-	_build()
 	_focus_key = "keep"
+	_build()
 	refresh()
-	_places[_focus_key].grab_focus()
+	_focus_place()
 
 
 ## Show the horde camp of army `army` (phase 8 Part 3 Task 4): the Beasts hold no towns, so this is the one screen where a
@@ -142,11 +113,11 @@ func open_camp(camp: Campaign, army: int) -> void:
 	camp_army = army
 	panel_open = false
 	_army_pick = -1
-	_build()
 	var core := CampaignData.camp_core(_kind())
-	_focus_key = core if core != "" else _rows.keys()[0]
+	_focus_key = core if core != "" else String(_building_set().keys()[0])
+	_build()
 	refresh()
-	_d_build.grab_focus() # a camp has no plan buttons: the focused row's Build plate takes the focus (rows cannot)
+	_focus_place()
 
 
 ## Whether this screen shows a horde camp rather than a town.
@@ -239,26 +210,16 @@ func refresh() -> void:
 	_bar_converts.visible = converts >= 0
 	_bar_converts.text = "Converts %d" % converts if converts >= 0 else ""
 	_bar_upkeep.text = _upkeep_text()
-	for key: String in _places:
-		var level: int = ct.buildings.get(key, 0)
-		var b: Button = _places[key]
-		b.text = "%s\nLevel %d%s" % [
-			CampaignData.building(_kind(), key).name,
-			level,
-			" > %d" % (level + 1) if ct.building.get("key", "") == key else "",
-		]
-		b.disabled = _can_build(key) != ""
-		_update_row(key, ct, level)
+	for key: String in _rows:
+		_update_row(key, ct, ct.buildings.get(key, 0))
 	var garrison := Regiments.men(ct.garrison_regiments)
 	var army := _army_here()
 	_summary.text = "Garrison: %d" % garrison + (
 		"" if army < 0 else "     Army here: %d" % Regiments.men(c.state.armies[c.army_index(army)].regiments)
 	)
+	_lay_out()
 	_style_rows()
 	_update_detail()
-	if _ink != null:
-		_ink.queue_redraw()
-		_top.queue_redraw()
 	if panel_open:
 		_update_panel()
 
@@ -298,36 +259,14 @@ func focused_key() -> String:
 	return _focus_key
 
 
+## The Button over building `key` in the picture (its plot when it is not built), null when nothing of it is drawn.
 func build_button(key: String) -> Button:
-	return _places.get(key)
+	return _picture.spots.get(key)
 
 
 ## The back button at the side (Esc, B).
 func back_button() -> Button:
 	return _back
-
-
-## The rects (screen pixels) the red ink outline is drawn around: the focused place, and for the wall and towers also
-## the gate and the tower blocks they stand for. A building that is not built yet has the first free plot outlined
-## (where it would stand). Empty when no place has the cursor.
-func focus_outlines() -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	if is_camp():
-		return out # a camp has no town plan to outline
-	if not _places.has(_focus_key) or _is_ghost(_focus_key) and _plots.is_empty():
-		return out # a building with no place and no free plot to show it on
-	var b: Button = _places[_focus_key]
-	var own := Rect2(b.position, b.size)
-	if not _is_structure(_focus_key):
-		own = own.merge(_picture_px(b)) # the outline holds the picture too
-	out.append(own.grow(3.0))
-	var layout: Dictionary = CityLayouts.BY_SIZE[c.state.cities[city].size]
-	if _focus_key == "wall":
-		out.append(_px(CityLayouts.gate_rect(layout)).grow(4.0))
-	elif _focus_key == "towers":
-		for y: float in layout.towers:
-			out.append(_px(CityLayouts.tower_rect(layout, y)).grow(3.0))
-	return out
 
 
 func recruit_card(key: String) -> UnitCard:
@@ -416,7 +355,7 @@ func close_panel() -> void:
 	panel_open = false
 	_panel.visible = false
 	_set_plan_focus(true)
-	_places[_focus_key if _focus_key != "" else "keep"].grab_focus()
+	_focus_place()
 
 
 func say(text: String) -> void:
@@ -440,6 +379,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed(&"ui_cancel", false) or e.is_action_pressed(&"pause", false):
 		if panel_open:
 			close_panel()
+		elif _recruits != null and _recruits.visible:
+			_recruits.visible = false
+		elif _side.visible:
+			close_side()
 		else:
 			closed.emit()
 	elif e.is_action_pressed(&"city_panel", false):
@@ -465,11 +408,73 @@ func _on_place_focus(key: String) -> void:
 	_style_rows()
 	_show_row.call_deferred()
 	_update_detail()
-	if _top != null:
-		_top.queue_redraw()
+	_name_plate(key)
 
 
-## The Build button and a click on a place ask first (one click spends gold); a building that cannot be started says why.
+## The cursor on the focused building in the picture, or on the buttons below when it has no place there.
+func _focus_place() -> void:
+	var b := build_button(_focus_key)
+	if b != null:
+		b.grab_focus()
+	else:
+		_buildings.grab_focus()
+
+
+## A click on a building opens its panel, on the side of the picture where it does not cover the building.
+func _open_building(key: String) -> void:
+	_on_place_focus(key)
+	_open_side(false)
+	_d_build.grab_focus()
+
+
+## The panel of the focused building; `all`: with the list of every building over it.
+func _open_side(all: bool) -> void:
+	_list.visible = all
+	var left := not all and _picture.rect_of(_focus_key).get_center().x > size.x * 0.55
+	_side.anchor_left = 0.0 if left else 1.0
+	_side.anchor_right = _side.anchor_left
+	_side.offset_left = EDGE if left else -EDGE - SIDE_W
+	_side.offset_right = _side.offset_left + SIDE_W
+	_side.anchor_top = 0.0 if all else 1.0
+	_side.offset_top = TOP if all else -FOOT
+	_side.anchor_bottom = 1.0
+	_side.offset_bottom = -FOOT
+	_side.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_side.visible = true
+	_show_row.call_deferred()
+
+
+func close_side() -> void:
+	_side.visible = false
+	_focus_place()
+
+
+func _toggle_list() -> void:
+	if _side.visible and _list.visible:
+		close_side()
+	else:
+		_open_side(true)
+
+
+## The name and level of a building over its picture ("" hides it).
+func _name_plate(key: String) -> void:
+	var at := _picture.rect_of(key)
+	_plate.visible = key != "" and at.has_area() and not panel_open
+	if not _plate.visible:
+		return
+	var level: int = _ct().buildings.get(key, 0)
+	_plate_name.text = CampaignData.building(_kind(), key).name
+	_plate_pips.text = "Level %d" % level if level > 0 else "Not built"
+	_plate.reset_size()
+	var want := Vector2(at.get_center().x - _plate.size.x * 0.5, at.position.y - _plate.size.y - 6.0)
+	_plate.position = want.clamp(Vector2(EDGE, TOP), size - _plate.size - Vector2(EDGE, FOOT)).round()
+
+
+func _hovered(key: String) -> void:
+	_name_plate(key if key != "" else _focus_key)
+
+
+## The Build button asks first (one click spends gold); a building that cannot be started says why.
 func _build_pressed(key: String) -> void:
 	var name: String = CampaignData.building(_kind(), key).name
 	var reason := _can_build(key)
@@ -502,39 +507,48 @@ func _confirm_closed() -> void:
 	if panel_open:
 		return
 	_set_plan_focus(true)
-	if _places.has(_focus_key):
-		_places[_focus_key].grab_focus()
-	elif _rows.has(_focus_key):
-		(_rows[_focus_key] as Control).grab_focus()
+	if _side.visible:
+		_d_build.grab_focus()
+	else:
+		_focus_place()
 
 
 func _set_plan_focus(on: bool) -> void:
 	var mode := Control.FOCUS_ALL if on else Control.FOCUS_NONE
-	for b: Button in _places.values():
+	for b: Button in _picture.spots.values() + [_buildings, _troops, _back, _d_build]:
 		b.focus_mode = mode
-	if _troops != null: # a camp has no "Garrison and recruits" plate
-		_troops.focus_mode = mode
-	_back.focus_mode = mode
-	_d_build.focus_mode = mode
 
-# ---- building the plan ----
+# ---- building the screen ----
 
 
 func _build() -> void:
-	if is_camp():
-		_build_camp()
-		return
 	for ch in get_children():
 		remove_child(ch)
 		ch.queue_free()
-	_places.clear()
-	_plots.clear()
-	_metres.clear()
 	_rows.clear()
 	_recruit.clear()
 	_panel_msg = null
+	_recruits = null
+	_drawn = ""
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) # a CanvasLayer parent gives no size by itself
+	_picture = TownPicture.new()
+	_picture.hour = TownPicture.START_HOURS[int(c.state.turn) % TownPicture.START_HOURS.size()]
+	_picture.hovered.connect(_hovered)
+	add_child(_picture)
+	_plate = PanelContainer.new()
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.add_theme_stylebox_override("panel", TownPlate._plate_box())
+	add_child(_plate)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate.add_child(names)
+	_plate_name = UiTheme.label(names, "", 22, UiTheme.TEXT)
+	_plate_name.add_theme_font_override("font", UiTheme.font("head"))
+	_plate_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_plate_pips = UiTheme.label(names, "", UiTheme.FONT, UiTheme.DIM)
+	_plate_pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var bar := UiTheme.top_bar(self, MapScreen.TOP_RECT) # the same iron plate as the map's
 	_bar_name = UiTheme.label(bar, "", UiTheme.TITLE, UiTheme.TEXT)
 	_bar_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -551,22 +565,14 @@ func _build() -> void:
 	_bar_converts = UiTheme.label(bar, "", 22, UiTheme.TEXT)
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
 	help.name = "Help"
-	help.focus_mode = Control.FOCUS_NONE # the plan keeps the focus; H opens it too
-	var layout: Dictionary = CityLayouts.BY_SIZE[c.state.cities[city].size]
-	_scale = plan_scale(layout)
-	_seed = int(c.state.cities[city].node) * 31 + 7
-	add_child(Ink.parchment(PLAN_RECT, _seed))
-	_ink = _layer(_draw_ink)
-	_ink.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # the 512 px pictures are drawn at about 100 px
-	for key: String in _building_set(): # the wall and towers stand where they stand, the buildings give way to them
-		if _is_structure(key):
-			_add_place(key, layout)
-	_add_place("keep", layout)
-	_add_building_places(layout)
-	_top = _layer(_draw_top)
+	help.focus_mode = Control.FOCUS_NONE # the picture keeps the focus; H opens it too
+	_build_tools()
 	_build_side()
-	_build_panel()
-	_build_hire()
+	if is_camp():
+		_add_camp_recruits()
+	else:
+		_build_panel()
+		_build_hire()
 	_confirm = ConfirmDialog.new()
 	_confirm.opened.connect(_set_plan_focus.bind(false))
 	_confirm.closed.connect(_confirm_closed)
@@ -576,87 +582,72 @@ func _build() -> void:
 	help.pressed.connect(_help.open)
 
 
-## The horde camp screen (phase 8 Part 3 Task 4): the army's name, its camp's buildings (the same rows as a town, no wall or
-## towers: a camp has none) and its recruits from the camp's own set. Its actions go through Campaign.can_build_camp /
-## start_build_camp / can_recruit_camp / recruit_camp (`_can_build`, `_do_build`, `_can_recruit`, `_do_recruit`).
-func _build_camp() -> void:
-	for ch in get_children():
-		remove_child(ch)
-		ch.queue_free()
-	_places.clear()
-	_plots.clear()
-	_metres.clear()
-	_rows.clear()
-	_recruit.clear()
-	_panel_msg = null
-	_ink = null # no town plan here: the ink layers and the side panel's plates are a town's
-	_top = null
-	_troops = null
-	_picker = null
-	theme = UiTheme.make()
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bar := UiTheme.top_bar(self, MapScreen.TOP_RECT)
-	_bar_name = UiTheme.label(bar, "", UiTheme.TITLE, UiTheme.TEXT)
-	_bar_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_summary = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.TEXT)
-	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
-	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
-	_bar_bone_icon = Ink.Symbol.new("bone", UiTheme.TEXT, 26.0) # hidden for a camp: a horde has no bones
-	bar.add_child(_bar_bone_icon)
-	_bar_bones = UiTheme.label(bar, "", 22, UiTheme.TEXT)
-	_bar_upkeep = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
-	_bar_upkeep.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
-	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
-	help.name = "Help"
-	help.focus_mode = Control.FOCUS_NONE
-	_add_camp_buildings()
-	_add_camp_recruits()
-	_confirm = ConfirmDialog.new()
-	_confirm.opened.connect(_set_plan_focus.bind(false))
-	_confirm.closed.connect(_confirm_closed)
-	add_child(_confirm)
-	_help = CampaignHelp.new(_kind()) # last: over everything
-	add_child(_help)
-	help.pressed.connect(_help.open)
-
-
-## The camp's buildings: a row per building of the faction's own camp set (no wall or towers: a camp has none), the detail
-## under them and the Back plate. `_make_row` and `_build_detail` are the town screen's, read through `_can_build`.
-func _add_camp_buildings() -> void:
-	var p := PanelContainer.new()
-	_fill_right(p)
-	add_child(p)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	p.add_child(box)
-	UiTheme.heading(box, "Camp")
-	_list = ScrollContainer.new()
-	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(_list)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 2)
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_child(list)
-	for key: String in _building_set():
-		_make_row(list, key)
-	_build_detail(box)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 8)
-	box.add_child(buttons)
-	_back = UiTheme.button(buttons, "Back to the map", Vector2(0, 48))
-	_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+## The three buttons under the picture.
+func _build_tools() -> void:
+	_tools = HBoxContainer.new()
+	_tools.add_theme_constant_override("separation", 12)
+	_tools.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_tools.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_tools.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_tools.offset_bottom = -EDGE
+	_tools.offset_top = -EDGE
+	add_child(_tools)
+	_buildings = UiTheme.button(_tools, "Buildings", Vector2(200, 48))
+	_buildings.pressed.connect(_toggle_list)
+	_troops = UiTheme.button(_tools, "Recruits" if is_camp() else "Garrison and recruits", Vector2(260, 48))
+	_troops.pressed.connect(_toggle_recruits if is_camp() else open_panel)
+	_back = UiTheme.button(_tools, "Back to the map", Vector2(200, 48))
 	_back.pressed.connect(closed.emit)
+
+
+func _toggle_recruits() -> void:
+	_recruits.visible = not _recruits.visible
+
+
+## Lays the picture out for what stands here, when that changed.
+func _lay_out() -> void:
+	var ct := _ct()
+	var kind := _kind()
+	var size_class: String = "city" if is_camp() else ct.size
+	var plots := true
+	if not is_camp():
+		var taken := 0
+		for key: String in _building_set():
+			if CampaignData.needs_place(key, kind) and (ct.buildings.get(key, 0) > 0 or ct.building.get("key", "") == key):
+				taken += 1
+		plots = taken < CityLayouts.BY_SIZE[ct.size].places.size()
+	var now := str([kind, size_class, ct.buildings, ct.building, plots])
+	if now != _drawn:
+		_drawn = now
+		var focused := get_viewport().gui_get_focus_owner() is TownPicture.Spot
+		var work: String = ct.building.get("key", "")
+		var turns := 1
+		if work != "":
+			turns = CampaignData.building(kind, work).levels[int(ct.buildings.get(work, 0))].turns
+		_picture.colour = c.faction_colour(_owner()) if _owner() >= 0 else Color("#6b6a5c")
+		_picture.lay_out(kind, size_class, ct.buildings, ct.building, turns, plots)
+		for key: String in _picture.spots:
+			var b: Button = _picture.spots[key]
+			b.pressed.connect(_open_building.bind(key))
+			b.focus_entered.connect(_on_place_focus.bind(key))
+		if focused:
+			_focus_place()
+	var cell: Vector2i = c.state.armies[c.army_index(camp_army)].cell if is_camp() else ct.cell
+	_picture.set_weather(c.weather_at(cell), c.season() == "winter")
 
 
 ## The camp's recruits: a card per troop of the faction's recruit list (hired through Campaign.recruit_camp, `_recruit_pressed`),
 ## and the horde's own regiments below.
 func _add_camp_recruits() -> void:
 	var p := PanelContainer.new()
-	p.position = PLAN_RECT.position
-	p.custom_minimum_size = PLAN_RECT.size
-	p.size = PLAN_RECT.size
+	p.anchor_bottom = 1.0
+	p.offset_left = EDGE
+	p.offset_right = EDGE + CAMP_W
+	p.offset_top = TOP
+	p.offset_bottom = -FOOT
+	p.visible = false
 	add_child(p)
+	_recruits = p
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	p.add_child(box)
@@ -709,6 +700,7 @@ func _refresh_camp() -> void:
 	]
 	for key: String in _rows:
 		_update_row(key, ct, int(ct.buildings.get(key, 0)))
+	_lay_out()
 	_style_rows()
 	_update_detail()
 	for key: String in _recruit:
@@ -727,197 +719,10 @@ func _refresh_camp() -> void:
 		]
 
 
-## The places of the buildings on the plan: every place of the layout is the Button of the building that stands on it,
-## or an empty plot (a free place). A building with no place (not built yet, or over the limit of an old save) gets a
-## ghost Button on the first free plot, so the cursor, the D-pad and the build confirm work for it as before: it draws
-## nothing and takes no mouse click, the rows at the side start it.
-func _add_building_places(layout: Dictionary) -> void:
-	var by_place := { }
-	for key: String in _building_set():
-		if CampaignData.needs_place(key, _kind()) and c.place_of(city, key) >= 0:
-			by_place[c.place_of(city, key)] = key
-	for i in layout.places.size():
-		if by_place.has(i):
-			_add_place(by_place[i], layout)
-		else:
-			_add_plot(layout.places[i])
-	for key: String in _building_set():
-		if CampaignData.needs_place(key, _kind()) and c.place_of(city, key) < 0:
-			_add_place(key, layout)
-
-
-## The place of a building on the plan: the keep, the gate (the wall and gate building), the first tower place, the
-## place a building stands on, or (a ghost) the first free plot.
-func _add_place(key: String, layout: Dictionary) -> void:
-	var metres := Rect2()
-	var slot := c.place_of(city, key) if CampaignData.needs_place(key, _kind()) else -1
-	var ghost := CampaignData.needs_place(key, _kind()) and slot < 0
-	if key == "keep":
-		metres = layout.keep.rect
-	elif key == "wall":
-		metres = CityLayouts.gate_rect(layout)
-	elif key == "towers": # the tower place nearest the gate
-		metres = CityLayouts.tower_rect(layout, layout.towers[0])
-	elif slot >= 0 and slot < layout.places.size():
-		metres = layout.places[slot]
-	var size := PLACE_SIZE.max(metres.size * _scale)
-	if _is_structure(key): # only a name: the walls, gate and tower blocks are drawn where they stand
-		size = Vector2(NAME_WIDTH, LABEL_H)
-	var pos := PLAN_RECT.get_center() + metres.get_center() * _scale - size / 2.0
-	if key == "wall" or key == "towers": # thin on the wall line: the button stands just inside it
-		pos.x = PLAN_RECT.get_center().x + metres.end.x * _scale
-	if key == "towers" and _places.has("wall"): # the gate's button stands on the same side: stack them
-		pos.y = _places.wall.position.y - size.y - LABEL_GAP
-	pos = _clear_of_places(pos.clamp(PLAN_RECT.position, PLAN_RECT.end - size), size)
-	if ghost: # on the first free plot, else on the keep's place (a full city: nothing is drawn for it anyway)
-		var spot: Button = _plots[0] if not _plots.is_empty() else _places.keep
-		pos = spot.position
-		size = spot.size
-	var b := _new_place_button(pos, size)
-	if ghost:
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for col in GHOST_COLOURS:
-			b.add_theme_color_override(col, Color(0, 0, 0, 0))
-	b.pressed.connect(_build_pressed.bind(key))
-	b.focus_entered.connect(_on_place_focus.bind(key))
-	_places[key] = b
-	_metres[key] = metres
-
-
-## A free building place: an empty plot with the words "Free place". A click only says what to do.
-func _add_plot(metres: Rect2) -> void:
-	var size := PLACE_SIZE.max(metres.size * _scale)
-	var pos := PLAN_RECT.get_center() + metres.get_center() * _scale - size / 2.0
-	pos = _clear_of_places(pos.clamp(PLAN_RECT.position, PLAN_RECT.end - size), size)
-	var b := _new_place_button(pos, size)
-	b.text = "Free place"
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(say.bind("A free place: pick a building in the list to build on it."))
-	_plots.append(b)
-
-
-## A Button over the plan that draws nothing but its name at the bottom (the pictures and the focus are drawn by the ink
-## layers), added to the screen.
-func _new_place_button(pos: Vector2, size: Vector2) -> Button:
-	var b := Button.new()
-	b.size = size
-	b.custom_minimum_size = size
-	b.position = pos
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.add_theme_font_size_override("font_size", NAME_FONT)
-	for col in [
-		"font_color",
-		"font_hover_color",
-		"font_focus_color",
-		"font_pressed_color",
-		"font_hover_pressed_color",
-	]:
-		b.add_theme_color_override(col, Ink.INK)
-	b.add_theme_color_override("font_disabled_color", Ink.INK.lerp(UiTheme.INK_DIM, 0.45))
-	b.add_theme_color_override("font_outline_color", Color(Ink.PAPER, 0.85))
-	b.add_theme_constant_override("outline_size", 5)
-	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		var e := StyleBoxEmpty.new() # the name sits at the bottom, under the drawing; the focus is drawn by _top
-		e.content_margin_top = maxf(0.0, size.y - LABEL_H)
-		e.content_margin_bottom = 2.0
-		b.add_theme_stylebox_override(st, e)
-	add_child(b)
-	return b
-
-
-## The name band of a place (its button's bottom LABEL_H), in plan pixels.
-static func label_rect(pos: Vector2, size: Vector2) -> Rect2:
-	return Rect2(pos.x, pos.y + size.y - LABEL_H, size.x, LABEL_H)
-
-
-## Every place's name band by building key (a test hook: no two meet).
-func label_rects() -> Dictionary:
-	var out := { }
-	for key: String in _places:
-		var b: Button = _places[key]
-		if not _is_ghost(key):
-			out[key] = label_rect(b.position, b.size)
-	for i in _plots.size():
-		out["plot%d" % i] = label_rect(_plots[i].position, _plots[i].size)
-	return out
-
-
-## `pos` moved up or down, the least that clears every earlier place by LABEL_GAP (so no two name bands meet); in a
-## crowded plan, when no spot straight above or below is free, the nearest free spot on an 8 px grid. The tops of the
-## pictures are kept clear too (FOOT_UP) unless the plan is too crowded for that, then only the buttons are.
-func _clear_of_places(pos: Vector2, size: Vector2) -> Vector2:
-	for up in [FOOT_UP, 0.0]:
-		for i in 80:
-			for dir in [1.0, -1.0]:
-				var p := pos + Vector2(0.0, dir * 8.0 * i)
-				if _fits(p, size) and not _hits(p, size, up):
-					return p
-		var best := Vector2.INF
-		var best_d := INF
-		var inside := PLAN_RECT.position.x # town side of the wall: no place stands outside it
-		if _places.has("wall"):
-			inside = maxf(inside, (_places.wall as Button).position.x)
-		var xs := range(int(inside), int(PLAN_RECT.end.x - size.x), 8)
-		xs.append(int(PLAN_RECT.end.x - size.x)) # the grid reaches the plan's edge too
-		for x in xs:
-			for y in range(int(PLAN_RECT.position.y), int(PLAN_RECT.end.y - size.y) + 1, 8):
-				var d := Vector2(x, y).distance_squared_to(pos)
-				if d < best_d and _fits(Vector2(x, y), size) and not _hits(Vector2(x, y), size, up):
-					best = Vector2(x, y)
-					best_d = d
-		if best.is_finite():
-			return best
-	return pos
-
-
-## The ground a place keeps free: its button, and for a building place `up` px of the top of its picture, which reaches
-## up over the ground above the button (the empty top of the drawing may lie under the name of the place above).
-func _footprint(r: Rect2, up: float) -> Rect2:
-	if r.size.y <= LABEL_H:
-		return r
-	return Rect2(r.position.x, r.position.y - up, r.size.x, r.size.y + up)
-
-
-## The place is inside the plan and, for a building place, its picture is not squeezed small by the burnt edge.
-func _fits(pos: Vector2, size: Vector2) -> bool:
-	var room := pos.y + size.y - LABEL_H + 14.0 - (PLAN_RECT.position.y + PLAN_MARGIN) # the picture's height there
-	return PLAN_RECT.encloses(Rect2(pos, size)) and (size.y <= LABEL_H or room >= MIN_PICTURE)
-
-
-## A place at `pos` runs into an earlier one (names and pictures; sideways they may touch, the buttons are wider than the drawing).
-func _hits(pos: Vector2, size: Vector2, up: float) -> bool:
-	var gap := LABEL_GAP / 2.0
-	var mine := _footprint(Rect2(pos, size), up).grow_individual(0.0, gap, 0.0, gap)
-	for b: Button in _places.values() + _plots:
-		if mine.intersects(_footprint(b.get_rect(), up).grow_individual(0.0, gap, 0.0, gap)):
-			return true
-	return false
-
-
-## A plain Control over the plan that only draws (the parchment is a child, so the ink must be one after it).
-func _layer(painter: Callable) -> Control:
-	var l := Control.new()
-	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.draw.connect(painter)
-	add_child(l)
-	return l
-
-
-## Lays panel `p` on SIDE_RECT, its right edge as far from the screen's as SIDE_RECT's is at 1280: a wider window gives it the room.
-func _fill_right(p: Control) -> void:
-	p.custom_minimum_size = SIDE_RECT.size
-	p.anchor_right = 1.0
-	p.offset_left = SIDE_RECT.position.x
-	p.offset_right = SIDE_RECT.end.x - 1280.0
-	p.offset_top = SIDE_RECT.position.y
-	p.offset_bottom = SIDE_RECT.end.y
-
-
 func _build_side() -> void:
 	var p := PanelContainer.new()
 	_side = p
-	_fill_right(p)
+	p.visible = false
 	var frame: StyleBox = theme.get_stylebox(&"panel", &"PanelContainer").duplicate() # less paper above and below: eight rows (farm since phase 4) and the detail need the room
 	frame.content_margin_top = 14.0
 	frame.content_margin_bottom = 10.0
@@ -938,15 +743,6 @@ func _build_side() -> void:
 	for key: String in _building_set():
 		_make_row(list, key)
 	_build_detail(box)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 8)
-	box.add_child(buttons)
-	_troops = UiTheme.button(buttons, "Garrison and recruits", Vector2(0, 48))
-	_troops.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_troops.pressed.connect(open_panel)
-	_back = UiTheme.button(buttons, "Back to the map", Vector2(0, 48))
-	_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_back.pressed.connect(closed.emit)
 
 
 ## A row of the list: the picture of the level, name, pips, then the next level's cost and turns (or what blocks it).
@@ -1004,34 +800,16 @@ static func picture_rect(side: float) -> TextureRect:
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	t.modulate = PICTURE_WASH
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
 
 
-## The empty plot a free place shows: every building's level 0 is the same drawing.
-static func plot_picture() -> Texture2D:
-	return picture("barracks", 0)
-
-
-## The picture of a building at a level (0 = the empty plot); a level above the highest shows the highest. Kept in
-## `_pictures`: a draw command holds only the texture's RID, so an AtlasTexture that nobody keeps is freed after
-## the call and its picture draws as a flat square.
-static var _pictures := { }
-
-
+## The painted picture of a building at a level (0: its plot; what has no plot shows its first level); a level above the
+## highest shows the highest.
 static func picture(key: String, level: int, kind := "") -> Texture2D:
 	var lv := clampi(level, 0, CampaignData.building(kind, key).levels.size())
-	var path := PICTURES % [key, lv]
-	var style := GameData.town_style(kind)
-	if style != "" and ResourceLoader.exists(PICTURES_STYLE % [style, key, lv]):
-		path = PICTURES_STYLE % [style, key, lv]
-	if not _pictures.has(path):
-		var t := AtlasTexture.new() # without the empty border all sixteen pictures share
-		t.atlas = load(path)
-		t.region = PICTURE_CROP
-		_pictures[path] = t
-	return _pictures[path]
+	var t := TownPicture.picture(kind, key, lv)
+	return t if t != null else TownPicture.picture(kind, key, 1)
 
 
 ## The focused building under the list: the picture of its next level, what that level gives, why it cannot be built.
@@ -1074,7 +852,7 @@ func _update_row(key: String, ct: Dictionary, level: int) -> void:
 	var turns := row.find_child("Turns", true, false) as Label
 	row.tooltip_text = row_text(key)
 	pic.texture = picture(key, level, _kind())
-	pic.modulate = Color(PICTURE_WASH, 0.7) if needs else PICTURE_WASH
+	pic.modulate = Color(1, 1, 1, 0.6) if needs or level == 0 else Color.WHITE
 	(row.find_child("Pips", true, false) as Ink.Pips).built = level
 	(row.find_child("Effect", true, false) as Label).text = CampaignData.effect_text(
 		key,
@@ -1152,10 +930,7 @@ func _update_detail() -> void:
 
 func _row_input(e: InputEvent, key: String) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not panel_open:
-		if is_camp(): # no plan, so no place to focus
-			_on_place_focus(key)
-		else:
-			_places[key].grab_focus()
+		_on_place_focus(key)
 		get_viewport().set_input_as_handled()
 
 
@@ -1771,197 +1546,3 @@ func _turns(n: int) -> String:
 	return UiTheme.turns(n)
 
 # ---- drawing ----
-
-
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), BACKDROP)
-
-
-## The plan's ink: the road, scenery houses, the walls, gate and towers, then every building at its place.
-func _draw_ink() -> void:
-	if c == null or city < 0:
-		return
-	var ct: Dictionary = c.state.cities[city]
-	var layout: Dictionary = CityLayouts.BY_SIZE[ct.size]
-	_scale = plan_scale(layout)
-	var wall_level: int = ct.buildings.get("wall", 0)
-	var col: Color = c.faction_colour(ct.owner) if ct.owner >= 0 else UNOWNED
-	var gate := _px(CityLayouts.gate_rect(layout))
-	var kp := _px(layout.keep.rect)
-	var road_from: float = gate.end.x # the road runs from the gate to the keep, past the wall's name
-	if _places.has("wall"):
-		road_from = (_places.wall as Button).get_rect().end.x + 10.0
-	Ink.dotted(
-		_ink,
-		PackedVector2Array(
-			[Vector2(road_from, gate.get_center().y), Vector2(kp.position.x, gate.get_center().y)]
-		),
-		Ink.FADED,
-		_seed,
-		3.0,
-		8.0,
-		7.0,
-	)
-	for i in layout.buildings.size(): # scenery: the houses (the buildings stand on the places)
-		var b: Dictionary = layout.buildings[i]
-		var px := _px(b.rect)
-		if _building_set().has(b.piece) or _hits(px.position, px.size, FOOT_UP):
-			continue
-		Ink.building(_ink, _px(b.rect), b.piece, 1, Ink.PAPER_DARK, _seed + i)
-	var reach := (PLAN_RECT.size.y / 2.0 - PLAN_MARGIN) / _scale # the wall runs across the whole plan, as across the field
-	var walls := CityLayouts.wall_rects(layout, -reach, reach)
-	for i in walls.size():
-		_draw_wall(_px(walls[i]), wall_level, _seed + 100 + i)
-	_draw_gate(gate, wall_level)
-	var built: int = _tower_count(ct)
-	for i in layout.towers.size():
-		_draw_tower(_px(CityLayouts.tower_rect(layout, layout.towers[i])), i < built, _seed + 200 + i)
-	for b in _plots: # the free places: the empty plot
-		_ink.draw_texture_rect(plot_picture(), _picture_px(b), false, PLAN_WASH)
-	for key: String in _places:
-		if _is_structure(key) or _is_ghost(key):
-			continue
-		var pic := _picture_px(_places[key])
-		var side := pic.size.x
-		_ink.draw_texture_rect(picture(key, ct.buildings.get(key, 0), _kind()), pic, false, PLAN_WASH)
-		if key == "keep": # the faction's pennant on the keep, as the plan's colour mark
-			var pole := Vector2(pic.get_center().x + side * 0.12, pic.position.y + side * 0.06)
-			Ink.line(_ink, PackedVector2Array([pole, pole + Vector2(0, 26)]), 2.0, Ink.INK, _seed + 300)
-			var flag := PackedVector2Array([pole, pole + Vector2(22, 6), pole + Vector2(0, 14)])
-			_ink.draw_colored_polygon(flag, col)
-			Ink.outline(_ink, flag, 1.5, Ink.INK, _seed + 301)
-
-
-## Where a place's picture is drawn: a square over the place, reaching up over the ground above it (not past the plan's
-## edge) and a little into its name band, where the drawing's own foot is empty.
-func _picture_px(b: Button) -> Rect2:
-	var foot := b.position.y + b.size.y - LABEL_H + 14.0
-	var head := maxf(PLAN_RECT.position.y + PLAN_MARGIN, foot - PICTURE_PLAN)
-	var side := minf(foot - head, b.size.x)
-	return Rect2(Vector2(b.position.x + (b.size.x - side) / 2.0, foot - side), Vector2.ONE * side)
-
-
-## A place that is no building of the layout (the wall and the towers): drawn as walls, gate and tower blocks.
-func _is_structure(key: String) -> bool:
-	return key != "keep" and not CampaignData.needs_place(key, _kind())
-
-
-## A building with no place of its own on the plan (not built, or an old save's building over the places): its Button
-## only carries the cursor.
-func _is_ghost(key: String) -> bool:
-	return CampaignData.needs_place(key, _kind()) and c.place_of(city, key) < 0
-
-
-func _tower_count(ct: Dictionary) -> int:
-	var counts: Array = CampaignData.buildings_of(_kind()).get("towers", { }).get("count", [0])
-	return int(counts[mini(ct.buildings.get("towers", 0), counts.size() - 1)])
-
-
-func _rect_points(r: Rect2) -> PackedVector2Array:
-	return PackedVector2Array(
-		[
-			r.position,
-			Vector2(r.end.x, r.position.y),
-			r.end,
-			Vector2(r.position.x, r.end.y),
-			r.position,
-		]
-	)
-
-
-## A wall piece is solid ink once the city has a wall (a second course line from level 2); before that only its
-## dashed outline shows where it would stand.
-func _draw_wall(r: Rect2, level: int, seed: int) -> void:
-	if level < 1:
-		Ink.dotted(_ink, _rect_points(r), Ink.INK_SOFT, seed, 2.0, 8.0, 6.0)
-		return
-	_ink.draw_rect(r, WALL_FILL)
-	Ink.outline(_ink, _rect_points(r).slice(0, 4), 2.5, Ink.INK, seed)
-	if level >= 2:
-		Ink.outline(_ink, _rect_points(r.grow(-4.0)).slice(0, 4), 1.2, Ink.FADED, seed + 1)
-
-
-func _draw_gate(r: Rect2, level: int) -> void:
-	if level < 1:
-		Ink.dotted(_ink, _rect_points(r), Ink.INK_SOFT, _seed + 150, 2.0, 8.0, 6.0)
-		return
-	_ink.draw_rect(r, Ink.FADED)
-	Ink.outline(_ink, _rect_points(r).slice(0, 4), 2.5, Ink.INK, _seed + 150)
-	var mid := r.get_center()
-	Ink.line(
-		_ink,
-		PackedVector2Array([Vector2(r.position.x, mid.y), Vector2(r.end.x, mid.y)]),
-		2.0,
-		Ink.INK,
-		_seed + 151,
-	)
-	Ink.line(
-		_ink,
-		PackedVector2Array([Vector2(mid.x, r.position.y), Vector2(mid.x, r.end.y)]),
-		2.0,
-		Ink.INK,
-		_seed + 152,
-	)
-
-
-func _draw_tower(r: Rect2, solid: bool, seed: int) -> void:
-	if not solid:
-		Ink.dotted(_ink, _rect_points(r), Ink.INK_SOFT, seed, 2.0, 8.0, 6.0)
-		return
-	_ink.draw_rect(r, WALL_FILL.darkened(0.15))
-	Ink.outline(_ink, _rect_points(r).slice(0, 4), 3.0, Ink.INK, seed)
-	var m := r.get_center()
-	var d := r.size.x * 0.22
-	Ink.line(
-		_ink,
-		PackedVector2Array([m - Vector2(d, d), m + Vector2(d, d)]),
-		2.0,
-		Ink.INK,
-		seed + 1,
-	)
-	Ink.line(
-		_ink,
-		PackedVector2Array([m + Vector2(-d, d), m + Vector2(d, -d)]),
-		2.0,
-		Ink.INK,
-		seed + 2,
-	)
-
-
-## The cursor: a red ink outline round the focused place (and its gate or towers), on a pale halo so it shows on stains.
-func _draw_top() -> void:
-	if c == null or city < 0:
-		return
-	var rects := focus_outlines()
-	for i in rects.size():
-		var r := rects[i]
-		_top.draw_rect(r, Color(Ink.FRESH, 0.10))
-		var pts := _rect_points(r).slice(0, 4)
-		Ink.outline(_top, pts, 9.0, Color(Ink.PAPER, 0.8), _seed + 400 + i)
-		Ink.outline(_top, pts, 4.5, Ink.FRESH, _seed + 500 + i)
-
-
-func _px(metres: Rect2) -> Rect2:
-	return Rect2(PLAN_RECT.get_center() + metres.position * _scale, metres.size * _scale)
-
-
-## Pixels per metre that put the layout's gate, towers, keep and buildings (centred on the plan) inside PLAN_RECT, at
-## most MAX_SCALE. The wall runs on past them to the plan's edge.
-static func plan_scale(layout: Dictionary) -> float:
-	var rects: Array[Rect2] = [CityLayouts.gate_rect(layout), layout.keep.rect]
-	for y: float in layout.towers:
-		rects.append(CityLayouts.tower_rect(layout, y))
-	for b: Dictionary in layout.buildings:
-		rects.append(b.rect)
-	rects.append_array(layout.places)
-	var half := Vector2.ZERO
-	for r in rects:
-		half = half.max(r.position.abs()).max(r.end.abs())
-	var room := PLAN_RECT.size / 2.0 - Vector2.ONE * PLAN_MARGIN
-	return minf(MAX_SCALE, minf(room.x / half.x, room.y / half.y))
-
-
-## A rect of the layout, in metres, as the plan draws it (a test hook).
-static func plan_px(layout: Dictionary, metres: Rect2) -> Rect2:
-	var k := plan_scale(layout)
-	return Rect2(PLAN_RECT.get_center() + metres.position * k, metres.size * k)

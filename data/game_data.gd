@@ -1751,7 +1751,7 @@ const FACTIONS := {
 }
 
 
-## The folder of a faction kind's town kit under assets/models/city/ and assets/ui/buildings/ (`town_style` in its FACTIONS
+## The folder of a faction kind's town kit under assets/models/city/ (`town_style` in its FACTIONS
 ## block; "" = the Humans' base kit, also for a neutral town, a ruin and an unknown kind). Phase 8 Part 5.
 static func town_style(kind: String) -> String:
 	return String(FACTIONS.get(kind, { }).get("town_style", ""))

@@ -4,7 +4,7 @@ Call `start(haze)` first: it empties Blender and makes the materials. `haze` is 
 """
 import bpy
 import random
-from math import atan2, cos, pi, radians as rad, sin
+from math import atan2, cos, pi, radians as rad, sin, tan
 
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Matrix, Vector as V
@@ -15,7 +15,8 @@ R = random.Random(4)
 
 # ---- materials: noise colour and bump, fading into the night with the distance ----
 
-def mat(name, col, rough=.8, metal=0, scale=6, stretch=(1, 1, 1), var=.45, bump=.3, emit=None, stones=None):
+def mat(name, col, rough=.8, metal=0, scale=6, stretch=(1, 1, 1), var=.45, bump=.3, emit=None, stones=None, blotch=None, rows=None):
+    """`blotch` (colour, scale): a second colour in patches. `rows` (length, height): shingles or bricks in the plane of x and y."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     n, l = m.node_tree.nodes, m.node_tree.links
@@ -52,6 +53,32 @@ def mat(name, col, rough=.8, metal=0, scale=6, stretch=(1, 1, 1), var=.45, bump=
     b.inputs["Roughness"].default_value, b.inputs["Metallic"].default_value = rough, metal
     l.new(b.outputs[0], mix.inputs[1])
     colour, height = cr.outputs[0], nz.outputs[0]
+    if blotch:
+        bn, br, bm = (n.new("ShaderNode" + k) for k in ("TexNoise", "ValToRGB", "Mix"))
+        bn.inputs["Scale"].default_value, bn.inputs["Detail"].default_value = blotch[1], 6
+        l.new(tc.outputs["Object"], bn.inputs["Vector"])
+        l.new(bn.outputs[0], br.inputs[0])
+        br.color_ramp.elements[0].position, br.color_ramp.elements[1].position = .45, .6
+        bm.data_type, bm.blend_type = "RGBA", "MIX"
+        l.new(br.outputs[0], bm.inputs[0])
+        l.new(colour, bm.inputs[6])
+        bm.inputs[7].default_value = (*blotch[0], 1)
+        colour = bm.outputs[2]
+    if rows:
+        bk, mu, ad = (n.new("ShaderNode" + k) for k in ("TexBrick", "Mix", "Math"))
+        bk.inputs["Scale"].default_value, bk.inputs["Brick Width"].default_value, bk.inputs["Row Height"].default_value = 1, *rows
+        bk.inputs["Mortar Size"].default_value, bk.inputs["Mortar Smooth"].default_value = rows[1] * .12, .6
+        bk.inputs["Color1"].default_value, bk.inputs["Color2"].default_value, bk.inputs["Mortar"].default_value = (1, 1, 1, 1), (.62, .62, .62, 1), (.18, .18, .18, 1)
+        l.new(mp.outputs[0], bk.inputs["Vector"])
+        mu.data_type, mu.blend_type = "RGBA", "MULTIPLY"
+        mu.inputs[0].default_value = 1
+        l.new(colour, mu.inputs[6])
+        l.new(bk.outputs[0], mu.inputs[7])
+        ad.operation = "MULTIPLY_ADD"
+        ad.inputs[1].default_value = 1.4
+        l.new(bk.outputs[0], ad.inputs[0])
+        l.new(nz.outputs[0], ad.inputs[2])
+        colour, height = mu.outputs[2], ad.outputs[0]
     if stones:  # cracks between irregular stones
         vo, st, mu, ad = (n.new("ShaderNode" + k) for k in ("TexVoronoi", "MapRange", "Mix", "Math"))
         vo.feature = "DISTANCE_TO_EDGE"
@@ -103,9 +130,14 @@ def start(haze=None):
 
 # ---- shapes ----
 
+MADE = []  # every shape and lamp in the order it was made
+
+
 def link(o, m):
-    o.data.materials.append(m)
+    if m:
+        o.data.materials.append(m)
     S.collection.objects.link(o)
+    MADE.append(o)
     return o
 
 
@@ -138,19 +170,18 @@ def cyl(a, b, r, m, r2=None, n=14):
     return link(o, m)
 
 
-def ring(c, r, t, m, rot=(pi / 2, 0, 0), sc=(1, 1, 1)):
-    bpy.ops.mesh.primitive_torus_add(location=c, major_radius=r, minor_radius=t, rotation=rot, major_segments=20, minor_segments=8)
-    o = bpy.context.object
-    o.scale = sc
-    o.data.materials.append(m)
-    bpy.ops.object.shade_smooth()
+def ring(c, r, t, m, rot=(pi / 2, 0, 0), sc=(1, 1, 1), n=20, k=8):
+    v = [((r + t * cos(b)) * cos(a), (r + t * cos(b)) * sin(a), t * sin(b)) for a in (2 * pi * i / n for i in range(n)) for b in (2 * pi * j / k for j in range(k))]
+    o = mesh(v, [(i * k + j, (i + 1) % n * k + j, (i + 1) % n * k + (j + 1) % k, i * k + (j + 1) % k) for i in range(n) for j in range(k)], m)
+    o.location, o.rotation_euler, o.scale = c, rot, sc
     return o
 
 
-def ball(c, r, m):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=c, segments=16, ring_count=10)
-    bpy.context.object.data.materials.append(m)
-    bpy.ops.object.shade_smooth()
+def ball(c, r, m, n=16, k=10):
+    v = [(r * cos(2 * pi * i / n) * sin(pi * j / k), r * sin(2 * pi * i / n) * sin(pi * j / k), r * cos(pi * j / k)) for j in range(k + 1) for i in range(n)]
+    o = mesh(v, [(j * n + i, j * n + n + i, j * n + n + (i + 1) % n, j * n + (i + 1) % n) for j in range(k) for i in range(n)], m)
+    o.location = c
+    return o
 
 
 def plate(pts, c, th, m, bev=.015):
@@ -195,8 +226,7 @@ def lamp(c, e, col=(1, .55, .22), r=.12):
     d.energy, d.color, d.shadow_soft_size = e, col, r
     o = bpy.data.objects.new("lamp", d)
     o.location = c
-    S.collection.objects.link(o)
-    return o
+    return link(o, None)
 
 
 def rivet(p, r=.03, m=None):

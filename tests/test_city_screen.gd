@@ -1,5 +1,5 @@
 extends RefCounted
-## The city screen: the town plan with a Button per building, the X panel with recruiting, garrison, army transfer and
+## The town screen: the painted town with a Button over each building, the panel of a building and the list of them all, the X panel with recruiting, garrison, army transfer and
 ## promotion, and its place in the campaign scene. Input goes through the viewport like real input.
 
 const DIR := "user://test_city_saves"
@@ -89,7 +89,7 @@ func _action(name: StringName) -> void:
 
 func _widgets(root: Node, out: Array[Control] = []) -> Array[Control]:
 	for ch in root.get_children():
-		if (ch is Label or ch is Button) and (ch as Control).is_visible_in_tree():
+		if (ch is Label or ch is Button and not ch is TownPicture.Spot) and (ch as Control).is_visible_in_tree():
 			out.append(ch)
 		_widgets(ch, out)
 	return out
@@ -115,8 +115,8 @@ func test_a_row_and_a_place_per_building() -> void:
 	for key: String in CampaignData.BUILDINGS:
 		var name: String = CampaignData.BUILDINGS[key].name
 		T.ok(s.row_text(key).begins_with(name), "row for " + key + ": " + s.row_text(key))
-		T.ok(s.build_button(key) != null, "a place for " + key)
-		T.ok(s.build_button(key).text.begins_with(name), "the place says " + name)
+		if s.c.state.cities[0].buildings.get(key, 0) > 0:
+			T.ok(s.build_button(key) != null, "a place in the picture for " + key)
 	T.eq(vp.gui_get_focus_owner(), s.build_button("keep"), "focus starts on the keep")
 
 
@@ -128,7 +128,7 @@ func test_every_building_level_has_a_picture_and_an_effect() -> void:
 	for key: String in CampaignData.BUILDINGS:
 		var info: Dictionary = CampaignData.BUILDINGS[key]
 		for level in info.levels.size() + 1:
-			T.ok(ResourceLoader.exists(CityScreen.PICTURES % [key, level]), "picture %s level %d" % [key, level])
+			T.ok(CityScreen.picture(key, level) != null, "picture %s level %d" % [key, level])
 		for level in range(1, info.levels.size() + 1):
 			var text := CampaignData.effect_text(key, level)
 			T.ok(text != "" and not text.contains("{"), "effect %s level %d: %s" % [key, level, text])
@@ -139,13 +139,19 @@ func test_every_building_level_has_a_picture_and_an_effect() -> void:
 				T.ok(text != "" and not text.contains("{") and not text.ends_with(" "), "%s %s level %d: %s" % [kind, key, level, text])
 	T.eq(CampaignData.effect_text("pyre_yard", 1, "cult"), "Hires %s" % GameData.UNITS.zealot.name, "the troop by its name")
 	T.eq(CampaignData.effect_text("stone_pit", 2, "beasts"), CampaignData.effect_text("stone_pit", 1, "beasts"), "a level an old save holds")
-	for kind: String in GameData.campaign_factions(): # a faction's own buildings too (phase 8: the Dead's, the Cult's)
-		if CampaignData.economy(kind).get("horde", false):
-			continue # a horde's camp has no town pictures
+	for kind: String in GameData.campaign_factions(): # every faction has its own painted town, the horde its camp
 		var set := CampaignData.buildings_of(kind)
+		var places := TownPicture.places_of(kind)
+		T.ok(TownPicture.art_of(kind).contains("/%s/" % kind), kind + ": a town of its own")
+		T.eq(places.order.size(), set.size(), kind + ": the picture knows each building")
 		for key: String in set:
-			for level in set[key].levels.size() + 1:
-				T.ok(ResourceLoader.exists(CityScreen.PICTURES % [key, level]), "%s picture %s level %d" % [kind, key, level])
+			for level in range(1, set[key].levels.size() + 1):
+				var name := "%s_%d" % [key, level]
+				T.ok(places.layers.has(name) and places.hit.has(name), "%s: %s has a place and an outline" % [kind, name])
+				for part in ["", "_lamp"]:
+					T.ok(ResourceLoader.exists(TownPicture.art_of(kind) + name + part + ".webp"), "%s: the picture %s%s" % [kind, name, part])
+		for sort: Dictionary in places.folk:
+			T.ok(ResourceLoader.exists(TownPicture.FOLK % sort.pic), "%s: walkers %s" % [kind, sort.pic])
 	T.eq(CampaignData.effect_text("market", 2), "+%d gold a turn" % CampaignData.BUILDINGS.market.income[2], "market income from the data")
 	T.eq(CampaignData.effect_text("wall", 1), "Gate with %d hp" % CampaignData.BUILDINGS.wall.gate_hp[1], "gate hp from the data")
 	T.eq(CampaignData.effect_text("towers", 2), "%d towers shoot attackers" % CampaignData.BUILDINGS.towers.count[2], "tower count from the data")
@@ -158,8 +164,7 @@ func test_rows_have_picture_pips_cost_and_turns() -> void:
 	for key: String in CampaignData.BUILDINGS:
 		var level: int = c.state.cities[0].buildings.get(key, 0)
 		var pic := _row(s, key, "Picture") as TextureRect
-		var want: String = CityScreen.PICTURES % [key, level]
-		T.eq((pic.texture as AtlasTexture).atlas.resource_path, want, "%s row picture of level %d" % [key, level])
+		T.eq(pic.texture, CityScreen.picture(key, level), "%s row picture of level %d" % [key, level])
 		T.eq(pic.custom_minimum_size, Vector2.ONE * CityScreen.ROW_PICTURE, key + " picture is ROW_PICTURE px")
 		var pips := _row(s, key, "Pips") as Ink.Pips
 		T.eq(pips.total, CampaignData.BUILDINGS[key].levels.size(), key + " pips: one per level")
@@ -194,11 +199,12 @@ func test_detail_follows_the_focus_and_builds() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.keep = 2
 	var s := _screen(c)
-	var size_before := s._side.size
-	s.build_button("market").grab_focus()
-	T.eq(s._d_name.text, "Market", "the detail names the focused building")
+	T.ok(not s._side.visible, "at first nothing covers the picture")
+	s.build_button("market").pressed.emit()
+	T.ok(s._side.visible and not s._list.visible, "a click on a building opens its panel, without the list")
+	T.eq(s._d_name.text, "Market", "the panel names the building")
 	T.ok(s._d_effect.text.contains("+80 gold a turn"), "and what level 2 gives: " + s._d_effect.text)
-	T.eq((s._big.texture as AtlasTexture).atlas.resource_path, CityScreen.PICTURES % ["market", 2], "next level's picture")
+	T.eq(s._big.texture, CityScreen.picture("market", 2), "next level's picture")
 	T.eq(s._d_build.text, "Build level 2", "Build button")
 	s._d_build.pressed.emit()
 	T.ok(s._confirm.is_open, "the Build button asks first")
@@ -210,12 +216,13 @@ func test_detail_follows_the_focus_and_builds() -> void:
 	s._confirm.yes.pressed.emit()
 	T.eq(c.state.factions[0].gold, 150, "Build builds: 400 - 250")
 	T.eq(s._d_build.text, "Building...", "and shows it")
-	s.build_button("barracks").grab_focus()
+	s.build_button("barracks").pressed.emit()
 	T.eq(s._msg.text, "Already building", "a blocked building says why under its effect")
-	for key: String in CampaignData.BUILDINGS:
-		s.build_button(key).grab_focus()
-		T.eq(s._side.size, size_before, "the side panel keeps its size on " + key)
-		T.eq(s._side.size, CityScreen.SIDE_RECT.size, "and is as big as SIDE_RECT on " + key)
+	for key: String in s._picture.spots: # the panel never covers its building
+		s.build_button(key).pressed.emit()
+		await _settle()
+		T.ok(SCREEN.encloses(s._side.get_global_rect()), "the panel of %s is on the screen: %s" % [key, s._side.get_global_rect()])
+		T.ok(not s._side.get_global_rect().has_point(s._picture.rect_of(key).get_center()), "and beside " + key)
 
 
 func test_clicking_a_row_puts_the_cursor_on_its_place() -> void:
@@ -223,20 +230,25 @@ func test_clicking_a_row_puts_the_cursor_on_its_place() -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = true
+	s._buildings.pressed.emit()
+	T.ok(s._side.visible and s._list.visible, "Buildings opens the list")
 	s._rows.market.gui_input.emit(e)
-	T.eq(s.focused_key(), "market", "the row's place has the cursor")
+	T.eq(s.focused_key(), "market", "the row's building is the one shown")
+	s._buildings.pressed.emit()
+	T.ok(not s._side.visible, "Buildings again closes it")
 
 
 ## Nine rows do not fit over the detail: the list scrolls to the focused building's row (Task 12, the smithy).
 func test_the_list_scrolls_to_the_focused_row() -> void:
 	var s := _screen(Campaign.create(1))
+	s._buildings.pressed.emit()
 	await tree.process_frame
 	var last: String = CampaignData.BUILDINGS.keys()[-1]
-	s.build_button(last).grab_focus()
+	s._on_place_focus(last)
 	await tree.process_frame
 	await tree.process_frame
 	T.ok(s._list.get_global_rect().encloses(s._rows[last].get_global_rect()), "the %s row is in view" % last)
-	s.build_button("keep").grab_focus()
+	s._on_place_focus("keep")
 	await tree.process_frame
 	await tree.process_frame
 	T.ok(s._list.get_global_rect().encloses(s._rows.keep.get_global_rect()), "and back up to the keep")
@@ -245,6 +257,7 @@ func test_the_list_scrolls_to_the_focused_row() -> void:
 ## The mouse wheel over a row scrolls the list (the rows pass it on).
 func test_the_wheel_over_a_row_scrolls_the_list() -> void:
 	var s := _screen(Campaign.create(1))
+	s._buildings.pressed.emit()
 	await tree.process_frame
 	await tree.process_frame
 	T.eq(s._list.scroll_vertical, 0, "starts at the top, the keep in view")
@@ -262,40 +275,47 @@ func test_the_wheel_over_a_row_scrolls_the_list() -> void:
 	T.ok(s._list.scroll_vertical > 0, "scrolled: %d" % s._list.scroll_vertical)
 
 
-func test_dpad_moves_between_places() -> void:
+func test_the_arrows_move_between_the_buildings() -> void:
 	var s := _screen(Campaign.create(1))
-	_action(&"ui_left")
-	var first := vp.gui_get_focus_owner()
-	T.ok(first != s.build_button("keep"), "left leaves the keep")
-	T.ok(s.focused_key() != "keep", "the screen knows which place is focused: " + s.focused_key())
-	_action(&"ui_right")
-	T.eq(vp.gui_get_focus_owner(), s.build_button("keep"), "right comes back to the keep")
+	_action(&"ui_down")
+	T.ok(vp.gui_get_focus_owner() != s.build_button("keep"), "down leaves the keep")
+	T.ok(s.focused_key() != "keep", "the screen knows which building is focused: " + s.focused_key())
+	T.eq(s._plate_name.text, CampaignData.BUILDINGS[s.focused_key()].name, "and its name stands over it")
 
 
-func test_focused_place_gets_the_red_ink_outline() -> void:
+## A building takes the mouse on its outline only: the land beside it, inside the same rectangle, belongs to what is behind.
+func test_a_building_is_clicked_on_its_outline() -> void:
 	var s := _screen(Campaign.create(1))
-	var keep := s.build_button("keep")
-	var rects := s.focus_outlines()
-	T.eq(rects.size(), 1, "one outline on the keep")
-	T.ok(
-		rects[0].encloses(Rect2(keep.position, keep.size)),
-		"round the keep's place: %s" % rects[0],
-	)
-	_action(&"ui_left")
-	var moved := s.focus_outlines()
-	T.ok(moved[0] != rects[0], "the outline follows the cursor")
-	s.build_button("wall").grab_focus()
-	T.eq(s.focus_outlines().size(), 2, "the wall's place also outlines the gate")
-	s.build_button("towers").grab_focus()
-	var layout: Dictionary = CityLayouts.BY_SIZE[s.c.state.cities[0].size]
-	T.eq(
-		s.focus_outlines().size(),
-		1 + layout.towers.size(),
-		"the towers' place outlines every tower block",
-	)
-	s.open_panel()
-	s.close_panel()
-	T.ok(not s.focus_outlines().is_empty(), "still outlined after the panel closes")
+	var b: TownPicture.Spot = s.build_button("keep")
+	var mid := Vector2.ZERO
+	for p in b.outline:
+		mid += p / b.outline.size()
+	T.ok(b._has_point(mid), "the middle of the keep")
+	T.ok(not b._has_point(Vector2(1, 1)), "not the sky beside its tower")
+
+
+## Morning, noon, evening and night by the turn, and the hours go by while one looks.
+func test_the_hour_changes_the_light() -> void:
+	T.ok(TownPicture.light_at(0.0)[1] > 0.9 and TownPicture.light_at(12.0)[1] < 0.1, "lamps by night, not at noon")
+	T.ok(TownPicture.light_at(12.0)[0].get_luminance() > TownPicture.light_at(0.0)[0].get_luminance() * 3.0, "and noon is far brighter")
+	T.eq(TownPicture.light_at(0.0), TownPicture.light_at(24.0), "midnight is midnight")
+	var s := _screen(Campaign.create(1))
+	var h: float = s._picture.hour
+	s._picture._process(TownPicture.DAY_SECONDS / 24.0)
+	T.ok(absf(fposmod(s._picture.hour - h, 24.0) - 1.0) < 0.01, "an hour goes by")
+	for kind: String in GameData.WEATHER:
+		T.ok(TownPicture.WEATHER.has(kind), "the picture knows the weather " + kind)
+
+
+## What is being built rises behind a scaffold; when it is done the scaffold is gone.
+func test_a_building_goes_up_behind_a_scaffold() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.keep = 2
+	var s := _screen(c)
+	var before := s._picture._view.get_child_count()
+	s._start_build("market")
+	T.ok(s._picture._view.get_child_count() > before, "the scaffold stands")
+	T.ok(s.build_button("market") != null, "and the market can still be clicked")
 
 
 func test_back_leaves_and_help_opens() -> void:
@@ -322,9 +342,10 @@ func test_market_build_costs_gold_and_shows_turns() -> void:
 		"250 g" in s.row_text("market") and "3 turns" in s.row_text("market"),
 		"next level: " + s.row_text("market"),
 	)
-	T.ok(not s.build_button("market").disabled, "market may be built")
 	s.build_button("market").pressed.emit()
-	T.ok(s._confirm.is_open, "a click on a place asks first")
+	T.ok(not s._d_build.disabled, "market may be built")
+	s._d_build.pressed.emit()
+	T.ok(s._confirm.is_open, "the Build button asks first")
 	T.eq(s._confirm._title.text, "Build Market level 2?", "the title names the building and level")
 	T.eq(s._confirm._text.text, "250 gold, 3 turns.", "the text gives cost and turns")
 	s._confirm.yes.pressed.emit()
@@ -333,26 +354,22 @@ func test_market_build_costs_gold_and_shows_turns() -> void:
 		"Building: 3 turns" in s.row_text("market"),
 		"row shows the build: " + s.row_text("market"),
 	)
-	T.ok(s.build_button("keep").disabled, "only one build at a time")
+	s.build_button("keep").pressed.emit()
+	T.ok(s._d_build.disabled, "only one build at a time")
 	T.ok("Already building" in s.row_text("keep"), "and says why")
 
 
 func test_barracks_disabled_with_reason() -> void:
 	var c := Campaign.create(1)
 	var s := _screen(c)
-	T.ok(s.build_button("barracks").disabled, "barracks level 2 needs keep level 2")
+	s.build_button("barracks").pressed.emit()
+	T.ok(s._d_build.disabled, "barracks level 2 needs keep level 2")
 	T.ok(
 		"Needs keep level 2" in s.row_text("barracks"),
 		"reason readable: " + s.row_text("barracks"),
 	)
-	s.build_button("barracks").pressed.emit()
-	T.eq(c.state.factions[0].gold, 400, "a disabled place builds nothing")
-	s.build_button("barracks").grab_focus()
-	T.eq(
-		s.focused_key(),
-		"barracks",
-		"a disabled place still takes the cursor, so its reason can be read",
-	)
+	T.ok("Needs keep level 2" in s._msg.text, "and in its panel: " + s._msg.text)
+	T.eq(c.state.factions[0].gold, 400, "nothing was built")
 
 
 ## Two frames: containers sort a frame after a change.
@@ -755,15 +772,19 @@ func test_text_size_and_bounds() -> void:
 	c.state.cities[0].buildings.keep = 2
 	c.state.cities[0].buildings.barracks = 2
 	var s := _screen(c)
-	_check_text_and_bounds(s, "plan")
+	await _settle()
+	_check_text_and_bounds(s, "the picture")
 	s.open_panel()
 	await _settle()
 	_check_text_and_bounds(s, "panel")
 	s.close_panel()
 	s.build_button("market").pressed.emit()
+	await _settle()
+	_check_text_and_bounds(s, "a building's panel")
+	s._d_build.pressed.emit()
 	_check_text_and_bounds(s, "the build confirm")
 	s._confirm.yes.pressed.emit()
-	_check_text_and_bounds(s, "plan while building")
+	_check_text_and_bounds(s, "the picture while building")
 
 
 func test_in_the_campaign_scene() -> void:
@@ -788,46 +809,19 @@ func test_in_the_campaign_scene() -> void:
 	)
 
 
-func test_the_empty_plot_picture_is_a_real_drawing() -> void:
-	var t := CityScreen.plot_picture() as AtlasTexture
-	T.ok(t != null and t.atlas != null and t.get_width() > 0, "the plot picture is a texture")
-	var im := t.atlas.get_image().get_region(t.region)
-	T.ok(not im.is_invisible(), "with pixels in it")
-	T.ok(CityScreen.picture("range", 1) == CityScreen.picture("range", 1), "kept, so a draw command's texture is never freed")
-	var opaque := 0
-	for x in range(0, im.get_width(), 8):
-		for y in range(0, im.get_height(), 8):
-			opaque += 1 if im.get_pixel(x, y).a > 0.5 else 0
-	T.ok(opaque > 100 and opaque < (im.get_width() / 8) * (im.get_height() / 8) * 0.8, "a drawing on a clear ground, not a filled square")
-
-
-## Every layout size: a free place is an empty plot, a built building stands on its own place, and a building with no
-## place (not built) has a ghost Button, which draws nothing and takes no click.
-func test_free_places_are_plots_and_buildings_stand_on_places() -> void:
+## Every town size: what is built stands in the picture; what is not shows its plot while a place is free, else nothing.
+func test_plots_show_while_a_place_is_free() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		var c := Campaign.create(1)
 		c.state.cities[0].size = size
 		c.state.cities[0].buildings = { keep = 1, barracks = 1, market = 1, wall = 1 }
 		c.assign_places()
 		var s := _screen(c)
-		var layout: Dictionary = CityLayouts.BY_SIZE[size]
-		var stand := []
-		for key: String in CampaignData.BUILDINGS:
-			if CampaignData.needs_place(key) and c.state.cities[0].buildings.get(key, 0) > 0:
-				stand.append(key)
-		T.eq(s._plots.size(), layout.places.size() - stand.size(), size + ": a plot per free place")
-		for key: String in stand:
-			T.ok(not s._is_ghost(key), "%s: %s stands on a place" % [size, key])
-			T.ok(s.build_button(key).mouse_filter != Control.MOUSE_FILTER_IGNORE, "%s: %s takes clicks" % [size, key])
-		T.ok(s._is_ghost("stable"), size + ": the unbuilt stable is a ghost")
-		T.eq(s.build_button("stable").mouse_filter, Control.MOUSE_FILTER_IGNORE, size + ": which takes no click")
-		T.eq(s.build_button("stable").get_rect(), s._plots[0].get_rect(), size + ": on the first free plot")
-		T.ok(not s.label_rects().has("stable"), size + ": and has no name band of its own")
-		s.build_button("stable").grab_focus()
-		T.eq(s.focus_outlines().size(), 1, size + ": the unbuilt stable has the first free plot outlined")
-		T.ok(s.focus_outlines()[0].encloses(s._plots[0].get_rect()), size + ": that plot")
-		s._plots[0].pressed.emit()
-		T.ok("free place" in s._msg.text.to_lower(), "a click on a plot says what to do: " + s._msg.text)
+		T.ok(s.build_button("barracks") != null and s.build_button("wall") != null, size + ": what is built")
+		T.ok(s.build_button("stable") != null, size + ": the plot of the stable")
+		T.ok(s.build_button("towers") == null, size + ": towers have no plot")
+		s.build_button("stable").pressed.emit()
+		T.eq(s._d_name.text, "Stable", size + ": a click on the plot says what can stand there")
 		s.free()
 
 
@@ -847,52 +841,26 @@ func test_upkeep_is_explained_in_tooltips() -> void:
 	s.free()
 
 
-## A state with a slot past the layout's places (nothing tidied it): the plan opens, the building is a ghost.
-func test_the_plan_opens_with_a_slot_past_the_places() -> void:
+## A state with a slot past the layout's places (nothing tidied it): the town still opens with the building in it.
+func test_the_town_opens_with_a_slot_past_the_places() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].size = "village"
 	c.state.cities[0].buildings = { keep = 1, barracks = 1, market = 1, wall = 1 }
 	c.state.cities[0].slots = { barracks = 9, market = 1 }
 	var s := _screen(c)
-	T.ok(s._is_ghost("barracks"), "the building without a place is a ghost")
-	T.ok(not s._is_ghost("market"), "the other stands on its place")
-	T.eq(s._plots.size(), 2, "two free plots of three places")
+	T.ok(s.build_button("barracks") != null and s.build_button("market") != null, "both stand")
 	s.free()
-
-
-## Whichever buildings stand (none, one, three, all four: more than a village has places for, as an old save can have),
-## no two name bands meet and every band is inside the plan, in every layout size.
-func test_name_bands_never_meet_whatever_stands() -> void:
-	for size: String in CityLayouts.BY_SIZE:
-		for have: Array in [[], ["market"], ["barracks", "range", "stable"], ["barracks", "range", "stable", "market"]]:
-			var c := Campaign.create(1)
-			c.state.cities[0].size = size
-			c.state.cities[0].buildings = { keep = 1, wall = 1 }
-			for key: String in have:
-				c.state.cities[0].buildings[key] = 1
-			c.assign_places()
-			var s := _screen(c)
-			var rects := s.label_rects()
-			var keys := rects.keys()
-			for i in keys.size():
-				T.ok(CityScreen.PLAN_RECT.encloses(rects[keys[i]]), "%s %s: %s inside the plan" % [size, have, keys[i]])
-				for j in range(i + 1, keys.size()):
-					T.ok(
-						not (rects[keys[i]] as Rect2).intersects(rects[keys[j]]),
-						"%s %s: the names of %s and %s meet" % [size, have, keys[i], keys[j]],
-					)
-			s.free()
 
 
 func test_a_full_village_says_no_free_place() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].size = "village"
 	var s := _screen(c) # Harrowgate has barracks, range and market: a village holds three
-	T.eq(s._plots.size(), 0, "no empty plot")
+	T.ok(s.build_button("stable") == null, "no empty plot")
 	T.ok("No free place" in s.row_text("stable"), "the row says why: " + s.row_text("stable"))
-	T.ok(s.build_button("stable").disabled, "the place is disabled")
-	s.build_button("stable").pressed.emit()
-	T.ok(not s._confirm.is_open, "and asks nothing")
+	s._toggle_list()
+	s._on_place_focus("stable")
+	T.ok(s._d_build.disabled, "Build is off")
 	T.ok("No free place" in s._msg.text, "the message says why: " + s._msg.text)
 	s.free()
 
@@ -904,6 +872,7 @@ func test_a_fast_second_click_cannot_hit_build() -> void:
 	var now := [1000] # QA-05: the dialog's own clock is a fake, so no wall-clock wait and no stall can flip the guard
 	s._confirm.clock = func() -> int: return now[0]
 	s.build_button("market").pressed.emit()
+	s._d_build.pressed.emit()
 	await _settle() # the dialog lays out on the next frame, well inside the 0.25 s guard
 	var pos := s._confirm.yes.get_global_rect().get_center()
 	for down in [true, false]:
@@ -933,10 +902,13 @@ func test_esc_closes_the_build_confirm_first() -> void:
 	var closed := [false]
 	s.closed.connect(func() -> void: closed[0] = true)
 	s.build_button("market").pressed.emit()
+	s._d_build.pressed.emit()
 	T.ok(s._confirm.is_open, "the confirm is open")
 	_key(KEY_ESCAPE)
 	T.ok(not s._confirm.is_open, "Esc closes the confirm")
 	T.ok(not closed[0], "and not the town")
+	_key(KEY_ESCAPE)
+	T.ok(not s._side.visible and not closed[0], "Esc again closes the building's panel")
 	T.eq(c.state.factions[0].gold, 400, "nothing was built")
 
 

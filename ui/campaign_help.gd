@@ -181,7 +181,7 @@ static func pages(kind := "") -> Array[String]:
 	t += "A tag of one to five dots under each banner is the army's strength against the median army on the map (three dots the median; strength grows with the square of the men). A red arrow along the road from a foe's banner shows an army marching on a place within %d turns of one of your cities, and at the start of your turn the panel Marching on you lists each, with its dots and the turns it needs (Close or %s dismisses it).\n" % [CampaignData.ATTACK_WARN_TURNS, k.call(&"ui_cancel")]
 	var sieges := t
 	t = "THE TOWN\n"
-	t += "Arrows choose a place on the plan. %s (or a click) asks to build or upgrade it: the question shows the cost and the turns, only Build spends the gold. %s opens the garrison and recruits, %s goes back to the map.\n" % [
+	t += "Arrows choose a building. %s (or a click) opens its panel: what its next level gives, the cost and the turns; Build asks once more before it spends the gold. A staked plot is a free place, \"Buildings\" lists everything. %s opens the garrison and recruits, %s goes back to the map.\n" % [
 		k.call(&"ui_accept"),
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),

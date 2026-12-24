@@ -59,11 +59,10 @@ func test_neutral_and_ruin_use_base() -> void:
 
 func test_picture_fallback() -> void:
 	T.ok(CityScreen.picture("barracks", 1, "dead") != CityScreen.picture("barracks", 1, "humans"), "the Dead's barracks has its own picture")
-	T.ok(CityScreen.picture("barracks", 1, "dead").atlas.resource_path.contains("/dead/"), "it comes from the style folder")
-	var own := CityScreen.picture("graveyard", 1, "dead")
-	T.ok(own != null and not own.atlas.resource_path.contains("/dead/"), "the Dead's own building has no style copy: the base folder's picture")
-	T.ok(CityScreen.picture("den", 1, "beasts") != null, "a faction's own building loads")
-	T.ok(CityScreen.picture("market", 99, "cult").atlas.resource_path.contains("market_%d" % CampaignData.building("cult", "market").levels.size()), "a level above the highest shows the highest")
+	T.ok(CityScreen.picture("barracks", 1, "dead").resource_path.contains("/dead/"), "it comes from the Dead's town")
+	T.ok(CityScreen.picture("graveyard", 1, "dead") != null and CityScreen.picture("den", 1, "beasts") != null, "a faction's own building loads")
+	T.eq(CityScreen.picture("market", 99, "cult"), CityScreen.picture("market", 2, "cult"), "a level above the highest shows the highest")
+	T.eq(CityScreen.picture("keep", 1, ""), CityScreen.picture("keep", 1, "humans"), "a town without a faction looks like the Lantern Holds'")
 
 
 func test_siege_view_uses_the_defenders_kit() -> void:

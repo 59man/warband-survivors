@@ -379,40 +379,6 @@ func test_the_start_cities_use_the_sizes() -> void:
 		T.ok(CityLayouts.BY_SIZE.has(s), "a layout for " + s)
 
 
-func test_the_plan_fits_the_panel() -> void:
-	for size: String in CityLayouts.BY_SIZE:
-		var l: Dictionary = CityLayouts.BY_SIZE[size]
-		for r in _all_rects(l):
-			var px := CityScreen.plan_px(l, r)
-			T.ok(
-				CityScreen.PLAN_RECT.encloses(px),
-				"%s: %s drawn inside the plan, at %s" % [size, r, px],
-			)
-		var c := Campaign.create(1)
-		c.state.cities[0].size = size
-		var s := CityScreen.new()
-		vp.add_child(s)
-		s.open(c, 0)
-		var keys: Array = CampaignData.BUILDINGS.keys()
-		for i in keys.size():
-			var b := s.build_button(keys[i])
-			T.ok(
-				SCREEN.encloses(b.get_global_rect()),
-				"%s: place %s inside 1280x800" % [size, keys[i]],
-			)
-			T.ok(CityScreen.PLAN_RECT.encloses(b.get_global_rect()), "%s: place %s inside the plan"
-				% [size, keys[i]])
-			for j in range(i + 1, keys.size()):
-				var o := s.build_button(keys[j])
-				if s._is_ghost(keys[i]) or s._is_ghost(keys[j]): # a building with no place of its own only carries the cursor
-					continue
-				T.ok(
-					not b.get_global_rect().intersects(o.get_global_rect()),
-					"%s: places %s and %s overlap" % [size, keys[i], keys[j]],
-				)
-		s.free()
-
-
 func test_the_wall_is_8_m_thick() -> void: # the owner, 2026-11-16: so troops are easy to place on it
 	T.eq(CityLayouts.WALL_T, 8.0, "WALL_T")
 	T.ok(CityLayouts.TOWER_SIZE > CityLayouts.WALL_T, "a tower's block is wider than the wall")

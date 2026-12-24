@@ -971,5 +971,5 @@ def main():
         render(objs)
 
 
-if __name__ == "__main__":  # buildings.py imports this file for the pieces
+if __name__ == "__main__":
     main()

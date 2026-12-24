@@ -18,9 +18,6 @@ const MUST_HAVE := [
 	"ossuary_guard", "gravebow", "barrow_rider", "corpse_candle", "rot_cantor", "gravedigger",
 	"bone_spear", "deathless_guard", "bone_crossbow", "wight_archer", "doom_rider", # phase 8 Part 2 Task 3 (the hound and the catapult are not human-sized)
 ]
-const BUILDING_PICTURES := [
-	"sanctum_0", "sanctum_1", "sanctum_2", "workshop_0", "workshop_1", "workshop_2", "barracks_3",
-]
 
 
 func _mesh_of(key: String) -> MeshInstance3D:
@@ -79,11 +76,6 @@ func test_every_unit_key_has_a_model():
 func test_new_types_have_the_plain_model_too():
 	for key in troop_keys():
 		T.ok(ResourceLoader.exists("res://assets/models/%s.glb" % GameData.model_of(key)), "%s.glb" % key)
-
-
-func test_new_building_pictures_exist():
-	for n in BUILDING_PICTURES:
-		T.ok(ResourceLoader.exists("res://assets/ui/buildings/%s.png" % n), "picture %s" % n)
 
 
 ## The Beasts' fourteen models (phase 7 Task 13b, the rock thrower and three heroes phase 8 Part 3 Task 4), read from their
@@ -181,4 +173,3 @@ func test_every_hero_type_has_a_model() -> void:
 		T.eq(GameData.model_of(k), k, "%s is drawn with its own model" % k)
 		T.ok(ResourceLoader.exists("res://assets/models/%s_ss.glb" % k), "%s has a single-surface model" % k)
 	T.ok(n >= 5, "the five hero types were checked (%d)" % n)
-
