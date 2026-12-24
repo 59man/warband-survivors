@@ -118,7 +118,7 @@ Where a style row says nothing else, it is the Humans' piece in other colours an
 
 | asset | found and changed |
 |---|---|
-| barracks | right (the banner pole stands free beside the house: kept) |
+| barracks | windows sat on the timber posts; moved between them (the banner pole stands free beside the house: kept) |
 | corner | corner merlon tops in one plane (flicker); one row 1 cm lower |
 | door | right |
 | farm | barn footing in one plane with the field; fixed |
@@ -137,7 +137,7 @@ Where a style row says nothing else, it is the Humans' piece in other colours an
 | wall | right (a few cm of gap under the style's braziers and crest, not visible) |
 | wall_broken | right |
 | workshop | faces in one plane; fixed |
-| dead barracks | right (the banner pole stands free beside the house: kept) |
+| dead barracks | windows sat on the timber posts; moved between them (the banner pole stands free beside the house: kept) |
 | dead corner | corner merlon tops in one plane (flicker); one row 1 cm lower |
 | dead door | right |
 | dead farm | barn footing in one plane with the field; fixed |
@@ -157,7 +157,7 @@ Where a style row says nothing else, it is the Humans' piece in other colours an
 | dead wall | right (a few cm of gap under the style's braziers and crest, not visible) |
 | dead wall_broken | right |
 | dead workshop | faces in one plane; fixed |
-| beasts barracks | right (the banner pole stands free beside the house: kept) |
+| beasts barracks | windows sat on the timber posts; moved between them (the banner pole stands free beside the house: kept) |
 | beasts corner | corner merlon tops in one plane (flicker); one row 1 cm lower |
 | beasts door | right |
 | beasts farm | barn footing in one plane with the field; fixed |
@@ -176,7 +176,7 @@ Where a style row says nothing else, it is the Humans' piece in other colours an
 | beasts wall | right (a few cm of gap under the style's braziers and crest, not visible) |
 | beasts wall_broken | right |
 | beasts workshop | faces in one plane; fixed |
-| cult barracks | right (the banner pole stands free beside the house: kept) |
+| cult barracks | windows sat on the timber posts; moved between them (the banner pole stands free beside the house: kept) |
 | cult corner | corner merlon tops in one plane (flicker); one row 1 cm lower |
 | cult door | right |
 | cult farm | barn footing in one plane with the field; fixed |

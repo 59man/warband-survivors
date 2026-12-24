@@ -348,9 +348,9 @@ def barracks(m):
     for x in (-6.0, -3.0, 0.0, 3.0, 6.0):
         for y in (-3.8, 3.8):
             m.box((x, y, 2.75), (0.3, 0.3, 3.5), "timber")
+    for x in (-4.5, 4.5):  # windows between the posts
         for y in (-3.85, 3.85):
-            if x in (-3.0, 3.0):
-                m.box((x, y, 3.2), (0.8, 0.12, 0.9), "dark")
+            m.box((x, y, 3.2), (0.8, 0.12, 0.9), "dark")
     gable(m, 6.8, 3.8, 4.5, 2.2, 0.6, "slate", x_over=0.4)
     m.box((3.0, 0, 6.7), (1.0, 1.0, 1.4), "stone_light")  # chimney
     m.box((-6.85, 0, 1.9), (0.2, 3.0, 3.2), "timber")  # double door
