@@ -43,6 +43,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 22. Bow or blade: key R and a button; the computer uses it too.
 - [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
 - [ ] 62. Ctrl + A selects all regiments, more keys and icon buttons for each kind of troop.
+- [ ] 63. One click on the Captain's portrait selects him and brings the camera (17 did it with the second click).
 
 ## Part 3: the campaign
 

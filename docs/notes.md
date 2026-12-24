@@ -218,3 +218,6 @@ Added 2026-12-24 ("do every note, in order"):
   groups, the box and the cards. A alone moves the camera left, so Ctrl + A must not move it. Recommendation, as in Total War: Ctrl + A all regiments, and one for each kind (infantry, shooters, cavalry), each with a small
   icon button beside the orders; the kinds from the data, Shift adds to the selection; in the key settings, the help and the battle lesson. To decide when it is built: whether "all" takes the Captain and engines too
   (recommended: yes), and the keys of the kinds.
+- [ ] **63. A click on the Captain's portrait in a battle moves the camera to him** (owner, 2026-12-24, "if it was not already done"; asked before as note 17). Looked up: half done on `town-screen`, not on `main` yet: one click
+  selects him, only a second click brings the camera. He asked twice for the click itself. Recommendation: one click selects him and brings the camera, the zoom stays; Shift + click only adds him to the selection. Change
+  `Battle.select_captain`, its test in `tests/test_groups.gd`, the help line and the note 17 entry in `docs/decisions.md`.
