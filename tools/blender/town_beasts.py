@@ -7,6 +7,7 @@ SUN = (4.2, (1, .84, .62), .12)
 SKY = (.46, .56, .56)
 EXPOSURE = .1
 DEN = (0, 50)
+PALE = (52, 49)  # half axes of the palisade round (0, 16)
 TOWN.update(mound=(*DEN, 17, 3.5), edge=66, soil=MUD, grass=TURF)
 
 
@@ -26,8 +27,12 @@ def oak(x, y, h):
 
 def land_and_roads():
     ground()
-    road([(3, -32), (1, -12), (0, 4), (0, 20), (0, 38)], 6, SOIL)
-    road([(-52, 20), (-28, 14), (0, 10), (28, 14), (54, 22)], 5, SOIL)
+    road([(3, -32), (1, -12), (0, 4), (0, 20), (0, 38), (0, 45)], 6, SOIL)  # up to the den
+    road([(-70, 23), (-50, 19), (-28, 14), (0, 10), (28, 14), (50, 20), (72, 25)], 5, SOIL)  # out of the camp on both sides
+    road([(-1, -9), (-9, -7.4), (-17, -5.4)], 3, SOIL)  # to the pens
+    road([(2, -9), (10, -7.4), (18.5, -5.6)], 3, SOIL)  # to the run
+    road([(-26.5, 14), (-27.2, 18), (-27.8, 22.5)], 3, SOIL)  # to the totems
+    road([(28, 14), (28.9, 18), (29.6, 24)], 3, SOIL)  # to the stone pit
     with Spot(0, 13):
         GROUND.add(yard(24, 18, SOIL, .25))
         for i in range(11):  # the great fire
@@ -44,20 +49,30 @@ def land_and_roads():
             p = V((cos(a) * 6.4, sin(a) * 5.6, .3))
             d = V((-sin(a), cos(a), 0))
             cyl(p - d, p + d, .3, WOOD, n=9)
-    for i in range(150):  # the wood closes round the clearing
-        a = R.uniform(0, pi)
-        q = R.uniform(1.0, 2.6)
+    grown = []
+    for i in range(170):  # the wood closes round the clearing
+        a, q = R.uniform(0, pi), R.uniform(1.08, 2.6)
         x, y = cos(a) * 62 * q, 18 + sin(a) * 52 * q
-        if y > 50 or abs(x) > 52:
-            (oak if i % 4 == 0 and q < 1.7 else tree_far)(x, y, R.uniform(10, 17) if i % 4 else R.uniform(13, 19))
-    for i in range(16):  # palisade and stakes, open towards us
-        a = pi * (.06 + i * .0587)
-        x, y = cos(a) * 52, 16 + sin(a) * 45
-        with Spot(x, y, a * 180 / pi - 90):
-            for k in range(9):
-                cyl((-3.4 + k * .85, 0, -.3), (-3.4 + k * .85 + R.uniform(-.1, .1), -.5, 4 + R.uniform(-.5, .5)), .3, WOOD, .22, 7)
-                cyl((-3.4 + k * .85, -.5, 4), (-3.4 + k * .85, -.6, 4.9), .22, WOOD, .02, 7)
-            beam((-3.8, -.4, 2.6), (3.8, -.4, 2.6), .2, ROPE)
+        old = i % 4 == 0 and q < 1.7
+        h = R.uniform(13, 19) if old else R.uniform(10, 17)
+        r = h * (.36 if old else .2)
+        if (y > 50 or abs(x) > 52) and abs(y - 23) > r + 4 and all((x - u) ** 2 + (y - v) ** 2 > (r + w) ** 2 for u, v, w in grown):  # not in each other, not on the road
+            grown.append((x, y, r))
+            (oak if old else tree_far)(x, y, h)
+    with Spot(0, 0, z=0):  # the palisade, stake by stake from road to road round the back
+        a, last = pi * .055, None
+        while a < pi * .945:
+            x, y = cos(a) * PALE[0], 16 + sin(a) * PALE[1]
+            out = V((cos(a), sin(a), 0))
+            foot, top = V((x, y, land(x, y))), 4 + R.uniform(-.5, .5)
+            head = foot + out * -.3 + V((0, 0, top))
+            cyl(foot - V((0, 0, .5)), head, .3, WOOD, .24, 7)
+            cyl(head - V((0, 0, .02)), head + V((0, 0, .9)), .24, WOOD, .02, 7)
+            rail = foot - out * .45 + V((0, 0, 2.6))
+            if last:
+                beam(last, rail, .2, ROPE)
+            last = rail
+            a += .72 / (V((-sin(a) * PALE[0], cos(a) * PALE[1])).length)
     for x, y, t in ((-8.5, -10, 10), (9.6, -10, -10)):
         with Spot(x, y, t):
             pike(0, 0)
@@ -66,9 +81,26 @@ def land_and_roads():
             torch(0, 0, 2.6)
 
 
+def beast_skull(p, r):
+    """The long skull of a bull or a ram, looking to -y; the horns are put on by whoever sets it up."""
+    x, y, z = p
+    ball(p, r, BONE, 12, 8)
+    cyl((x, y - r * .3, z - r * .05), (x, y - r * 1.45, z - r * 1.0), r * .78, BONE, r * .4, 10)
+    for s in (-1, 1):
+        ball((x + s * r * .56, y - r * .78, z + r * .02), r * .25, DARK, 8, 6)
+        ball((x + s * r * .15, y - r * 1.45, z - r * .92), r * .11, DARK, 6, 5)
+
+
+def tusk(foot, s, h, r):
+    """A great tusk set in the ground: it swells outwards (to the side `s`) and its tip comes back."""
+    at = lambda t: V(foot) + V((s * 1.3 * sin(pi * t) - s * .9 * t * t, 0, h * t))
+    for i in range(8):
+        cyl(at(i / 8), at((i + 1) / 8), r * (1 - i / 8.3), BONE, r * (1 - (i + 1) / 8.3), 9)
+
+
 def pike(x, y, h=4.4):
-    cyl((x, y, 0), (x, y, h), .1, WOOD, .07, 7)
-    skull((x, y, h + .2), .42)
+    cyl((x, y, -1), (x, y, h), .1, WOOD, .07, 7)
+    beast_skull((x, y, h + .2), .42)
     for s in (-1, 1):
         horn((x + s * .3, y, h + .45), (s, 0, .5), 1.2, .11)
 
@@ -87,17 +119,26 @@ def tent(r, h, door=True, m=None):
     for i in range(n):
         a = 2 * pi * i / n - pi / 2 + pi / n
         cyl((cos(a) * r * 1.02, sin(a) * r * 1.02, 0), (-cos(a) * r * .16, -sin(a) * r * .16, h * 1.18), .07, WOOD, .05, 6)
-    if door:
-        box((0, -r * .74, h * .2), (r * .5, .1, h * .42), COALS if R.random() < .5 else DARK, (.35, 0, 0), 0)
-        lamp((0, -r * 1.2, 1.2), 160, GLOW, .3)
+    if door:  # one sees in; a small hearth in the middle, the flap tied back beside the opening
+        cyl((0, 0, -.1), (0, 0, .25), .5, ROUGH, .4, 9), cyl((0, 0, .2), (0, 0, .32), .3, COALS, n=9)
+        lamp((0, -r * .3, 1.2), 160, GLOW, .3)
+        a = -pi / 2 - pi / n
+        mesh([(cos(a) * r * 1.03, sin(a) * r * 1.03, 0), (cos(a - .3) * r * 1.1, sin(a - .3) * r * 1.1, .05), (cos(a) * r * .58, sin(a) * r * .58, h * .48)], [(0, 1, 2)], m or HIDE, .06, False)
 
 
 def lean_to(w):
-    """Hides over a ridge pole."""
-    for s in (-1, 1):
-        beam((s * w / 2, -.9, 0), (s * w / 2, 0, 2.4), .13, WOOD), beam((s * w / 2, .9, 0), (s * w / 2, 0, 2.4), .13, WOOD)
-        mesh([(-w / 2, s * 1.7, 0), (w / 2, s * 1.7, 0), (w / 2, 0, 2.3), (0, 0, 2.1), (-w / 2, 0, 2.3)], [(0, 1, 2, 3, 4)], HIDE, .06, False)
-    beam((-w / 2 - .3, 0, 2.4), (w / 2 + .3, 0, 2.4), .14, WOOD)
+    """A roof of hides from two forked posts down to the ground behind, open to the front, straw under it."""
+    n, k = max(3, round(w / 1.1)), 5
+    line = [(-1.6, 2.3), (-.8, 2.05), (0, 1.65), (.8, 1.05), (1.7, -.05)]  # it sags a little
+    mesh([(-w / 2 + w * i / n, y, z - .07 * (i % 2)) for y, z in line for i in range(n + 1)],
+         [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(k - 1) for i in range(n)], HIDE, .06, False)
+    for i in range(3):  # poles under the hides
+        x = (i - 1) * (w / 2 - .15)
+        beam((x, -1.75, 2.28), (x, 1.75, -.1), .12, WOOD)
+    beam((-w / 2 - .25, -1.45, 2.16), (w / 2 + .25, -1.45, 2.16), .14, WOOD)
+    for x in (-w / 2 + .1, w / 2 - .1):
+        beam((x, -1.45, -.3), (x, -1.45, 2.2), .15, WOOD)
+    mesh([(q * (w / 2 - .3), y, z) for y, z in ((-1.1, .05), (-1.0, .22), (.9, .22)) for q in (-1, 1)], [(0, 1, 3, 2), (2, 3, 5, 4)], STRAW, .1, False)
 
 
 def tents(spots):
@@ -114,11 +155,11 @@ def tents(spots):
 
 
 def houses_1():
-    tents([(-16, 46, 3, 0), (17, 47, 2.8, 1), (-41, 39, 3.2, 1), (40, 40, 3, 0), (-45, 5, 2.8, 2)])
+    tents([(-25, 47, 3, 0), (25, 47, 2.8, 1), (-41, 39, 3.2, 1), (40, 40, 3, 0), (-45, 5, 2.8, 2)])
 
 
 def houses_2():
-    tents([(-27, 50, 2.6, 2), (28, 51, 2.8, 0), (46, 6, 2.8, 1), (-10, 34, 2, 5), (12, 34, 2.1, 2)])
+    tents([(-34, 48, 2.6, 2), (34, 48, 2.8, 0), (46, 6, 2.8, 1), (-14, 29, 2, 5), (14, 29, 2.1, 2)])
 
 
 HOUSES = (houses_1, houses_2)
@@ -127,14 +168,15 @@ JOINED = [("wall", "towers")]  # built into each other on purpose
 
 
 def totem_pole(x, y, h, r=.5):
+    """Carved faces one over the other; the pole gets thinner, so each face sits on the wood of its own piece."""
     n = int(h / 1.4)
     for i in range(n):
-        z = i * h / n
-        cyl((x, y, z), (x, y, z + h / n * .93), r * (1.1 - .3 * i / n), (WOOD, PLANK, RED)[i % 3], r * (1.0 - .3 * i / n), 9)
+        z, g = i * h / n, r * (1.05 - .3 * i / n)
+        cyl((x, y, z), (x, y, z + h / n), g * 1.05, (WOOD, PLANK, RED)[i % 3], g * .95, 9)
         for s in (-1, 1):
-            ball((x + s * r * .4, y - r * .85, z + h / n * .62), r * .2, BONE, 8, 6), ball((x + s * r * .4, y - r * 1.02, z + h / n * .62), r * .09, DARK, 6, 5)
-        box((x, y - r * .92, z + h / n * .28), (r * .9, r * .2, r * .2), BONE if i % 2 else DARK, bev=0)
-    skull((x, y - .1, h + r * .7), r * 1.1)
+            ball((x + s * g * .4, y - g * .85, z + h / n * .62), g * .22, BONE, 8, 6), ball((x + s * g * .4, y - g * 1.04, z + h / n * .62), g * .1, DARK, 6, 5)
+        box((x, y - g * .92, z + h / n * .28), (g * .9, g * .3, g * .2), BONE if i % 2 else DARK, bev=0)
+    beast_skull((x, y - .1, h + r * .7), r * 1.1)
     for s in (-1, 1):
         horn((x + s * r * .7, y, h + r * .9), (s, 0, .35), 1.5 + r, .18)
 
@@ -152,23 +194,24 @@ def den(lv):
             for _ in range(4):
                 blob(b + V((R.uniform(-1.8, 1.8), R.uniform(-1.8, 1.8), R.uniform(-.4, 1.8))), R.uniform(1.7, 2.9), LEAF)
         blob((0, 0, h * .9), 3.6, LEAF)
+        ball((0, 0, h * .41), 1.75, WOOD)  # the fork
     with Spot(0, 0, z=0):  # the mouth of the den between the roots
         cyl((0, 2.6, 0), (0, 1.4, 0), 3.0, WOOD, 2.8, 16), cyl((0, 1.6, .2), (0, 1.3, .2), 2.1, DARK, n=16)
         for i in range(7):
             a = pi * (.08 + i * .14)
-            horn((cos(a) * 2.4, 1.1, sin(a) * 2.5), (cos(a), -.5, sin(a)), 1.5, .2)
-        skull((0, .8, 3.7), .95)
+            horn((cos(a) * 2.45, 1.5, sin(a) * 2.45), (cos(a), -.9, sin(a)), 1.6, .2)  # out of the rim
+        beast_skull((0, 1.3, 3.4), .95)
         for s in (-1, 1):
-            horn((s * .7, .8, 4.2), (s, 0, .4), 2.6, .26)
+            horn((s * .65, 1.3, 3.85), (s, 0, .4), 2.6, .26)
     if lv > 1:
         for s in (-1, 1):
             with Spot(s * 6.4, 1.8, s * -12, z=0):
                 tent(2.8, 4.4)
             totem_pole(s * 3.7, -2.4, 4.6, .42)
     if lv > 2:
-        for s in (-1, 1):  # a gate of tusks before it
+        for s in (-1, 1):  # a gate of tusks before it, their tips bent over the way
             for i in range(3):
-                horn((s * (3 + i * 1.5), -4.6 - i * .2, 0), (-s * .15, 0, 1), 5.4 - i, .34)
+                tusk((s * (2.7 + i * 1.6), -4.6 - i * .2, -.3), s, 5.6 - i, .36)
             pole((s * 8, -2.4, 0), 7.4, 2.8)
     else:
         pole((5.6, -2.6, 0), 6.4, 2.6)
@@ -176,28 +219,30 @@ def den(lv):
 
 
 def pens(lv):
-    yard(17, 13, SOIL)
+    with Spot(0, 1, z=0):
+        yard(20, 15, SOIL)
     n = 14
     for i in range(n):  # a round fighting pit fenced with stakes
         a = 2 * pi * i / n
         if i not in (10, 11):
-            p = V((-2.4 + cos(a) * 5, -.8 + sin(a) * 3.9, 0))
+            p = V((-2.8 + cos(a) * 4.7, -2.4 + sin(a) * 3.0, 0))
             cyl(p, p + V((cos(a) * .3, sin(a) * .3, 1.7)), .13, WOOD, .03, 6)
-            q = V((-2.4 + cos(a + 2 * pi / n) * 5, -.8 + sin(a + 2 * pi / n) * 3.9, 0))
+            q = V((-2.8 + cos(a + 2 * pi / n) * 4.7, -2.4 + sin(a + 2 * pi / n) * 3.0, 0))
             if i != 9:
-                beam(p + V((0, 0, 1)), q + V((0, 0, 1)), .1, WOOD)
+                e = a + 2 * pi / n
+                beam(p + V((cos(a) * .18, sin(a) * .18, 1)), q + V((cos(e) * .18, sin(e) * .18, 1)), .1, WOOD)  # the stakes lean outwards
     for i in range(lv):
-        straw_man(-4 + i * 1.7, -.6 + (i % 2))
-    with Spot(5.2, 3.2, -10, z=0):
-        tent(2.6 + lv * .2, 3.8 + lv * .3)
+        straw_man(-4.6 + i * 1.7, -2.6 + (i % 2))
+    with Spot(6.4, 4.4, -10, z=0):
+        tent(2.4 + lv * .2, 3.8 + lv * .3)
     if lv > 1:
-        with Spot(-6, 4.4, 8, z=0):
+        with Spot(-6.4, 4.8, 8, z=0):
             tent(2.6, 3.8, m=CANVAS)
-        spears(5.4, -2.6, 2.4)
+        spears(6.4, -3.2, 2.4)
     if lv > 2:
-        with Spot(0, 5, z=0):
+        with Spot(0, 5.4, z=0):
             tent(3.3, 5.4)
-        totem_pole(7.4, -.6, 5, .45), pike(-7.6, 0)
+        totem_pole(9, -.6, 5, .45), pike(-8.8, -.6)
         pole((3, -4.6, 0), 6, 2.2)
     torch(3.6, -1.4)
 
@@ -219,7 +264,13 @@ def boar(x, y, turn, k=1.0):
 
 def run(lv):
     yard(18, 12, SOIL)
-    fence([(-8.4, 4.6), (-8.4, -5.2), (3.4, -5.2), (3.4, 4.6), (-8.4, 4.6)], 1.7, 3)
+    back = [(1.7, 4.6), (-5.7, 4.6)] if lv > 1 else [(-2, 4.6), (-2, 4.6)]  # their shelter closes the gap
+    fence([(3.4, 1.2), (3.4, 4.6), back[0]], 1.7, 3), fence([back[1], (-8.4, 4.6), (-8.4, -5.2), (3.4, -5.2), (3.4, -1)], 1.7, 3)
+    for y in (-1, 1.2):  # the gate of the pen
+        beam((3.4, y, -.2), (3.4, y, 2.2), .2, WOOD)
+    for z in (.4, .9, 1.4):
+        beam((3.4, -1, z), (3.4, 1.2, z), .12, PLANK)
+    beam((3.42, -.9, .4), (3.42, 1.1, 1.4), .12, PLANK)
     for x, y in ((-8.4, -5.2), (3.4, -5.2)):
         pike(x, y, 2.6)
     for i in range(1 + lv):
@@ -257,13 +308,14 @@ def stone_pit(lv):
     for i in range(4):
         cyl((-7 + i * .62, -4.8, .3), (-7 + i * .62, -1.6, .3), .28, WOOD, n=9)
     if lv > 1:
-        with Spot(-1, 5, z=0):
-            lean_to(6)
+        with Spot(2.4, 5.5, z=0):
+            lean_to(4.8)
         pike(8, -3)
     pike(.6, -4), torch(-1.6, -3.6)
 
 
 def totem(lv):
+    yard(15, 15, SOIL)
     cyl((0, 0, -.2), (0, 0, .3), 7.4, SOIL, 7, 24)
     n = 5 if lv == 1 else 7
     for i in range(n):
@@ -271,7 +323,7 @@ def totem(lv):
         x, y = cos(a) * 5.4, .6 + sin(a) * 3.8
         totem_pole(x, y, 4 + 2.2 * sin(a) + lv * .7, .45)
     box((0, -.4, .7), (2.6, 1.5, 1.0), ROUGH, bev=.12)  # the stone of offerings
-    skull((0, -.8, 1.55), .4)
+    beast_skull((0, -.8, 1.55), .4)
     for s in (-1, 1):
         firepot(s * 2.7, -2, .9)
         ball((s * .8, -.5, 1.35), .18, BONE, 8, 6)

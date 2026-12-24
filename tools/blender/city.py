@@ -23,6 +23,10 @@ import bmesh
 import bpy
 from mathutils import Euler, Vector as V
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cycles_gpu import use_gpu  # noqa: E402
+
 try:
     ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 except NameError:
@@ -922,11 +926,12 @@ def export(ob):
 
 
 def render(objs):
-    """One three-quarter preview per piece (Cycles, CPU), build/preview/city_<piece>.png."""
+    """One three-quarter preview per piece (Cycles), build/preview/city_<piece>.png."""
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
-    sc.cycles.device, sc.cycles.samples = "CPU", 24
+    sc.cycles.samples = 24
+    use_gpu(sc)
     sc.render.resolution_x, sc.render.resolution_y = 1000, 700
     bpy.ops.mesh.primitive_plane_add(size=200)
     bpy.ops.object.light_add(type="SUN", location=(4, -6, 10), rotation=(rad(50), 0, rad(35)))

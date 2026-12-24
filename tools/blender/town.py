@@ -9,6 +9,9 @@ blender -b -P tools/blender/town.py -- <kind> --view 3 [--hour day|night] [--wor
 
 blender -b -P tools/blender/town.py -- <kind> --check   (scene_check.py: buildings in each other, doors, roads, floating parts)
 
+blender -b -P tools/blender/town.py -- <kind> --look barracks,market [--view 3] --out build/shots/look [--percent 25] [--samples 8]
+    each building enlarged from the front, the side, the back and above: build/shots/look_<key>_<front|side|back|above>.png; "town" is all of it
+
 Layers: "base" (the land, with an empty sky: the game draws it), "houses_1", "houses_2" (a town's and a city's houses), and for each
 building <key>_0 (its plot), <key>_1 ... <key>_<last>, and <key>_work (the scaffold round it).
 Local coordinates of a building: its front looks to -y, the camera's side. One unit is a metre.
@@ -59,9 +62,10 @@ def hull(pts):
     return [list(p) for p in half(pts) + half(pts[::-1])]
 
 
-def corners(objs, shadow=False):
-    """The pixels of every corner; `shadow`: where the sun throws it on the ground."""
+def corners(objs, shadow=False, behind=-999):
+    """The pixels of every corner further than `behind`; `shadow`: where the sun throws it on the ground."""
     pts = [o.matrix_basis @ v.co for o in objs if o.type == "MESH" for v in o.data.vertices]
+    pts = [p for p in pts if p.y > behind]
     if shadow:
         d = bpy.data.objects["sun"].rotation_euler.to_matrix() @ V((0, 0, -1))
         pts = [p - d * (max(0, p.z - land(p.x, p.y)) / d.z) for p in pts]
@@ -79,7 +83,8 @@ def light(day, lamps):
             if n.name == "haze":
                 n.inputs[1].default_value = 1 if day else 0
             elif n.name == "light":
-                n.inputs[1].default_value = (2.2 if m.name.startswith("window") else 9) if lamps else 0
+                coals = m.name.startswith("coals")  # they glow by day as well
+                n.inputs[1].default_value = (2.2 if m.name.startswith("window") else 9) if lamps else .45 if coals else 0
 
 
 def camera():
@@ -109,12 +114,41 @@ def check(layers):
     of = {o: key for key, objs, _, _ in layers.values() for o in objs}
     groups = [("%s %d" % (of.get(objs[0], "land"), i), objs) for i, objs in enumerate(kit.PLACES) if objs and objs[0] not in GROUND]
     doors = [(a, b, w) for (a, w), (b, _) in zip(MARKS["door"], MARKS["front"])]
-    seen = lambda p: 0 < px((p.x, p.y, land(p.x, p.y)))[0] < SIZE[0] and px((p.x, p.y, land(p.x, p.y)))[1] < SIZE[1]
-    scene_check.check(kit.KIND, groups, doors, kit.ROADS, town.SQUARES, land, seen, town.JOINED)
+    corner = [p for p, _ in MARKS["yard"]]
+    yards = [corner[i:i + 4] for i in range(0, len(corner), 4)]
+    seen = lambda p: p.y < 300 and 0 < px((p.x, p.y, land(p.x, p.y)))[0] < SIZE[0] and px((p.x, p.y, land(p.x, p.y)))[1] < SIZE[1]
+    def floor(x, y):
+        """The land, and the paving of a square that lies on it."""
+        return max([land(x, y)] + [land(*c) + .2 for c, a, b in town.SQUARES if abs(x - c[0]) < a and abs(y - c[1]) < b])
+    scene_check.check(kit.KIND, groups, doors, kit.ROADS, town.SQUARES, yards, floor, seen, town.JOINED)
+
+
+def look(layers):
+    """Every building of --look alone in the picture's middle, from four sides."""
+    S.render.film_transparent = False
+    light(True, False)
+    S.render.image_settings.file_format = "PNG"
+    S.render.resolution_x, S.render.resolution_y = 2400, 1800
+    cam = S.camera
+    for key in A.look.split(","):
+        objs = [o for k, os_, _, _ in layers.values() for o in os_ if (k == key or key == "town") and o.type == "MESH"]
+        pts = [o.matrix_world @ V(c) for o in objs for c in o.bound_box]
+        lo, hi = V([min(p[i] for p in pts) for i in range(3)]), V([max(p[i] for p in pts) for i in range(3)])
+        mid, r = (lo + hi) / 2, (hi - lo).length / 2
+        cam.data.lens = 50
+        for name, az, el in (("front", 0, 14), ("side", 75, 22), ("back", 180, 26), ("above", 0, 80)):
+            d = V((sin(rad(az)) * cos(rad(el)), -cos(rad(az)) * cos(rad(el)), sin(rad(el))))
+            cam.location = mid + d * r * 2.9
+            cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+            for k, os_, _, _ in layers.values():  # the neighbours only from the front
+                for o in os_:
+                    if o.type != "LIGHT":
+                        o.hide_render = name != "front" and key not in ("town", k)
+            render(os.path.abspath("%s_%s_%s.png" % (A.out, key, name)), A.samples)
 
 
 def main():
-    A.view = 9 if A.check else A.view
+    A.view = 9 if A.view < 0 and (A.check or A.look) else A.view
     camera()
     base, base_marks = made(town.land_and_roads)
     layers = {}  # name -> (key, objects, marks, place)
@@ -139,6 +173,9 @@ def main():
     if A.check:
         check(layers)
         return
+    if A.look:
+        look(layers)
+        return
     if A.view >= 0:
         S.render.film_transparent = False
         light(A.hour == "day", A.hour != "day")
@@ -147,7 +184,7 @@ def main():
         return
 
     os.makedirs(OUT, exist_ok=True)
-    marks = lambda ms: {k: [[round(c, 1) for c in px(p)] + [round(s * per_metre(p), 1)] for p, s in v] for k, v in ms.items() if v and k not in ("door", "front")}
+    marks = lambda ms: {k: [[round(c, 1) for c in px(p)] + [round(s * per_metre(p), 1)] for p, s in v] for k, v in ms.items() if v and k not in ("door", "front", "yard")}
     order = sorted(town.BUILDINGS, key=lambda k: -(town.BUILDINGS[k][1] if town.BUILDINGS[k][3] else 999))
     places = {"size": SIZE, "order": order, "folk": town.FOLK, "layers": {"base": {"rect": [0, 0, *SIZE], **marks(base_marks)}}, "hit": {}, "walks": []}
     for name, (key, objs, ms, _) in layers.items():
@@ -157,7 +194,7 @@ def main():
         x1, y1 = min(SIZE[0], int(max(p[0] for p in pts)) + MARGIN), min(SIZE[1], int(max(p[1] for p in pts)) + MARGIN)
         places["layers"][name] = {"rect": [x0, y0, x1 - x0, y1 - y0], **marks(ms)}
         if not name.startswith("houses") and not name.endswith("_work"):
-            places["hit"][name] = hull(outline)
+            places["hit"][name] = hull(corners(objs, behind=town.WALL_Y - 6) if key == "wall" else outline)  # the side walls would put the whole town inside it
     for walk in town.WALKS:
         line = curve(walk["at"], 4)
         places["walks"].append({"after": walk["after"], "at": [[*(round(c, 1) for c in px((p.x, p.y, land(p.x, p.y)))), round(per_metre((p.x, p.y, 0)), 2)] for p in line]})

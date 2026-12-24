@@ -13,5 +13,5 @@ void fragment() {
 	float body = smoothstep(wide, wide * 0.25, abs(x)) * smoothstep(0.98, 0.3, up + (m - 0.5) * 0.9);
 	vec3 colour = mix(vec3(0.85, 0.13, 0.02), vec3(1.0, 0.62, 0.16), smoothstep(0.1, 0.65, body));
 	colour = mix(colour, vec3(1.0, 0.93, 0.66), smoothstep(0.7, 1.0, body) * (1.0 - up));
-	COLOR = vec4(colour, body);
+	COLOR *= vec4(colour, body); // times the tint: cold fire, a torch that is out by day
 }

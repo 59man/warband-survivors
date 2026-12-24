@@ -45,6 +45,10 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector as V
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cycles_gpu import use_gpu  # noqa: E402
+
 try:
     ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 except NameError:
@@ -1655,7 +1659,7 @@ def export_single_surface(ob):
 def setup_scene(samples, res):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
+    use_gpu(scene)
     scene.cycles.samples = samples
     scene.render.resolution_x, scene.render.resolution_y = res
     bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))

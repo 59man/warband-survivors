@@ -7,7 +7,9 @@ SUN = (5.0, (1, .74, .50), .1)
 SKY = (.62, .52, .46)
 EXPOSURE = .2
 TEMPLE = (0, 58)
-WALL_Y = 82
+GATE_X = -19
+WALL_Y = 90
+SIDE = 82  # the wall turns here and comes forward out of the picture
 TOWN.update(mound=(34, 58, 15, 5), edge=WALL_Y + 4, soil=MUD, grass=TURF)
 
 
@@ -15,10 +17,18 @@ def land_and_roads():
     ground()
     ring_road = [(cos(a * pi / 10) * 25, 17 + sin(a * pi / 10) * 17) for a in range(21)]
     road(ring_road, 5)
-    road([(0, -34), (-1, -14), (0, 1)], 6.5)
-    road([(0, 33), (0, 42), (0, 48)], 6.5)
-    road([(24, 18), (42, 14), (60, 20)], 4.5)
-    road([(-24, 18), (-36, 40), (-20, 62), (-19, 82), (-24, 130), (-4, 200), (-14, 280)], 5)
+    road([(0, -34), (-1, -14), (0, 1)], 6.2)
+    road([(0, 33), (0, 42), (0, 52.5)], 6.2)
+    road([(-24, 13), (-35, 8.5), (-50, 8), (-74, 11)], 4.4)
+    road([(24.5, 15), (34, 12.5), (48, 13), (62, 15.5), (74, 17)], 4.4)
+    road([(-17, 29), (-25, 42), (-24.5, 58), (-19.5, 72), (GATE_X, 84)], 4.4)
+    road([(GATE_X, 82), (GATE_X, 97), (-24, 130), (-4, 200), (-14, 280), (-6, 420)], 4.2)  # through the gate and over the hills
+    road([(-54, 8.5), (-59.5, 24), (-59, 42), (-53, 57), (-40, 68), (-20, 72.5)], 3.6)  # the lane inside the wall, west
+    road([(57, 14.5), (61, 28), (61, 44), (57.5, 57), (54, 68)], 3.6)  # and east
+    road([(17.5, 29), (25, 36), (31, 43), (33.2, 51)], 4)  # up to the keep
+    road([(-34, 8), (-36.5, 0), (-34.5, -7)], 2.8, SOIL)  # to the farm
+    road([(0, -10), (8, -10.5), (16.5, -9.5)], 2.8, SOIL)  # to the market
+    road([(-38.6, 8.4), (-39.4, 11), (-39.9, 14.8)], 2.8, SOIL)  # to the penitents' hall
     with Spot(0, 17):
         GROUND.add(yard(38, 24, ASH, .3))
     for i in range(24):  # posts with bowls of fire round the ring
@@ -29,7 +39,7 @@ def land_and_roads():
                 firepot(0, 0, 1.1)
             else:
                 cyl((0, 0, 0), (0, 0, 1.4), .1, IRON, .07, 6), ball((0, 0, 1.45), .13, IRON, 8, 6)
-    for x, y, h in ((-60, 46, 10), (-50, 72, 11), (58, 70, 11), (64, 50, 10), (-58, 6, 9), (56, 4, 9), (38, -12, 8), (-38, -14, 8)):
+    for x, y, h in ((-49, 55, 10), (-31, 62, 9), (54, 36, 10), (-60, -1, 9), (56, 4, 9), (40, -8, 8), (14, 62, 9)):
         tree(x, y, h, False)
     for i in range(70):
         y = R.uniform(115, 320)
@@ -68,16 +78,16 @@ def rows(spots):
 
 
 def houses_1():
-    rows([(-13, 66, 4, 6, 3, 0), (15, 68, -4, 6, 2, 1), (-50, 56, 24, 7, 2, 2), (52, 42, -26, 7, 3, 1), (-56, 26, 34, 7, 2, 3), (56, 28, -34, 6, 2, 0)])
+    rows([(18, 42.5, -12, 6, 3, 1), (-16.5, 46, -78, 6, 3, 0), (-66.5, 46, 78, 7, 2, 2), (-47.5, 74, 26, 7, 2, 2), (68.5, 41, -84, 7, 2, 1), (66, 54.5, -72, 7, 2, 3)])
 
 
 def houses_2():
-    rows([(-30, 70, 10, 6, 3, 1), (49, 66, -14, 7, 2, 2), (-60, 40, 32, 6, 3, 0), (62, 58, -24, 7, 3, 3), (-40, 68, 14, 6, 2, 1), (22, 70, -6, 6, 3, 2), (60, 14, -40, 6, 2, 1)])
+    rows([(-67, 32.5, 86, 7, 2, 1), (-60.5, 61, 50, 7, 2, 3), (-33, 79, 10, 6, 2, 0), (68.5, 27.5, -86, 7, 2, 2), (58, 74, -20, 7, 2, 0)])
 
 
 HOUSES = (houses_1, houses_2)
 SQUARES = [((0, 17), 19, 12)]  # centre, half its width and depth, for the scene check
-JOINED = [("wall", "towers")]  # built into each other on purpose
+JOINED = [("wall", "towers"), ("wall", "wall")]  # built into each other on purpose
 
 
 def keep(lv):
@@ -93,22 +103,16 @@ def keep(lv):
                 tower(4.2, 7 + lv * 1.7, ASHLAR, 2, lit=.7)
                 fire((0, 0, 8 + lv * 1.7), 1.2, 150)
             box((s * 4.8, -3.6, 2.4), (4, 1.4, 5), ASHLAR, bev=0)
-        for i in range(4):  # chains down its face
-            chain_((-3 + i * 2, -4.6, h - 1), (-3.6 + i * 2.4, -5.4, 4))
     if lv > 2:
         with Spot(0, 2, z=h):
             tower(5, 6, ASHLAR, 2, lit=1)
             fire((0, 0, 7), 2.4, 300)
         for s in (-1, 1):
-            hang(s * 2.4, -4.4, 13, 1.3, 5)
+            hang(s * 2.4, -3.7, 13, 1.3, 5)
     arch(0, -5, 2.4, 2.8)
     pole((3.6, 0, t), 3.4, 2.6)
     for s in (-1, 1):
         torch(s * 2.4, -6.4, 2.6)
-
-
-def chain_(a, b):
-    tube([V(a).lerp(V(b), i / 6) - V((0, 0, .5 * sin(pi * i / 6))) for i in range(7)], .06, IRON, False)
 
 
 def pyre(x, y, h, burning=True):
@@ -119,7 +123,7 @@ def pyre(x, y, h, burning=True):
             for i in range(4):
                 o = -q + (i + .5) * q / 2
                 a, b = ((o, -q, .2 + k * .4), (o, q, .2 + k * .4)) if k % 2 else ((-q, o, .2 + k * .4), (q, o, .2 + k * .4))
-                cyl(a, b, .19, WOOD, n=7)
+                cyl(a, b, .22, WOOD, n=8)
         cyl((0, 0, 0), (0, 0, h + 2.2), .16, BEAM, .1, 8)
         if burning:
             box((0, 0, h * .5), (h * .5, h * .5, h * .9), COALS, bev=0)
@@ -162,16 +166,19 @@ def penitent_hall(lv):
         box((0, 0, 2.2), (12, 6, 4.4), ASHLAR, bev=0)
         for i, (fc, lw) in enumerate(faces(12, 6)):
             for k in range(round(lw / 2.4)):
-                fc.box((k + .5) * lw / round(lw / 2.4), .03, 2.6, (.6, .1, 2.2), WINDOW)
+                if i == 0 and k == 2:
+                    fc.door(lw / 2, 1.5, 2.6)
+                else:
+                    fc.box((k + .5) * lw / round(lw / 2.4), .03, 2.6, (.6, .1, 2.2), WINDOW)
                 fc.box(k * lw / round(lw / 2.4) + .2, .3, 1.8, (.6, .7, 3.6), ROUGH)
         gable(12, 6, 4.4, 4.6, SLATE, ASHLAR, frame=False)
         chimney(-4.6, .6, 4.4, 10.4, 1, ASHLAR), chimney(4.6, .6, 4.4, 10.4, 1, ASHLAR)
     for i in range(5):  # flogging posts
-        x = -5.6 + i * 2.4
+        x = (-6.2, -4.2, -2.2, 2.2, 4.2)[i]  # the way to the door stays free
         beam((x, -3.2, 0), (x, -3.2, 2.5), .16)
         ring((x, -3.32, 2.1), .13, .03, IRON)
         cyl((x + .5, -3.0, 0), (x + .5, -3.0, .3), .3, ROUGH, n=8)
-    fence([(-7.6, -5.4), (7.6, -5.4)], 1.4)
+    fence([(-7.6, -5.4), (-1.6, -5.4)], 1.4), fence([(1.6, -5.4), (7.6, -5.4)], 1.4)
     firepot(6.4, -2.6), torch(-7, -1.2)
 
 
@@ -185,7 +192,8 @@ def temple(lv):
         for i in range(4):
             box((-5 + i * 3.2, -4.4, h * .45), (.9, 1.5, h * .9), ASHLAR, bev=.05), box((-5 + i * 3.2, 4.4, h * .45), (.9, 1.5, h * .9), ASHLAR, bev=.05)
     f = -4.2
-    arch(0, f - .3, 2.2, 4)
+    with Spot(0, 0, z=1.15):  # on the top step
+        arch(0, f - .3, 2.2, 3.4)
     for s in (-1, 1):
         box((s * 2.7, f + .1, h * .62), (.9, .16, 3.4), WINDOW, bev=0)
     cyl((0, f + .15, h + 2.6), (0, f - .1, h + 2.6), 1.15, WINDOW, n=24)
@@ -225,12 +233,13 @@ def martyr_works(lv):
         cart()
         for k in range(4):
             for i in range(3):
-                a, b = ((-.5 + i * .5, -.9, 1.1 + k * .3), (-.5 + i * .5, .9, 1.1 + k * .3)) if k % 2 else ((-.7, -.6 + i * .6, 1.1 + k * .3), (.7, -.6 + i * .6, 1.1 + k * .3))
+                a, b = ((-.5 + i * .5, -.9, 1.02 + k * .22), (-.5 + i * .5, .9, 1.02 + k * .22)) if k % 2 else ((-.7, -.6 + i * .6, 1.02 + k * .22), (.7, -.6 + i * .6, 1.02 + k * .22))
                 cyl(a, b, .13, WOOD, n=6)
         cyl((0, 0, 1), (0, 0, 4.2), .1, IRON, .06, 7)
         fire((0, 0, 2.3), .9, 110)
     with Spot(4.6, -1.6, -20, z=0):  # a great wheel with spikes
         wheel((0, 0, 1.9), 1.8, IRON)
+        beam((-.5, 0, 1.9), (.5, 0, 1.9), .2, IRON)
         for i in range(10):
             a = i * pi / 5
             p = V((0, cos(a) * 1.85, 1.9 + sin(a) * 1.85))
@@ -269,13 +278,13 @@ def farm(lv):
                 x, y = .2 + k * .78, -5.4 + i * .95
                 cyl((x, y, .05), (x + R.uniform(-.1, .1), y, .7 + R.uniform(-.15, .15)), .16, CROP, .24, 6)
     fence([(-9, -6), (9.4, -6), (9.4, 4)])
-    beam((4, 1.6, 0), (4, 1.6, 2.2), .1), beam((3.2, 1.6, 1.7), (4.8, 1.6, 1.7), .08), cyl((4, 1.6, .9), (4, 1.6, 1.8), .3, CANVAS, .2, 8)
+    beam((6.8, -1.9, 0), (6.8, -1.9, 2.2), .1), beam((6.0, -1.9, 1.7), (7.6, -1.9, 1.7), .08), cyl((6.8, -1.9, .9), (6.8, -1.9, 1.8), .3, CANVAS, .2, 8)  # the scarecrow in the field
     hay(-7.6, -2.8, 1, 1.4)
     if lv > 1:
-        with Spot(7, 4, z=0):  # a round silo
+        with Spot(7.7, 4.8, z=0):  # a round silo
             cyl((0, 0, 0), (0, 0, 5.4), 1.7, ASHLAR, 1.6, 14), cyl((0, 0, 5.4), (0, 0, 7.6), 1.9, SLATE, .05, 14)
     if lv > 2:
-        with Spot(2.4, 5, z=0):
+        with Spot(2.8, 5, z=0):
             house(5, 4, 2, wall=ASHLAR, roof=SHINGLE, frame=False, chim=.4)
     torch(-1.4, -.6)
 
@@ -291,7 +300,7 @@ def smithy(lv):
         lamp((0, -.8, 2.1), 2600, GLOW, .4)
         for i in range(1 + lv):
             chimney(-2.4 + i * 2.4, 1.6, 1.4, 8.6 + (i % 2) * 1.4 + lv, 1.3, ASHLAR, 1.5)
-    cyl((-2, -2.6, 0), (-2, -2.6, .7), .36, WOOD, .32, 10), box((-2, -2.6, .9), (.9, .3, .32), IRON, bev=.04)
+    cyl((-2, -2.6, 0), (-2, -2.6, .7), .36, WOOD, .32, 10), box((-2, -2.6, .85), (.9, .3, .32), IRON, bev=.04)
     spears(3.4, -2.4, 1.8)
     if lv > 1:
         with Spot(5.8, 2.8, z=0):
@@ -302,31 +311,36 @@ def smithy(lv):
         cage(-4.6 + i * 1.2, -4.4, .1)
 
 
-GATE_X = -19
-
-
 def wall(lv):
-    h = (0, 5.5, 8.5)[lv]
-    for a, b in ((-98, GATE_X - 5), (GATE_X + 5, 104)):
-        wall_run(a, b, WALL_Y, h, ROUGH if lv == 1 else ASHLAR, walk=lv > 1)
-        for i in range(int((b - a) / 5)):
-            x = a + 2.5 + i * 5
+    """The back of the town and both sides, as far as the picture shows them."""
+    h, m = (0, 5.5, 8.5)[lv], (None, ROUGH, ASHLAR)[lv]
+    wall_between((-76, 24), (-SIDE, WALL_Y), h, m, lv > 1)
+    wall_between((-SIDE, WALL_Y), (GATE_X - 6.6, WALL_Y), h, m, lv > 1, (42,))
+    wall_between((GATE_X + 6.6, WALL_Y), (SIDE, WALL_Y), h, m, lv > 1)
+    wall_between((SIDE, WALL_Y), (76, 24), h, m, lv > 1)
+    for s in (-1, 1):
+        with Spot(s * SIDE, WALL_Y):
+            tower(5.4, h + 1.6, m, 1)
+    for a, b in ((-SIDE + 4, GATE_X - 9), (GATE_X + 9, SIDE - 4)):
+        n = int((b - a) / 5)
+        for i in range(n + 1):  # iron spikes behind the battlements
+            x = a + i * (b - a) / n
             z = land(x, WALL_Y) + h
-            cyl((x, WALL_Y + 1, z), (x, WALL_Y + 1, z + 2.6), .1, IRON, .01, 6)
+            cyl((x, WALL_Y + .6, z - .5), (x, WALL_Y + .6, z + 2.6), .1, IRON, .01, 6)
     with Spot(GATE_X, WALL_Y):
         for s in (-1, 1):
-            with Spot(s * 4.6, 0, z=0):
+            with Spot(s * 4.9, 0, z=0):
                 t = tower(4.2, h + 2.4, ASHLAR, 2, lit=.8)
                 fire((0, 0, t + .1), 1.1, 150)
-        box((0, 0, h - .2), (6, 3, 3), ASHLAR, bev=0)
-        arch(0, -1.8, 3.6, 2.8)
+        gate(4.4, 2.8, 5.6, h + .9, 3, m)
+        merlons(5.6, 3, h + .9, m)
         if lv > 1:
             for s in (-1, 1):
-                hang(s * 4.6, -2.4, 8.6, 1.2, 3.4)
+                hang(s * 4.9, -2.4, 8.6, 1.2, 3.4)
 
 
 def towers(lv):
-    for x in ((-44, 38) if lv == 1 else (-60, -42, 20, 52)):
+    for x in ((-44, 18) if lv == 1 else (-60, -42, 18, 56)):
         with Spot(x, WALL_Y - .5):
             t = tower(6, 11.5 if lv == 1 else 14.5, ASHLAR, 3, lit=.7)
             for q in (-1, 1):
@@ -340,9 +354,9 @@ BUILDINGS = {
     "towers": (0, 0, 0, None, 2, towers),
     "temple": (TEMPLE[0], TEMPLE[1], 0, (15, 14, 12), 2, temple),
     "keep": (34, 57, -6, (13, 12, 15), 3, keep),
-    "smithy": (-41, 42, 14, (12, 10, 7), 2, smithy),
-    "martyr_works": (42, 24, -16, (16, 11, 7), 1, martyr_works),
-    "penitent_hall": (-41, 18, 16, (15, 12, 8), 1, penitent_hall),
+    "smithy": (-41, 43, 12, (12, 10, 7), 2, smithy),
+    "martyr_works": (43, 25, -6, (16, 11, 7), 1, martyr_works),
+    "penitent_hall": (-41, 20.5, 10, (15, 12, 8), 1, penitent_hall),
     "pyre_yard": (0, 17, 0, (14, 12, 7), 3, pyre_yard),
     "market": (24, -7, -8, (15, 11, 6), 2, market),
     "farm": (-24, -9, 6, (18, 12, 6), 3, farm),

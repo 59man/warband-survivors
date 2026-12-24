@@ -19,6 +19,7 @@ ap.add_argument("--hour", default="day")
 ap.add_argument("--work", default="")
 ap.add_argument("--out", default="")
 ap.add_argument("--check", action="store_true")
+ap.add_argument("--look", default="")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 KIND = A.kind
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -88,7 +89,7 @@ ASH = mat("ash", (.17, .16, .155), .95, scale=3, var=.5, bump=.9)
 GROUND = set()     # what a shadow falls on
 ROADS = []         # (points, width), for the scene check
 PLACES = []        # the objects of everything built in an outermost Spot, for the scene check
-MARKS = {"fire": [], "smoke": [], "flag": [], "door": [], "front": []}  # (place, size); the game draws what moves, the check needs doors
+MARKS = {"fire": [], "torch": [], "smoke": [], "flag": [], "door": [], "front": [], "yard": []}  # (place, size); the game draws what moves; doors and yards are for the check
 
 
 # ---- placing ----
@@ -117,8 +118,8 @@ class Spot:
             v[self.n[k]:] = [(self.m @ p, s * self.k) for p, s in v[self.n[k]:]]
 
 
-def fire(p, size, e=130):
-    MARKS["fire"].append((V(p), size))
+def fire(p, size, e=130, kind="fire"):
+    MARKS[kind].append((V(p), size))
     lamp(V(p) + V((0, 0, size)), e * 7, GLOW, .3)
 
 
@@ -166,8 +167,8 @@ class Face:
         self.box(s, .08, z, (.05, .1, h), BEAM)
         self.box(s, .08, z, (w, .1, .05), BEAM)
 
-    def slit(self, s, z, h=1.1, lit=False):
-        self.box(s, .02, z, (.24, .1, h), WINDOW if lit else DARK)
+    def slit(self, s, z, h=1.1, lit=False, out=0.0):
+        self.box(s, .02 + out, z, (.24, .1, h), WINDOW if lit else DARK)
 
     def door(self, s, w=1.2, h=2.2, m=None):
         MARKS["door"].append((self.at(s, 0, 0), w))
@@ -243,12 +244,19 @@ def house(w, d, floors=1, h=2.9, rise=None, base=None, wall=None, roof=None, doo
             if stone:
                 n = max(1, round(lw / 3))
                 for k in range(n):
-                    if i == 0 and k == door % n:
+                    if i == 0 and door is not None and k == door % n:
                         fc.door((k + .5) * lw / n, 1.3, 2.2)
                     else:
                         fc.window((k + .5) * lw / n, h * .6, .7, .9, R.random() < lit)
             elif frame:
                 fc.frame(lw, h, 0, lit, door if i == 0 and f == 0 else None)
+            else:  # bare walls have a door and windows too
+                n = max(1, round(lw / 2.4))
+                for k in range(n):
+                    if i == 0 and f == 0 and door is not None and k == door % n:
+                        fc.door((k + .5) * lw / n, 1.3, 2.2)
+                    else:
+                        fc.window((k + .5) * lw / n, h * .58, .75, 1, R.random() < lit)
         if f:
             for k in range(int(ww / .9)):  # joist ends under the floor that juts out
                 box((-ww / 2 + .45 + k * .9, -dd / 2 + .1, z - .06), (.18, .5, .2), BEAM, bev=0)
@@ -277,7 +285,8 @@ def tower(w, h, m=None, slits=3, crown=True, roof=None, lit=.3, d=None):
          [(i * 4 + k, i * 4 + (k + 1) % 4, i * 4 + 4 + (k + 1) % 4, i * 4 + 4 + k) for i in range(3) for k in range(4)] + [(12, 13, 14, 15)], m, smooth=False)
     for fc, lw in faces(w, d):
         for i in range(slits):
-            fc.slit(lw * (.5 + .22 * (-1) ** i * (i % 3 > 0)), 2.8 + i * (h - 4) / max(1, slits - 1) if slits > 1 else h * .6, lit=R.random() < lit)
+            z = 2.8 + i * (h - 4) / max(1, slits - 1) if slits > 1 else h * .6
+            fc.slit(lw * (.5 + .22 * (-1) ** i * (i % 3 > 0)), z, lit=R.random() < lit, out=-.015 * lw * max(0, z - 1.6) / (h - 1.6))  # the wall leans in
         if crown:
             for i in range(round(lw / 1.1)):
                 fc.box((i + .5) * lw / round(lw / 1.1), .25, h - .35, (.4, .6, .7), m)
@@ -293,21 +302,70 @@ def tower(w, h, m=None, slits=3, crown=True, roof=None, lit=.3, d=None):
     return h + .6
 
 
-def wall_run(x0, x1, y, h, m, walk=True, turn_z=lambda x: 0.0):
-    n = max(1, round((x1 - x0) / 7))
-    for i in range(n):
-        a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
-        z = min(land(a, y), land(b, y))
-        box(((a + b) / 2, y, z + h / 2 - 1), (b - a + .05, 2.6, h + 2), m, bev=0)
-        for k in range(round((b - a) / 1.6)):
-            box((a + (k + .5) * (b - a) / round((b - a) / 1.6), y + 1.05, z + h + .5), (.95, .5, 1.0), m, bev=.05)
-        if walk:  # the walk behind the battlements on the town's side, on posts
-            box(((a + b) / 2, y - 1.9, z + h - .9), (b - a, 1.5, .18), PLANK, bev=0)
-            for k in range(4):
-                q = a + (k + .5) * (b - a) / 4
-                beam((q, y - 2.5, z - .3), (q, y - 2.5, z + h - .9), .2)
-                beam((q, y - 2.5, z + h - 2.2), (q, y - 1.3, z + h - 1), .14)
-            beam((a, y - 2.55, z + h + .1), (b, y - 2.55, z + h + .1), .1)
+def wall_between(a, b, h, m, walk=True, stairs=()):
+    """A stretch of town wall from a to b, the town on its right hand. `stairs`: how far along it a flight leads up to the walk."""
+    a, b = V((*a, 0)), V((*b, 0))
+    u, length = (b - a).normalized(), (b - a).length
+    n = max(1, round(length / 7))
+    bay = length / n
+    top = lambda k: min(land(*(a + u * bay * q).xy) for q in (k, k + 1)) + h
+    with Spot(a.x, a.y, degrees(atan2(u.y, u.x)), z=0):
+        for k in range(n):
+            x, t = k * bay, top(k)
+            box((x + bay / 2, 0, t - h / 2 - 1), (bay + .05, 2.6, h + 2), m, bev=0)
+            c = round(bay / 1.6)
+            for i in range(c):
+                box((x + (i + .5) * bay / c, 1.05, t + .5), (.95, .5, 1.0), m, bev=.05)
+            if walk:  # the walk behind the battlements on the town's side: posts carry it and its rail
+                box((x + bay / 2, -1.9, t - .9), (bay + .05, 1.5, .18), PLANK, bev=0)
+                for i in range(4):
+                    q = x + (i + .5) * bay / 4
+                    beam((q, -2.5, t - h - .3), (q, -2.5, t + .2), .2)
+                    beam((q, -2.5, t - 2.2), (q, -1.3, t - 1), .14)
+                    if not any(abs(q + bay / 8 - s) < 1.2 for s in stairs):
+                        for z in (-.3, .12):
+                            beam((q, -2.5, t + z), (min(q + bay / 4, length), -2.5, t + (z if i < 3 or k == n - 1 else top(k + 1) - t + z)), .1)
+        for s in stairs if walk else ():
+            t = top(int(s / bay))
+            z0, z1 = t - h, t - .84
+            c = round((z1 - z0) / .3)
+            foot = s - c * .34
+            for i in range(c):
+                box((foot + (i + .5) * .34, -3.2, z0 + (i + 1) * (z1 - z0) / c - .06), (.42, 1.1, .12), PLANK, bev=0)
+            for y in (-2.75, -3.65):
+                beam((foot, y, z0 - .1), (s, y, z1 - .2), .22)
+            for i in range(0, c + 1, 4):
+                z = z0 + i * (z1 - z0) / c
+                beam((foot + i * .34, -3.7, z0 - .3), (foot + i * .34, -3.7, z + 1), .13)
+            beam((foot, -3.7, z0 + .95), (s, -3.7, z1 + .95), .1)
+
+
+def wall_run(x0, x1, y, h, m, walk=True, stairs=()):
+    wall_between((x0, y), (x1, y), h, m, walk, stairs)
+
+
+def gate(w, spring, wide, top, deep, m, ring=None):
+    """A town gate one can see and walk through: an arched passage w wide in a block `wide` x `deep`, its two leaves open to the town."""
+    MARKS["door"].append((V((0, -deep / 2, 0)), w))
+    MARKS["front"].append((V((0, -deep / 2 - 1, 0)), w))
+    for s in (-1, 1):
+        q = (wide - w) / 2
+        box((s * (w + q) / 2, 0, top / 2 - .5), (q, deep, top + 1), m, bev=0)
+        with Spot(s * w / 2, -deep / 2 - .15, s * 100, z=0):  # the leaf, hung on the side of the passage
+            box((-s * w / 4, 0, spring / 2 + .1), (w / 2, .16, spring), PLANK, bev=0)
+            for z in (.5, spring - .4):
+                box((-s * w / 4, 0, z), (w / 2 + .05, .22, .16), IRON, bev=0)
+    n = 12
+    arc = [(cos(pi * i / n) * w / 2, spring + sin(pi * i / n) * w / 2) for i in range(n + 1)]
+    v = [(x, y, z) for y in (-deep / 2, deep / 2) for x, z in arc + [(x, top) for x, _ in arc]]
+    k, e = 2 * (n + 1), n + 1
+    mesh(v, [f for i in range(n) for f in ((i, i + 1, e + i + 1, e + i), (k + i, k + e + i, k + e + i + 1, k + i + 1), (i, k + i, k + i + 1, i + 1), (e + i, e + i + 1, k + e + i + 1, k + e + i))], m, smooth=False)
+    for y in (-deep / 2, deep / 2):  # the cut stones round the arch
+        for i in range(n):
+            a = pi * (i + .5) / n
+            box((cos(a) * (w / 2 + .2), y, spring + sin(a) * (w / 2 + .2)), (.6, .3, (w / 2 + .5) * pi / n), ring or ASHLAR, (0, -a, 0), .03)
+        for s in (-1, 1):
+            box((s * (w / 2 + .2), y, spring / 2), (.6, .3, spring), ring or ASHLAR, bev=.03)
 
 
 # ---- small things ----
@@ -348,6 +406,14 @@ def wheel(p, r, m=None):
     for i in range(4):
         a = i * pi / 4
         beam(p - V((0, cos(a), sin(a))) * r, p + V((0, cos(a), sin(a))) * r, .07)
+
+
+def axle(y, half, r, z=None):
+    """Two wheels and the axle that joins them."""
+    z = z or r
+    beam((-half - .12, y, z), (half + .12, y, z), .16)
+    for s in (-1, 1):
+        wheel((s * half, y, z), r)
 
 
 def cart(load=None):
@@ -398,7 +464,7 @@ def well():
 def torch(x, y, h=2.2):
     cyl((x, y, 0), (x, y, h), .06, BEAM, n=6)
     cyl((x, y, h - .12), (x, y, h + .12), .1, IRON, .17, 8)
-    fire((x, y, h + .1), .36, 70)
+    fire((x, y, h + .1), .36, 70, "torch")  # out by day
 
 
 def firepot(x, y, k=1.0):
@@ -491,6 +557,7 @@ def curve(pts, step=1.2):
 
 
 def road(pts, w, m=None):
+    """A road over the land; a path of another material lies a little lower, so that the paving goes over it where they meet."""
     line = curve(pts)
     ROADS.append((line, w))
     v = []
@@ -500,19 +567,61 @@ def road(pts, w, m=None):
         nrm = V((d.y, -d.x))
         for q in side:
             e = p + nrm * q * w / 2 * (1 + .1 * sin(i * 1.7 + q))
-            v.append((e.x, e.y, land(e.x, e.y) + (-.12 if abs(q) == 1 else .07)))
+            v.append((e.x, e.y, land(e.x, e.y) + (-.12 if abs(q) == 1 else .045 if m else .07)))
     k = len(side)
     GROUND.add(mesh(v, [(j * k + i, j * k + i + 1, (j + 1) * k + i + 1, (j + 1) * k + i) for j in range(len(line) - 1) for i in range(k - 1)], m or PAVE))
 
 
-def yard(w, d, m, z=.05):
+def yard(w, d, m, z=.2):
     """The trodden ground of a building's plot: an uneven patch laid on the land."""
+    for q, r in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        MARKS["yard"].append((V((q * w / 2, r * d / 2, 0)), 0))
     n = 28
     rim = [(cos(2 * pi * i / n), sin(2 * pi * i / n)) for i in range(n)]
     sq = [(max(-1, min(1, c * 1.35)) * w / 2 * R.uniform(.97, 1.05), max(-1, min(1, s * 1.35)) * d / 2 * R.uniform(.97, 1.05)) for c, s in rim]
-    o = mesh([(0, 0, z)] + [(x * .85, y * .85, z) for x, y in sq] + [(x, y, -.25) for x, y in sq],
+    o = mesh([(0, 0, z)] + [(x * .85, y * .85, z) for x, y in sq] + [(x, y, -.3) for x, y in sq],
              [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)] + [(1 + i, 1 + n + i, 1 + n + (i + 1) % n, 1 + (i + 1) % n) for i in range(n)], m)
     return o
+
+
+def ram(m=None, cover=None, head=None):
+    """A log on ropes under the roof of a cart, its head to the front. `head`: what is built there instead of the iron."""
+    m = m or FRESH
+    for y in (-1.5, 1.5):
+        axle(y, 1.3, .5)
+        for s in (-1, 1):
+            beam((s * 1.05, y, .6), (0, y, 2.75), .18, m)
+    for s in (-1, 1):
+        beam((s * 1.05, -2.2, .66), (s * 1.05, 2.2, .66), .22, m)
+        box((s * .43, 0, 2.1), (.1, 4.6, 1.75), cover or HIDE, (0, -s * atan2(1.05, 2.15), 0), 0)
+    beam((0, -2.35, 2.8), (0, 2.35, 2.8), .2, m)
+    cyl((0, -3.1, 1.3), (0, 2.2, 1.3), .27, WOOD, n=10)
+    if head:
+        head()
+    else:
+        cyl((0, -3.5, 1.3), (0, -3.0, 1.3), .2, IRON, .33, 10)
+    for y in (-1.2, 1.2):
+        beam((0, y, 1.4), (0, y, 2.75), .06, ROPE)
+
+
+def thrower(m=None, arm=None):
+    """A stone thrower: the weight hangs on the short end of its arm, the sling on the long one."""
+    m = m or FRESH
+    for y in (-1.7, 1.7):
+        axle(y, 1.45, .6)
+    for s in (-1, 1):
+        beam((s * 1.0, -2.6, .72), (s * 1.0, 2.6, .72), .28, m)
+        beam((s * 1.0, -1.4, .72), (s * 1.0, 0, 3.5), .22, m)
+        beam((s * 1.0, 1.4, .72), (s * 1.0, 0, 3.5), .22, m)
+    for y in (-2.5, 2.5):
+        beam((-1.1, y, .72), (1.1, y, .72), .24, m)
+    beam((-1.25, 0, 3.45), (1.25, 0, 3.45), .24, m)
+    beam((0, 1.0, 2.35), (0, -2.7, 6.5), .24, arm or WOOD)
+    box((0, 1.05, 1.75), (1.2, .9, 1.1), PLANK, bev=0)
+    for z in (1.4, 2.1):
+        box((0, 1.05, z), (1.28, .98, .12), IRON, bev=0)
+    beam((0, -2.7, 6.5), (0, -2.9, 3.6), .05, ROPE)
+    ball((0, -2.9, 3.5), .2, LEATHER)
 
 
 # ---- what stands on a plot before and while something is built ----
@@ -583,6 +692,8 @@ def hang(x, y, z, w, h):
     """A long cloth in the faction's colour down a wall."""
     plate([(-w / 2, 0), (w / 2, 0), (w / 2, -h), (0, -h - w * .5), (-w / 2, -h)], (x, y, z), .05, CLOTH, 0)
     cyl((x - w * .62, y, z), (x + w * .62, y, z), .06, BEAM, n=6)
+    for s in (-1, 1):  # brackets into the wall
+        beam((x + s * w * .56, y, z), (x + s * w * .56, y + .5, z), .08)
 
 
 def shed(w, d, n, roof=None):

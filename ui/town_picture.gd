@@ -195,6 +195,8 @@ func _layer(name: String, parent: Control = null, off := Vector2.ZERO) -> Textur
 		_flag(Vector2(p[0], p[1]) - off, p[2], on)
 	for p: Array in info.get("fire", []):
 		_fire(Vector2(p[0], p[1]) - off, p[2], on)
+	for p: Array in info.get("torch", []): # lit at dusk, out by day
+		_lamps.append(_fire(Vector2(p[0], p[1]) - off, p[2], on))
 	return day
 
 
@@ -264,7 +266,7 @@ func rect_of(key: String) -> Rect2:
 
 # ---- what moves ----
 
-func _fire(foot: Vector2, w: float, on: Control) -> void:
+func _fire(foot: Vector2, w: float, on: Control) -> CanvasItem:
 	var flame := ColorRect.new()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/ui/menu/flame.gdshader")
@@ -288,6 +290,7 @@ func _fire(foot: Vector2, w: float, on: Control) -> void:
 	var tw := glow.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 	for f in [0.8, 1.05, 0.7, 1.0, 0.86]: # it flickers by its size, its strength belongs to the hour
 		tw.tween_property(glow, "scale", Vector2.ONE * w * 7.0 / 64.0 * f, _rng.randf_range(0.09, 0.2))
+	return flame
 
 
 func _smoke(from: Vector2, metre: float, on: Control) -> void:

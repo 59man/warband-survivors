@@ -3,8 +3,8 @@ SCENE lines, one for each fault, and a last line `SCENE <name> faults=N`:
     inside   parts of two different buildings run into each other
     floats   parts that touch nothing and do not stand on the ground
     blocked  something stands in front of a door
-    no road  a door further than ROAD_NEAR metres from any road or square
-    ends     a road that ends in the open: not at a road, a square, a building, nor outside the picture
+    no road  a door further than ROAD_NEAR metres from any road or square, and not in a yard that a road reaches
+    ends     a road that ends in the open: not at a road, a square, a yard, a building, nor outside the picture
 What it cannot judge (roofs of one building, proportions, sense) is for the eye: .claude/skills/blender-asset-check."""
 import bpy
 from mathutils import Vector as V
@@ -53,9 +53,9 @@ def to_line(p, line):
     return best
 
 
-def check(name, groups, doors, roads, squares, land, seen, joined=()):
+def check(name, groups, doors, roads, squares, yards, land, seen, joined=()):
     """groups: (name, objects); doors: (foot, a point 1 m in front, width); roads: (points, width); squares: (centre, half width, half depth);
-    seen(p): is the place in the picture; joined: pairs of names that are built into each other on purpose."""
+    yards: four corners each, counter-clockwise; seen(p): is the place in the picture; joined: pairs of names that are built into each other on purpose."""
     bpy.context.view_layer.update()
     deps = bpy.context.evaluated_depsgraph_get()
     parts = [(n, [Part(o, deps) for o in objs if o.type in ("MESH", "CURVE")]) for n, objs in groups]
@@ -84,6 +84,12 @@ def check(name, groups, doors, roads, squares, land, seen, joined=()):
 
     every = [p for _, ps in parts for p in ps]
     near_paving = lambda p: min([to_line(p, l) - w / 2 for l, w in roads] + [max(abs(p.x - c[0]) - a, abs(p.y - c[1]) - b, 0) for c, a, b in squares])
+    def off(p, yard):
+        """How far p lies outside the yard, 0 inside."""
+        p, c = V((p.x, p.y)), [V((q.x, q.y)) for q in yard]
+        inside = all((b - a).x * (p - a).y - (b - a).y * (p - a).x >= 0 for a, b in zip(c, c[1:] + c[:1]))
+        return 0 if inside else to_line(p, c + c[:1])
+    reached = [y for y in yards if any(off(p, y) < w / 2 + 2 for l, w in roads for p in l)]
     for foot, front, w in doors:
         f = (front - foot).to_2d().normalized()
         side, f = V((-f.y, f.x, 0)) * w * .4, V((*f, 0))
@@ -94,13 +100,13 @@ def check(name, groups, doors, roads, squares, land, seen, joined=()):
         if n:
             out.append("blocked  door at %s, %d parts in front" % (at(foot), n))
         d = near_paving(front.to_2d())
-        if d > ROAD_NEAR:
+        if d > ROAD_NEAR and not any(off(front, y) == 0 for y in reached):
             out.append("no road  door at %s, %.0f m from the nearest road" % (at(foot), d))
 
     for k, (l, w) in enumerate(roads):
         others = [r for i, r in enumerate(roads) if i != k]
         for e in (l[0], l[-1]):
-            if not seen(e) or any(to_line(e, m) < v / 2 + 2 for m, v in others) or any(abs(e.x - c[0]) < a + 2 and abs(e.y - c[1]) < b + 2 for c, a, b in squares) \
+            if not seen(e) or any(off(e, y) < 2 for y in yards) or any(to_line(e, m) < v / 2 + 2 for m, v in others) or any(abs(e.x - c[0]) < a + 2 and abs(e.y - c[1]) < b + 2 for c, a, b in squares) \
                     or any(p.lo.x - 3 < e.x < p.hi.x + 3 and p.lo.y - 3 < e.y < p.hi.y + 3 and p.hi.z - p.lo.z > 2 for p in every):
                 continue
             out.append("ends     road at %s" % at(e))

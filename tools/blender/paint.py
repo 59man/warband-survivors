@@ -3,11 +3,16 @@
 Call `start(haze)` first: it empties Blender and makes the materials. `haze` is (near, far, most, colour), or None for none.
 """
 import bpy
+import os
 import random
-from math import atan2, cos, pi, radians as rad, sin, tan
+import sys
+from math import atan2, cos, degrees, pi, radians as rad, sin, tan
 
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Matrix, Vector as V
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cycles_gpu import use_gpu  # noqa: E402
 
 HAZE = None
 R = random.Random(4)
@@ -252,7 +257,9 @@ def world(col, strength):
 
 
 def render(path, samples=64):
-    S.render.engine = "CYCLES"
+    if S.render.engine != "CYCLES":
+        S.render.engine = "CYCLES"
+        use_gpu(S)
     S.cycles.samples = samples
     S.cycles.use_denoising = True
     S.cycles.max_bounces, S.cycles.sample_clamp_indirect = 4, 3
