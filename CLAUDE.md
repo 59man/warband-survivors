@@ -62,8 +62,9 @@ and `docs/design.md` (the approved design) when a task needs the why.
   walkers: `blender -b -P tools/blender/folk.py`. Then `--import`. Look at it in the game's own light:
   `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --resolution 1920x1080 -s tests/render_city_shot.gd -- --out=build/shots/t.png --size=city --built [--kind=dead] [--hour=21] [--weather=rain] [--winter] [--work=market] [--open=keep|list]`
 - Unit pictures for the cards (`assets/ui/portraits/<key>.png`, 256 px, from the models): `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tools/make_portraits.gd [-- --only=a,b]`, then `godot --headless --path . --import`.
-- Unit models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` writes
-  `assets/models/<key>.glb` and the single-surface `<key>_ss.glb` the game draws. Look at one: `tools/view_model.sh <key>`.
+- Unit models: `tools/build_units.sh key1,key2` after a change in `tools/blender/units.py` (15 s): the plain `<key>.glb`, the single-surface
+  `<key>_ss.glb` **the game draws** (`--single-surface`), its variants (`--variants 3`), import, loose-part check and card pictures. `units.py -- --only <key>`
+  alone writes only the plain one, and nothing changes in the game. Look at one: `tools/view_model.sh <key>`.
 - GDScript language server for Claude Code: `tools/godot-lsp.sh` (headless editor on port 6005, about 0.65 GB RAM),
   started by the project SessionStart hook. If the editor stops mid-session, the LSP tool fails until Claude Code restarts.
 - Format: `gdscript-formatter <files>` (0.24.0). Its output can flip between two layouts on a second run; check the

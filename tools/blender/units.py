@@ -455,6 +455,7 @@ def hatchet(m, hand, lean=.15):
 
 
 def belt(m, mat_="leather", z=.99, w=.34, d=.23):
+    m.belt = (w, d, z)  # side_arm hangs from it
     m.box((0, 0, z), (w, d, .07), mat_)
     m.box((.02, -d / 2 - .008, z), (.065, .02, .075), "steel")  # buckle
     m.box((-w * .36, -d / 2 - .02, z - .045), (.085, .055, .10), mat_, taper=.8)  # pouch
@@ -693,23 +694,32 @@ def sword(m, grip, d, blade=.75, mat_="steel"):
     m.limb(g + d * (.11 + blade), g + d * (.11 + blade + .12), .75, 0, mat_, wide=(.032, .010))
 
 
-def side_arm(m, weapon, sleeve, forearm, glove, r=.05, right=(-.27, -.32, 1.20), left=(.24, -.34, 1.12), hip=(.24, .02, .82), sw=.25):
-    """A shooter's own short weapon: on his hip while he shoots, in his fist when a foe reaches him (Model.gear), with his
+def side_arm(m, weapon, sleeve, forearm, glove, r=.05, right=(-.27, -.32, 1.20), left=(.24, -.34, 1.12), hip=True, sw=.25):
+    """A shooter's own short weapon: in a loop on his belt (belt() first) while he shoots, in his fist when a foe reaches him (Model.gear), with his
     arms on guard. weapon(m, grip, drawn) builds it."""
-    if hip is not None:
+    if hip:
+        w, d, z = m.belt
         with m.gear("far"):
-            weapon(m, V(hip), False)
+            m.box((w / 2 + .012, -.05, z), (.055, .075, .10), "leather")  # the loop
+            weapon(m, V((w / 2 + .03, -.05, z)), False)
     with m.gear("near"):
         arm(m, L, left, sleeve, forearm, glove, r=r, sw=sw)
         weapon(m, arm(m, R, right, sleeve, forearm, glove, r=r, sw=sw), True)
 
 
 def short_sword(mat_="steel", blade=.55):
-    return lambda m, g, drawn: sword(m, g, V((0, -.5, .87)) if drawn else V((.15, -.25, -.95)), blade=blade if drawn else blade * .8, mat_=mat_)
+    def build(m, g, drawn):
+        if drawn:
+            return sword(m, g, V((0, -.5, .87)), blade=blade, mat_=mat_)
+        d = V((.05, .42, -.90)).normalized()  # sheathed: the guard just over the belt, the scabbard slants back past the thigh
+        g = g - d * .15
+        sword(m, g, d, blade=blade * .8, mat_=mat_)
+        m.limb(g + d * .115, g + d * (.26 + blade * .8), 1, .7, "leather", n=6, wide=(.024, .042))
+    return build
 
 
 def short_axe(m, g, drawn):
-    hatchet(m, g if drawn else g + V((.02, 0, -.12)))
+    hatchet(m, g if drawn else g + V((0, .03, .08 - .48)))  # hung by its head: that rests on the belt loop, the haft hangs down
 
 
 # ---------------------------------------------------------------- shared sub-builders: horse and rider seat
@@ -2910,7 +2920,7 @@ def centaur(m):
             hand = arm(m, R, (-.24, .06, 1.66), "skin", "hide", "horn", r=.055, hint=(.4, .6, -.2), sw=.28, elbow=True)
             with m.carry(hand), m.swing(hand), m.loose(LOAD):  # it leaves his hand, and points at the foe whatever the arm does
                 bone_spear(m, hand, V((0, -1, .10)), back=.55, front=1.15, head=.26)
-        side_arm(m, short_axe, "skin", "hide", "horn", r=.055, right=(-.28, -.30, 1.30), left=(.28, -.40, 1.24), hip=None, sw=.28)
+        side_arm(m, short_axe, "skin", "hide", "horn", r=.055, right=(-.28, -.30, 1.30), left=(.28, -.40, 1.24), hip=False, sw=.28)
 
 
 @unit("centaur_lancer", "Centaur Lancer", "enemy")
@@ -2950,7 +2960,7 @@ def centaur_bow(m):
         quiver(m, (.02, .20, 1.00), (-.10, .24, 1.66), r=.06, arrows=6)
         with m.gear("far"):
             archer_arms(m, ("skin", "hide", "horn"), ("skin", "hide", "horn"), h=1.55, bulge=.30)
-        side_arm(m, short_axe, "skin", "hide", "horn", r=.048, right=(-.28, -.30, 1.30), left=(.28, -.40, 1.24), hip=None)
+        side_arm(m, short_axe, "skin", "hide", "horn", r=.048, right=(-.28, -.30, 1.30), left=(.28, -.40, 1.24), hip=False)
 
 
 @unit("stampede_lord", "Stampede Lord", "enemy")
@@ -3107,7 +3117,7 @@ def ranger(m):
     skirt(m, "team", 1.48, .45, .19, .14, cy=.10, n=8, flare=1.40, mud=None, jit=(0, .12, .04, .18, .06, .14, .0, .1))  # cloak
     head(m, 1.61)
     hood(m, "cloth_dark", 1.61)
-    m.limb((.0, -.10, 1.54), (.0, -.15, 1.45), .09, .12, "cloth_dark", n=4)  # scarf over the mouth
+    m.limb((0, -.015, 1.43), (0, -.02, 1.53), .125, .095, "cloth_dark", n=8)  # a scarf wound close round the neck
     quiver(m, (.12, .20, 1.10), (.10, .22, 1.52), arrows=3)
     quiver(m, (-.12, .20, 1.10), (-.10, .22, 1.50), arrows=3, mat_="rust")
     hl = arm(m, L, (.22, -.42, 1.28), "cloth_dark", "leather", "leather", r=.05, hint=(.3, .3, -1))
@@ -3295,7 +3305,7 @@ def rock_thrower(m):
     belt(m, "leather", w=.44, d=.29)
     m.blob((0, .06, 1.54), (.30, .19, .15), "pelt", n=6)  # shoulder hump
     skirt(m, "team", 1.66, 1.14, .28, .20, cy=-.04, flare=1.45, mud=None, jit=(0, .1, .02, .12, .0, .08, .1, .03))
-    beast_head(m, 1.60, y=-.22, s=1.25, mat_="hide", snout=.12, tusks=True, horns=(.30, .16, .34))
+    beast_head(m, 1.60, y=-.22, s=1.25, mat_="hide", snout=.12, tusks=True, horns=(.03, .09, -.40))  # swept straight back: the stone passes beside them
     thorns(m, [(x, .16, z) for x in (-.20, 0, .20) for z in (1.18, 1.40)], (0, 1, .5), .17, .03)  # bone spurs down the back
     m.blob((.32, -.10, .92), (.13, .11, .10), "leather", n=5)  # the sling of spare stones
     for k in range(3):
@@ -3474,10 +3484,10 @@ def sky_reader(m):
             out = V((cos(a), sin(a), 0))
             tip = c + out * .09 + V((0, 0, -.36))
             m.limb(c, tip, .070, .012, "team" if (k + row) % 3 == 0 else ("grey" if row % 2 else "fur_pale"), wide=(1, .32), n=4)
-    beast_head(m, 1.60, y=-.04, s=1.0, mat_="fur_pale", snout=.12, tusks=False, horns=(.12, .06, .06))
-    for sx in (L, R):  # tall antlers
-        a, b, c = V((sx * .09, -.02, 1.76)), V((sx * .22, .02, 1.98)), V((sx * .20, -.06, 2.26))
-        m.limb(a, b, .030, .024, "bone", n=5)
+    beast_head(m, 1.60, y=-.04, s=1.0, mat_="fur_pale", snout=.12, tusks=False, horns=None)
+    for sx in (L, R):  # tall antlers, rooted in the skull
+        a, b, c = V((sx * .045, -.04, 1.67)), V((sx * .22, .02, 1.98)), V((sx * .20, -.06, 2.26))
+        m.limb(a, b, .034, .024, "bone", n=5)
         m.limb(b, c, .024, .006, "bone", n=5)
         m.limb(b, b + V((sx * .17, -.04, .12)), .018, .004, "bone", n=4)
         m.limb((b + c) / 2, (b + c) / 2 + V((sx * .13, -.03, .10)), .015, .004, "bone", n=4)
