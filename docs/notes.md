@@ -174,3 +174,6 @@ Added 2026-12-24 ("do every note, in order"):
 - [ ] **46. The Ash Slinger's axe is not on his body or belt: it floats in the air next to the belt** (owner, 2026-12-24). Looked up: the same cause as note 43, `side_arm` in
   `tools/blender/units.py` hangs every shooter's second weapon at one fixed point, whatever the width of his belt. Recommendation: hang it from the belt of each model, touching it, with a loop; check all
   troops that use the function with `tools/blender/check_parts.py` and by eye from the side and the back.
+- [ ] **47. The Sky Reader's antlers are not placed properly on his head, and he has two sets of them** (owner, 2026-12-24, two messages). Looked up: `beast_head` already gives him a
+  small pair of horns, and `sky_reader(m)` in `tools/blender/units.py` adds tall antlers on top whose roots stand beside the skull. Recommendation: one pair only, the tall antlers, rooted in the
+  top of the skull; new picture for his card. Check the other horned models for the same mistake.

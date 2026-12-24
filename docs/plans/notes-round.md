@@ -23,6 +23,7 @@ prices (29) are measured once no other note changes how troops fight.
 - [ ] 17. Click on the Captain's portrait selects him, double click brings the camera.
 - [ ] 18, 19, 24, 33, 34, 40, 41, 42, 43, 45, 46. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
 - [ ] 44. The War-Hound's spikes on its body, not in the air.
+- [ ] 47. The Sky Reader: one pair of antlers, rooted in his head.
 - [ ] 22. Bow or blade: key R and a button; the computer uses it too.
 - [ ] 23. Signs of their own shape for wavering and routing, on flags and cards.
 
