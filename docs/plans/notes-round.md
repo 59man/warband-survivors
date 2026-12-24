@@ -6,11 +6,15 @@ with its focused tests passing; one full self-check for each part, and one at th
 The notes go in his order, with two moved to the end because they depend on the others: the tutorial (21) teaches the final controls, and
 prices (29) are measured once no other note changes how troops fight.
 
+Notes he sends while the round runs are queued in the part they belong to and built when their turn comes (owner, 2026-12-24). A tick means
+built on the branch `town-screen`; the merge to `main` follows the self-check of the part.
+
 ## Part 1: the town
 
-- [ ] 12a. Town screen: a painted, moving picture over the whole screen for each faction (the Beasts: a war camp), click a building to open its panel.
-- [ ] 12b. Siege town: walls all round, 1 / 2 / 3 gates, dense streets, main square. Navigation, wall orders, ladders and engines on any side.
-- [ ] 25. The square's ring and flag, on the field and on the minimap.
+- [x] 12a. Town screen: a painted, moving picture over the whole screen for each faction (the Beasts: a war camp), click a building to open its panel.
+- [x] 12b. Siege town: walls all round, 1 / 2 / 3 gates, dense streets, main square. Navigation, wall orders, ladders and engines on any side.
+  Owner, 2026-12-24: check that pathing works with walls on all sides; the siege map must be more square and larger, so that all units fit and do not crowd into the town.
+- [x] 25. The square's ring and flag, on the field and on the minimap.
 - [ ] 12c. The computer attacks and defends several sides.
 - [ ] F. Three men on a ladder, faster climbing, defenders on the wall push ladders off by themselves.
 - [ ] 27. Engines stronger, gates and walls weaker; `gate_time` target. Measured after 12b, 12c and F, because all four move the same balance.
@@ -18,20 +22,37 @@ prices (29) are measured once no other note changes how troops fight.
 
 ## Part 2: the battle
 
-- [ ] 16. "Split by type" removed.
-- [ ] 17. Click on the Captain's portrait selects him, double click brings the camera.
-- [ ] 18, 19, 24, 33, 34. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
-- [ ] 22. Bow or blade: key R and a button; the computer uses it too.
-- [ ] 23. Signs of their own shape for wavering and routing, on flags and cards.
+- [x] 16. "Split by type" removed.
+- [x] 17. Click on the Captain's portrait selects him, double click brings the camera.
+- [x] 42, 43, 46. The Zealot's axe, the side arms on the belt.
+- [x] 18, 19, 24, 40, 41, 45. The weapon as a part of its own, both hands on it, quivers and bolt cases reached properly.
+- [x] 33, 34. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
+- [x] 44. The War-Hound's spikes on its body, not in the air.
+- [x] 47. The Sky Reader: one pair of antlers, rooted in his head.
+- [x] 48. The Rock Thrower's horns out of the way of his stone.
+- [x] 49. The Ranger's scarf round his neck, no block.
+- [x] 50. The rams' push bar joined to the frame.
+- [x] 51. The Pyre Marshal: a proper axe, a shield instead of the flag.
+- [x] 52. The Penitent Crossbowman's axe on his belt.
+- [x] 53. The Outrider's cape.
+- [x] 54. The Gorehorn's axe.
+- [x] 55. The Brute's loose bone below the hand removed.
+- [x] 56. The Brood Chief's antlers on his head; all horned beasts checked.
+- [x] 57. The Bramblehide's antlers and thorns, with 56.
+- [x] 58. Shooters: no third hand in the game, in both weapon states and on the cards.
+- [x] 22. Bow or blade: key R and a button; the computer uses it too.
+- [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
 
 ## Part 3: the campaign
 
-- [ ] 26. One bridge for each road crossing, along the road, bank to bank.
-- [ ] 28. The Beasts refill in camp; a sign on each card with the men it gets next turn.
-- [ ] 30. Raiding reach 5 cells with its own number, the area shown on the map, nearest town counts.
+- [x] 26. One bridge for each road crossing, along the road, bank to bank.
+- [x] 28. The Beasts refill in camp; a sign on each card with the men it gets next turn.
+- [x] 30. Raiding reach 5 cells with its own number, the area shown on the map, nearest town counts.
 
 ## Part 4: pictures
 
+- [ ] 59. A check of whole scenes, then the four town pictures corrected. First in this part, because 20, 32 and 31 use the same check.
+- [ ] 60. Every asset made in Blender checked again with the skill pack, the MCP server and our own list of mistakes; faults corrected, a table for the owner. After 59, with the same check.
 - [ ] 20. The menu's gate.
 - [ ] 32. A main menu picture for each faction, one drawn by lot at each start.
 - [ ] 31. Victory and defeat: eight scenes, two music tracks, a short ending on the battlefield.

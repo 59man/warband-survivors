@@ -88,3 +88,6 @@ Generating with ElevenLabs still asks first, because it spends credits.
   `~/.cache/huggingface`). The `flash_attn not installed` messages are normal on the CPU.
 - MCP servers: wrappers in `~/.local/share/warband-tools/bin/mcp-*` read `keys.env`; listed in the project `.mcp.json`.
 - OpenVAT: `blender -b --online-mode --command extension install --enable openvat`.
+- Blender MCP server (Blender Lab, official, GPL, 1.0.2) in `~/.local/share/warband-tools/blender_mcp`, add-on `mcp` 1.0.0 in Blender 5.3, registered in `.mcp.json`. It runs code in Blender
+  without protection; it listens on localhost only, and only while Blender runs with `--online-mode`. Update: `git -C ~/.local/share/warband-tools/blender_mcp pull`, build and install the add-on again.
+- Blender skills for Claude Code: plugin `blender-agent-skills` (EL4CTEO/blender-skills, MIT, 2.1.2), for this project. Update: `claude plugin update blender-agent-skills@blender-agent-skills --scope project`.

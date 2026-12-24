@@ -1,6 +1,6 @@
 # Open owner notes
 
-What the owner asked for and is not built yet, in his numbering (notes of 2026-12-23 and 2026-12-24). A new note gets the next number (40), with
+What the owner asked for and is not built yet, in his numbering (notes of 2026-12-23 and 2026-12-24). A new note gets the next number (42), with
 what was looked up about it. When a note is built, its entry and its picture in `docs/refs/` are deleted and its numbers go to `docs/decisions.md`; the notes built
 so far are in git: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 
@@ -149,3 +149,63 @@ Added 2026-12-24 ("do every note, in order"):
   ("Audit of all our clips"). Worst: crossbows are swung overhead, five lance riders use the lance as a sword, thrusts tear the arm off, walk and run limp.
   The five cheap ones are fixed (2026-12-23: lance riders, crossbow, limp, horse's face plate, horse's walk; the mounts that were modelled in mid-gallop too).
   Open: everything that needs the new weapon part (pole weapons, flail, two-handed weapons, javelin), climbing and the sling.
+- [ ] **40. The crossbowman must reach into his case of bolts and put the bolt into the crossbow** (owner, 2026-12-24). Looked up: the bolt case is modelled on his hip
+  (`quiver` in `crossbowman`, `tools/blender/units.py`), but in the clip `crossbow` (`GameData.ANIM`) the hand only swings past it (`arm_l`, about 0.58 to 0.86 of the clip)
+  and the bolt appears by itself near the weapon. Recommendation: the hand goes to the mouth of the case, takes hold of a bolt, lifts it out,
+  lays it in the groove, and only then the crossbow comes up; the bolt is seen in the hand all the way. The same for the Bone Crossbow and the third troop with this clip.
+- [ ] **41. Archers and centaurs still reach wrongly into their quivers: the hand reaches horizontally, which makes no sense** (owner, 2026-12-24). Looked up: foot archers and riders share
+  one set of keys (`BOW_LOOSE`), though their quivers do not stand alike: on the back with the arrows over the right shoulder, or on the
+  centaur's flanks with the points up. Recommendation: a quiver on the back is reached over the shoulder with the elbow up, the hand comes down on the arrows and draws them
+  up and out along the quiver, then forward to the string; a quiver on the flank is reached downwards and the javelin or arrow drawn upwards. The hand's path follows
+  the direction of the quiver of each model, not one path for all.
+- [ ] **42. The Zealot must carry a proper axe, not the strange cleaver; it has to look like a weapon** (owner, 2026-12-24). Looked up: `zealot(m)` in `tools/blender/units.py`
+  builds a short haft that ends inside a broad blade. Recommendation: a one-handed war axe with a clear haft, an iron head with a curved, flared cutting edge
+  and a visible eye where the haft goes through. The Cult's warleader carries the same kind of cleaver, only larger: give that model an axe to match. Done with the weapon work (18 and the others),
+  new unit pictures for the cards included.
+- [ ] **43. The archer's sword must be pinned to his belt, not to his leg** (owner, 2026-12-24). Looked up: one function, `side_arm` in `tools/blender/units.py`, hangs the
+  short sword or axe of nearly every shooter at the hip point (.24, .02, .82), so it sits low against the thigh. Recommendation: hang it from the belt at the waist, in a scabbard or
+  belt loop that touches the belt, leaning back, for every troop that uses this function; it stays with the body and does not swing with the leg. Done with 18 and the others.
+- [ ] **44. The War-Hound's spikes are not placed properly on its body: they float in the air** (owner, 2026-12-24). Recommendation: root every spike in the back it stands on, following the
+  height of the body or the war-coat at that place; check the Ghoul Hound's spine the same way, and every model with loose parts with `tools/blender/check_parts.py`. Done with the other model work (18, 42, 43).
+- [ ] **45. The Ghouls (the Dead's swarm) must hold their axe properly; now it looks as if it slips out of the hand** (owner, 2026-12-24). Looked up: `ghoul(m)` in `tools/blender/units.py`
+  stands a thin upright hatchet on a small box of a hand, while all three claws point forward past the haft instead of closing round it, and the strike clip is `claw`, made for an
+  empty hand. Recommendation: a closed fist round the haft, thumb and claws wrapped over it, the haft thicker and gripped above its end, the axe following the forearm; the left hand keeps its open
+  claws. The strike becomes a chop with that axe. Done with 18, 42, 43.
+- [ ] **46. The Ash Slinger's axe is not on his body or belt: it floats in the air next to the belt** (owner, 2026-12-24). Looked up: the same cause as note 43, `side_arm` in
+  `tools/blender/units.py` hangs every shooter's second weapon at one fixed point, whatever the width of his belt. Recommendation: hang it from the belt of each model, touching it, with a loop; check all
+  troops that use the function with `tools/blender/check_parts.py` and by eye from the side and the back.
+- [ ] **47. The Sky Reader's antlers are not placed properly on his head, and he has two sets of them** (owner, 2026-12-24, two messages). Looked up: `beast_head` already gives him a
+  small pair of horns, and `sky_reader(m)` in `tools/blender/units.py` adds tall antlers on top whose roots stand beside the skull. Recommendation: one pair only, the tall antlers, rooted in the
+  top of the skull; new picture for his card. Check the other horned models for the same mistake.
+- [ ] **48. The Rock Thrower's horns must come straight out of his head and not be in the way of the stone he throws** (owner, 2026-12-24). Looked up: `rock_thrower(m)` in
+  `tools/blender/units.py` gives him horns that curl 0.4 m out and forward, into the path of the throwing arm. Recommendation: horns rooted in the skull that sweep straight back; check the whole throw frame by frame.
+- [ ] **49. The Ranger has a strange block sticking out of his neck: look at it and change it** (owner, 2026-12-24). Looked up: it is meant as a scarf over the mouth, a four-sided wedge that
+  juts forward from the throat (`ranger(m)` in `tools/blender/units.py`). Recommendation: a scarf wound close round the neck.
+- [ ] **50. The soldiers at the ram hold a part that is not connected to the ram** (owner, 2026-12-24). Looked up: the push bar behind the ram hangs 0.3 m above the frame, on the Humans' Ram and
+  the Cult's Martyr Ram alike (`ram(m)`, `martyr_ram(m)` in `tools/blender/units.py`). Recommendation: two braced uprights that join the bar to the skids.
+- [ ] **51. The Pyre Marshal's axe must be properly remodelled too, and his flag replaced by a shield or a second weapon** (owner, 2026-12-24). `pyre_marshal(m)` in `tools/blender/units.py`.
+  Recommendation: the same proper axe as the Zealot's (note 42), larger, and a shield in the Cult's colours in the other hand; new picture for his card.
+- [ ] **52. The Penitent Crossbowman's axe floats beside his belt** (owner, 2026-12-24). The same fault as notes 43 and 46, fixed with them on the branch `town-screen` (`side_arm` hangs the weapon in a loop on
+  the belt for every shooter); to be seen in the game after the merge.
+- [ ] **53. The Outrider's cape is modelled strangely** (owner, 2026-12-24). `outrider(m)` in `tools/blender/units.py`; the loose-part check also finds a group of 8 parts 0.04 m off the body there.
+  Recommendation: a cape that starts on the shoulders and falls over the horse's back; look at it from the side and from behind.
+- [ ] **54. The Gorehorn's weapon must be updated too** (owner, 2026-12-24). Looked up: a short two-handed axe with a flat bone blade, built by hand in `tools/blender/units.py`. Recommendation: rebuild it in
+  the manner of the new `war_axe` (note 42): a real head round the haft, two-handed size, bone and horn instead of iron so that it stays the Beasts' own; new picture for his card.
+- [ ] **55. The Brute: remove the part below his hand** (owner, 2026-12-24; he called it "task_brute_8", a name that is nowhere in the project). Looked up: below his left hand hangs a loose piece of bone, the
+  "trophy jaw on the belt" in `brute(m)` (`tools/blender/units.py`); the loose-part check finds exactly that piece in the air. Recommendation: delete it, new picture for his card.
+- [ ] **56. The Brood Chief's antlers float in the air: set them directly on his head** (owner, 2026-12-24). Looked up: `brood_chief(m)` takes his horns from `beast_head` (`horns=(.20, .18, .24)`), whose roots stand at the
+  edge of the skull. Recommendation: root the horns inside the skull in `beast_head` itself, so that every horned beast is right at once; look at all of them afterwards (see 47 and 48).
+- [ ] **57. The Bramblehide's antlers float as well** (owner, 2026-12-24: "bramblehide same", right after note 56). Looked up: `bramblehide(m)` uses the same `beast_head`, and the loose-part check finds two pieces
+  of 0.18 m in the air beside his shoulders and two of 0.20 m at his back (thorns). Recommendation: with 56; root those thorns in the bark armour too.
+- [ ] **58. The Archer's model `archer_v2_ss` has three hands; check whether that comes from the weapon switching** (owner, 2026-12-24). Looked up: every shooter's model holds two sets of arms, one with the bow and one with
+  the sword or axe (`Model.gear`), and the game's shader folds away the set not in use, so a model viewer shows both. To check: in the game itself, in both states and on the cards, that no
+  hand is left over, for all shooters and their variants.
+- [ ] **59. The new town pictures have the same kind of faults as the main menu: things that make no sense as a real place** (owner, 2026-12-24, on `docs/refs/2026-12-24_town_screen_humans_day.jpg`). Looked up, seen in the
+  enlarged picture: the spear rack stands in front of the archery range's door; the market hall's little tower is a plain orange block on the front slope of the roof; the roofs on the left are pushed into each other; the
+  paved roads end in the grass and reach hardly any door; there is a town wall only at the back; the windmill's sail reaches over the barn's roof; torches burn by day. No script checks a whole town, only single models
+  (`tools/blender/check_parts.py`). Recommendation: check the scene itself before drawing it (nothing floats, no building inside another, every door free and on a road, roads lead somewhere), then view every building
+  enlarged and from above; do it for all four towns, and use the same check for the main menus and end scenes (20, 31, 32).
+
+- [ ] **60. Check every asset made in Blender again, with the new skills and the MCP server** (owner, 2026-12-24). Looked up: made in Blender are the troops, heroes and mages with their variants (`units.py`), the city kit
+  with walls, towers and engines (`city.py`), the building pictures (`buildings.py`), the four towns (`town_*.py`), the townsfolk (`folk.py`) and the main menu (`menu.py`). Recommendation: every asset through the checks of
+  the skill pack and our own list of mistakes, each one viewed enlarged from all sides, faults corrected in the scripts, and one table for the owner with what was found and changed.
