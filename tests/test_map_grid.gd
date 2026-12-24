@@ -2,6 +2,7 @@ extends RefCounted
 ## MapGrid (campaign/map_grid.gd, phase D Task 1): the land grid of a generated map and of a hand-made node map, its
 ## paths over ground costs, its crossings and its circles. Every expectation is checked by this file's own code.
 
+const MapCheck := preload("res://tests/map_check.gd")
 const SEEDS := 20
 const SEEDS_NEAR := 50
 
@@ -44,7 +45,7 @@ func test_river_crossed_only_at_bridge_or_ford() -> void:
 							T.ok(
 								g.has(c, MapGrid.BRIDGE) or g.has(c, MapGrid.FORD),
 								"%s seed %d: crossed the river at %s without a bridge or ford"
-									% [size, s + 1, c],
+								% [size, s + 1, c],
 							)
 
 
@@ -58,12 +59,38 @@ func test_roads_join_linked_towns() -> void:
 				var a := g.town_cell(m, road[0])
 				var b := g.town_cell(m, road[1])
 				var cells := g.path(a, b)
-				T.ok(not cells.is_empty(), "%s seed %d: road %s is not walkable" % [size, s + 1, road])
+				T.ok(
+					not cells.is_empty(),
+					"%s seed %d: road %s is not walkable" % [size, s + 1, road],
+				)
 				for c: Vector2i in cells:
 					T.ok(
 						g.has(c, MapGrid.ROAD) or g.has(c, MapGrid.TOWN) or g.has(c, MapGrid.BRIDGE),
 						"%s seed %d: road %s leaves the road at %s" % [size, s + 1, road, c],
 					)
+
+
+func test_roads_are_one_cell_wide() -> void: # owner note 61
+	for size: String in CampaignData.MAP_SIZES:
+		for s in SEEDS:
+			var m := MapGen.make(s + 1, size, CampaignData.MAP_SIZES[size].factions[1])
+			var faults: Dictionary = MapCheck.road_faults(MapGrid.of(m), m)
+			for kind: String in faults:
+				T.ok(
+					faults[kind].is_empty(),
+					"%s seed %d: %s at %s" % [size, s + 1, kind, faults[kind]],
+				)
+
+
+## The search finds the cheapest way only when no cell weighs less than the 1 a cell it guesses for the rest of the way.
+func test_no_cell_weighs_less_than_the_search_guesses() -> void:
+	for key: String in CampaignData.MAP_TERRAIN:
+		T.ok(
+			MapGrid._weight(CampaignData.MAP_TERRAIN[key].cost) >= 1.0,
+			"%s is cheaper than a road" % key,
+		)
+	for kind: String in GameData.WEATHER:
+		T.ok(GameData.weather(kind).map_cost_mult >= 1.0, "%s makes ways cheaper" % kind)
 
 
 func test_unreachable_is_empty() -> void:
@@ -72,17 +99,11 @@ func test_unreachable_is_empty() -> void:
 		[PackedVector2Array([Vector2(300, -100), Vector2(300, 300)])],
 	)
 	var g := MapGrid.of(m)
-	T.ok(
-		g.path(g.cell_of(Vector2(100, 100)), g.cell_of(Vector2(500, 100))).is_empty(),
-		"a river with no crossing cuts the map in two",
-	)
+	T.ok(g.path(g.cell_of(Vector2(100, 100)), g.cell_of(Vector2(500, 100))).is_empty(), "a river with no crossing cuts the map in two")
 
 
 func test_avoid_blocks_but_target_allowed() -> void:
-	var m := _plain_map(
-		[Vector2(100, 100), Vector2(200, 100), Vector2(300, 100)],
-		[],
-	)
+	var m := _plain_map([Vector2(100, 100), Vector2(200, 100), Vector2(300, 100)], [])
 	var g := MapGrid.of(m)
 	var a := g.cell_of(Vector2(100, 100))
 	var mid := g.cell_of(Vector2(200, 100))
@@ -109,10 +130,7 @@ func test_fixed_map_rasterises() -> void:
 	for n: Dictionary in m.nodes:
 		T.ok(g.inside(g.cell_of(n.pos)), "node at %s is inside" % n.pos)
 	for road: Array in m.roads:
-		var cells := g.path(
-			g.cell_of(m.nodes[road[0]].pos),
-			g.cell_of(m.nodes[road[1]].pos),
-		)
+		var cells := g.path(g.cell_of(m.nodes[road[0]].pos), g.cell_of(m.nodes[road[1]].pos))
 		T.ok(not cells.is_empty(), "the fixed map's road %s is walkable" % [road])
 
 
@@ -130,15 +148,20 @@ func test_towns_about_two_turns_apart() -> void:
 				for other in m.nodes.size():
 					if other == town:
 						continue
-					var cost := g.path_cost(
-						g.path(g.town_cell(m, town), g.town_cell(m, other))
-					)
+					var cost := g.path_cost(g.path(g.town_cell(m, town), g.town_cell(m, other)))
 					nearest = minf(nearest, cost / CampaignData.ARMY_POINTS)
-				T.ok(nearest >= 1.0, "%s seed %d: town %d is %.2f turns from its nearest town" % [size, s + 1, town, nearest])
+				T.ok(
+					nearest >= 1.0,
+					"%s seed %d: town %d is %.2f turns from its nearest town"
+					% [size, s + 1, town, nearest],
+				)
 				turns.append(nearest)
 		var med := _median(turns)
 		print("MAPGRID %s nearest-town turns median=%.2f min=%.2f" % [size, med, turns.min()])
-		T.ok(med >= 1.6 and med <= 2.4, "%s: median nearest-town turns %.2f is not in 1.6..2.4" % [size, med])
+		T.ok(
+			med >= 1.6 and med <= 2.4,
+			"%s: median nearest-town turns %.2f is not in 1.6..2.4" % [size, med],
+		)
 
 
 func _median(values: Array[float]) -> float:
