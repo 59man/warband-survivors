@@ -533,6 +533,7 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 6)
 	_box.add_child(v)
 	_title = UiTheme.heading(v, "")
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text = UiTheme.label(v, "")
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size.x = WIDTH
@@ -580,6 +581,7 @@ func _process(_delta: float) -> void:
 	_button.text = "Skip lesson" if s.has("done") else "Main menu"
 	var at: Rect2 = s.at.call(host) if s.has("at") else Rect2()
 	var corner := Vector2(8, 108)
+	var width := float(WIDTH)
 	if host is CampaignScene:
 		var cs := host as CampaignScene
 		corner = Vector2(8, 70) if cs.city_screen.visible or cs.flow_visible() else Vector2(
@@ -588,6 +590,11 @@ func _process(_delta: float) -> void:
 		) # right of the ribbon
 		if cs.city_screen.visible and cs.city_screen._panel.visible: # the troop panel fills the screen; its middle is empty
 			corner = get_viewport().get_visible_rect().size * 0.5 + Vector2(-270, 10)
+		if cs.flow_visible(): # the battle and result panel: the box narrows to the strip left of it
+			var chrome := _box.get_theme_stylebox("panel").get_minimum_size().x
+			width = minf(width, cs.flow_panel_rect().position.x - corner.x - 8.0 - chrome)
+	_title.custom_minimum_size.x = width
+	_text.custom_minimum_size.x = width
 	_show("%s  %d/%d" % [s.title, step + 1, _steps.size()], s.text, at, corner)
 	# the result panel fills the middle of the screen: nothing may lie on it, its Back button is framed instead
 	_box.visible = not (host is Battle and (host as Battle).over) \

@@ -208,6 +208,7 @@ func test_campaign_lesson_from_start_to_end() -> void:
 	await _click(t.target().get_center()) # Assault
 	t = await _lesson(s, 12)
 	T.ok(s.flow_visible(), "the pre-battle panel")
+	T.ok(not t._box.get_global_rect().intersects(s.flow_panel_rect()), "the box leaves the panel's text free")
 	await _click(s.flow_x.get_global_rect().get_center())
 	await tree.create_timer(0.4).timeout
 	t = await _lesson(s, 12)
