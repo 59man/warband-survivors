@@ -42,6 +42,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 58. Shooters: no third hand in the game, in both weapon states and on the cards.
 - [x] 22. Bow or blade: key R and a button; the computer uses it too.
 - [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
+- [ ] 62. Ctrl + A selects all regiments, more keys and icon buttons for each kind of troop.
 
 ## Part 3: the campaign
 

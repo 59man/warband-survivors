@@ -214,3 +214,7 @@ Added 2026-12-24 ("do every note, in order"):
   cells as road when a cheaper way appears and never takes the old ones away, so two ways can lie side by side. Recommendation: (1) a project skill `map-check` built like `blender-asset-check`: order of work, one command
   that makes many maps of every size and battlefields of every ground and counts the faults, pictures to look at, and the list of his corrections, a new one added at once; (2) first line of the list: a road is one cell
   wide, roads meet only at a junction, a town or a bridge; (3) the road fault corrected in `map_grid.gd`, faults counted before and after over many seeds.
+- [ ] **62. Keys and buttons to select many at once, like Ctrl + A for all units** (owner, 2026-12-24, on the battle). Looked up: no key or button selects the whole army (`game/controls.gd`); there are only the nine
+  groups, the box and the cards. A alone moves the camera left, so Ctrl + A must not move it. Recommendation, as in Total War: Ctrl + A all regiments, and one for each kind (infantry, shooters, cavalry), each with a small
+  icon button beside the orders; the kinds from the data, Shift adds to the selection; in the key settings, the help and the battle lesson. To decide when it is built: whether "all" takes the Captain and engines too
+  (recommended: yes), and the keys of the kinds.
