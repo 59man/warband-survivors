@@ -607,7 +607,6 @@ const UNITS := {
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"shooter": {
-		attack_clip = "cast", # a robed Hexer: his bolts are thrown by hand, he has no crossbow
 		blow = "club",
 		name = "Hexer",
 		missile = "hex",
@@ -2120,7 +2119,7 @@ const ANIM := {
 		},
 	},
 	hex = { # starts as the hex leaves the staff's head: the staff thrust at the foe, drawn back, raised and gathered for the next
-		id = 51, rig = "man", length = 1.2, loop = false, swings = {},
+		id = 56, rig = "man", length = 1.2, loop = false, swings = {},
 		keys = {
 			arm_r = [[0.0, 24, -6, 0.2], [0.12, 30, -8, 0.24], [0.45, -14, 8, -0.08], [0.75, -8, 4, 0.0]],
 			arm_l = [[0.0, 60, -20, 0.1], [0.12, 66, -24, 0.12], [0.45, 8, 10, -0.05], [0.75, 24, 0, 0.0]],

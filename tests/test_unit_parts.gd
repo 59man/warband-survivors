@@ -155,7 +155,7 @@ func test_vertex_counts_and_tags_of_every_model_and_variant():
 func test_shooters_have_something_to_shoot():
 	for key: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[key]
-		if not u.has("missile") or u.get("cls", "") == "structure" or key == "shooter": # the Hexer's bolts come from his hands
+		if not u.has("missile") or u.get("cls", "") == "structure" or key == "shooter": # the hex comes from the head of the staff
 			continue
 		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
 		var clip := GameData.clip_for(GameData.rig_of(key), GameData.attack_clip_of(key))
