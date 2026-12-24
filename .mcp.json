@@ -8,7 +8,7 @@
         "--transport",
         "stdio"
       ],
-      "description": "repowise: codebase intelligence \u2014 docs, graph, git signals, dead code, decisions"
+      "description": "repowise: codebase intelligence — docs, graph, git signals, dead code, decisions"
     },
     "freesound": {
       "command": "/home/_59man/.local/share/warband-tools/bin/mcp-freesound",
@@ -19,6 +19,17 @@
       "command": "/home/_59man/.local/share/warband-tools/bin/mcp-elevenlabs",
       "args": [],
       "description": "ElevenLabs sound effects, voices, music (paid credits; key in keys.env)"
+    },
+    "blender": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "/home/_59man/.local/share/warband-tools/blender_mcp/mcp",
+        "blender-mcp"
+      ],
+      "env": {}
     }
   }
 }
