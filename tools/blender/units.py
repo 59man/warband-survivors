@@ -504,6 +504,20 @@ def skirt(m, mat_, zt, zb, rx, ry, cy=0.0, n=8, flare=1.25, band=.14, mud="mud",
     m.loft([bot, mid, top], [mud or mat_, mat_])
 
 
+def flying_cloak(m, path, widths, mat_="team", sag=.08, thick=.03, jit=(0, .10, .02, .13, .05)):
+    """One sheet of cloth blown back from the shoulders: path = (y, z) from the collar to the hem, widths = half its width there. It
+    curves round the back, its folds deepen towards a ragged hem."""
+    rings = []
+    for i, ((y, z), w) in enumerate(zip(path, widths)):
+        a, b = path[max(i - 1, 0)], path[min(i + 1, len(path) - 1)]
+        t = V((0, b[0] - a[0], b[1] - a[1])).normalized()
+        out = V((0, -t.z, t.y))
+        f = i / (len(path) - 1)
+        mid = [V((w * u, y, z)) - out * (sag * u * u) + out * (.035 * f * (-1) ** k) + t * (jit[k] if f == 1 else 0) for k, u in enumerate((1, .5, 0, -.5, -1))]
+        rings.append(mid + [p - out * thick for p in reversed(mid)])
+    m.loft(rings[::-1], mat_)
+
+
 def tabard(m, mat_, zt=1.47, zb=.52, w=.155, y=.14, flip=1.0):
     """Front and back panels hanging over the torso, hems cut in strips of different lengths."""
     for s, jit in ((-1, (0, .10, .03, .13, .06, .09, .02)), (1, (.07, .0, .12, .04, .10, .01, .08))):
@@ -1379,9 +1393,7 @@ def outrider(m):
         belt(m, "leather", w=.30, d=.21)
         head(m, 1.60)
         hood(m, "cloth_dark", 1.62)
-        for sx in (L, R):  # the cloak: two flaps blown back and out
-            m.plate([(0, 0), (.45, -.04), (.95, -.20), (1.12, -.42), (.80, -.52), (.30, -.34), (0, -.20)], .03, "team",
-                    X((sx * .13, .10, 1.47)) @ Matrix.Rotation(sx * .55, 4, "Y") @ RZ)
+        flying_cloak(m, [(.02, 1.53), (.15, 1.40), (.27, 1.20), (.47, 1.05), (.74, .99), (.98, .90)], (.15, .21, .25, .28, .31, .32))
         hl = arm(m, L, (.14, -.52, 1.14), "leather", "cloth_dark", "leather", r=.046, hint=(0, .2, -1))
         shield_round(m, hl + V((.03, -.11, 0)), r=.15, face="team", yaw=-.3, boss="steel")  # the fist grips behind it, face outward
         hand = arm(m, R, (-.26, -.30, 1.30), "leather", "bone", "leather", r=.046)
@@ -2770,7 +2782,7 @@ def beast_head(m, z=1.61, y=-.01, s=1.0, mat_="hide", snout=.12, tusks=False, ho
             m.limb((sx * .035 * s, my - snout * s * .6, z - .09 * s), (sx * .06 * s, my - snout * s * .9, z + .03 * s), .022 * s, 0, "bone", n=4)
         if horns:
             o, u, f = horns
-            horn(m, (sx * .06 * s, y - .01 * s, z + .09 * s), sx, o * s, u * s, f * s, .036 * s)
+            horn(m, (sx * .04 * s, y, z + .055 * s), sx, o * s, u * s, f * s, .038 * s)  # rooted in the skull: it is six-sided, narrower than its radii
 
 
 def beast_torso(m, mats, bulk=1.0, lean=0.0, d=.14):
@@ -2809,7 +2821,7 @@ def thorns(m, pts, d, length=.12, r=.022, mat_="horn"):
     """Short spikes from each point along direction d (a thorn or bone spike per point)."""
     d = V(d).normalized()
     for p in pts:
-        m.limb(p, V(p) + d * length, r, 0, mat_, n=3)
+        m.limb(V(p) - d * .035, V(p) + d * length, r * 1.2, 0, mat_, n=3)  # rooted a little under the skin
 
 
 @held
@@ -2877,7 +2889,22 @@ def brute(m):
     hand = barm(m, R, (-.32, -.30, 1.22), lean=.1, r=.075)
     spiked_club(m, hand, V((.05, -.45, 1)), length=.8, head_r=.13)
     barm(m, L, (.34, -.22, .98), lean=.1, r=.075, hint=(0, .3, -1))
-    m.limb((.24, -.18, .92), (.30, -.26, .74), .03, .02, "bone", n=3)  # a trophy jaw on the belt
+
+
+def bone_great_axe(m, g, d, edge):
+    """The Gorehorn's two-handed axe, no iron in it: a thick haft bound in hide, a broad blade ground from a shoulder bone and lashed
+    into a horn cheek, a hooked horn behind, a bone point on top."""
+    m.limb(g - d * .34, g + d * .98, .030, .026, "wood", n=6)
+    m.limb(g - d * .42, g - d * .32, .022, .042, "horn", n=5)  # butt
+    m.limb(g + d * .96, g + d * 1.14, .034, 0, "bone", n=4)
+    for a, b in ((-.07, .07), (.50, .58), (.66, .70), (.92, .96)):
+        m.limb(g + d * a, g + d * b, .036, .036, "hide", n=6)
+    M = Matrix.Translation(g + d * .81) @ Matrix((edge, d.cross(edge).normalized(), d)).transposed().to_4x4()
+    m.plate([(-.05, .10), (.05, .10), (.05, -.10), (-.05, -.10)], .080, "leather", M)  # the lashing round the haft
+    m.plate([(.03, .08), (.19, .16), (.19, -.19), (.03, -.08)], .050, "horn", M)
+    m.plate([(.16, .17), (.23, .27), (.30, .14), (.32, .05), (.295, .02), (.325, -.03), (.30, -.17), (.21, -.32), (.16, -.20)], .022, "bone", M)
+    m.limb(M @ V((-.03, 0, 0)), M @ V((-.16, 0, .05)), .036, .026, "horn", n=5)
+    m.limb(M @ V((-.16, 0, .05)), M @ V((-.27, 0, -.04)), .026, 0, "horn", n=5)
 
 
 @unit("gorehorn", "Gorehorn", "enemy")
@@ -2891,12 +2918,11 @@ def gorehorn(m):
     m.blob((0, -.12, 1.58), (.29, .19, .16), "pelt", n=6)  # hump
     skirt(m, "team", 1.62, 1.18, .24, .17, cy=-.04, flare=1.5, mud=None, jit=(0, .1, .02, .12, .0, .08, .1, .03))  # team back cape
     beast_head(m, 1.50, y=-.34, s=1.3, mat_="pelt", snout=.15, tusks=False, horns=(.36, .14, .50))
-    for sx in (L, R):  # team wraps on the horn roots
-        m.limb((sx * .105, -.35, 1.66), (sx * .205, -.35, 1.77), .062, .054, "team", n=5)
+    for sx in (L, R):  # team wraps round the horns, a hand's width out of the skull
+        a, b = V((sx * .052, -.34, 1.5715)), V((sx * .520, -.34, 1.7535))
+        m.limb(a.lerp(b, .22), a.lerp(b, .48), .060, .054, "team", n=5)
     with m.at((0, -.26, .02)), wield(m, "pole", ("pelt", "hide", "horn"), ("pelt", "hide", "horn"), r=.08) as (g, d, edge):
-        m.limb(g - d * .30, g + d * .95, .026, .026, "wood", n=5)  # a two-handed axe with a bone blade
-        M = Matrix.Translation(g + d * .86) @ Matrix((edge, d.cross(edge).normalized(), d)).transposed().to_4x4()
-        m.plate([(0, .06), (.04, .14), (.24, .17), (.28, .04), (.26, -.12), (.04, -.10), (0, -.04)], .03, "bone", M)
+        bone_great_axe(m, g, d, edge)
 
 
 @unit("bramblehide", "Bramblehide", "enemy")
@@ -2981,7 +3007,7 @@ def centaur(m):
         m.limb((sx * .40, .36, 1.28), (0, .30, 1.56), .03, .03, "leather", n=4)  # the strap over the back
         for x, y in ((-.045, -.03), (.045, -.02), (0, .045), (.01, -.05)):
             s = V((x, y, abs(x)))
-            m.limb(b + s, b + s + d * .48, .014, .014, "wood", n=3)
+            m.limb(b + s * .8 - d * .10, b + s + d * .48, .014, .014, "wood", n=3)
             m.limb(b + s + d * .46, b + s + d * .66, .034, 0, "bone", wide=(1, .4))
     with m.at((0, -.64, .56), trunk=True):
         torso(m, ["skin", "skin", "pelt"], bulk=1.12)
@@ -3020,16 +3046,14 @@ def centaur_lancer(m):
 
 @unit("centaur_bow", "Centaur Bowman", "enemy")
 def centaur_bow(m):
-    # lean and tall, swept-back horns, a hooded team cloak streaming behind, a great horn bow drawn from the stride
+    # lean and tall, swept-back horns, a hooded team mantle, a great horn bow drawn from the stride
     centaur_body(m, "hide", "pelt")
     barrel_cloth(m, "team", .55, -.20, k=1.08, steps=4, drops=(.02, .14, .04, .10))
     with m.at((0, -.64, .56), trunk=True):
         torso(m, ["skin", "pelt", "pelt"], bulk=1.05)
         beast_head(m, 1.62, s=1.1, mat_="skin", snout=.10, horns=(.12, .26, -.22))
         hood(m, "pelt", 1.60)
-        for sx in (L, R):  # cloak flaps streaming back
-            m.plate([(0, 0), (.45, -.04), (.95, -.20), (1.10, -.42), (.80, -.52), (.30, -.34), (0, -.20)], .03, "team",
-                    X((sx * .13, .10, 1.47)) @ Matrix.Rotation(sx * .55, 4, "Y") @ RZ)
+        skirt(m, "team", 1.54, 1.26, .18, .12, flare=1.3, mud=None, jit=(0, .07, .02, .09, .0, .06, .03, .08))  # a short mantle: the quiver hangs over it
         quiver(m, (.12, .18, .82), (-.12, .19, 1.40), r=.06, arrows=6)
         with m.gear("far"):
             archer_arms(m, ("skin", "hide", "horn"), ("skin", "hide", "horn"), h=1.55, bulge=.30)
@@ -3057,8 +3081,8 @@ def stampede_lord(m):
             m.blob((sx * .40, -.04, 1.52), (.19, .16, .12), "bone", n=6)
         beast_head(m, 1.62, y=-.07, s=1.2, mat_="pelt", snout=.12, tusks=True, horns=None)
         for sx in (L, R):  # antler crown: two big horns and two tines each
-            tip = horn(m, (sx * .08, -.06, 1.74), sx, .36, .26, .44, .06)
-            horn(m, (sx * .10, -.04, 1.72), sx, .20, .34, .12, .04, drop=-.05)
+            tip = horn(m, (sx * .05, -.07, 1.69), sx, .36, .26, .44, .06)
+            horn(m, (sx * .06, -.05, 1.67), sx, .20, .34, .12, .04, drop=-.05)
         # the war-banner on its pole behind the shoulders
         m.limb((.12, .26, 1.0), (.12, .26, 3.00), .03, .022, "wood", n=5)
         m.plate([(0, 0), (.80, -.05), (.60, -.40), (.80, -.80), (0, -.85)], .02, "team", X((.12, .26, 2.98)) @ RZ)
@@ -3387,7 +3411,7 @@ def brood_chief(m):
     centaur_body(m, "hide", "pelt")
     barrel_cloth(m, "team", .78, -.20, k=1.12, steps=5, drops=(.03, .18, .06, .22, .10))
     for k in range(2):  # war-trophies strung along the flank
-        m.limb((.27, .30 + .24 * k, 1.34), (.35, .30 + .24 * k, 1.06), .012, .012, "leather", n=3)
+        m.limb((.20, .30 + .24 * k, 1.38), (.35, .30 + .24 * k, 1.06), .012, .012, "leather", n=3)
         m.blob((.37, .30 + .24 * k, 1.04), .045, "bone", n=5)
     with m.at((0, -.64, .56), trunk=True):
         beast_torso(m, ["pelt", "hide", "pelt"], bulk=1.34, lean=.06, d=.16)
