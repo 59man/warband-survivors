@@ -221,3 +221,6 @@ Added 2026-12-24 ("do every note, in order"):
 - [ ] **63. A click on the Captain's portrait in a battle moves the camera to him** (owner, 2026-12-24, "if it was not already done"; asked before as note 17). Looked up: half done on `town-screen`, not on `main` yet: one click
   selects him, only a second click brings the camera. He asked twice for the click itself. Recommendation: one click selects him and brings the camera, the zoom stays; Shift + click only adds him to the selection. Change
   `Battle.select_captain`, its test in `tests/test_groups.gd`, the help line and the note 17 entry in `docs/decisions.md`.
+- [ ] **64. A button Clear in the quick battle** (owner, 2026-12-24: "button clear in quick battle"). Taken to mean: in the army builder, empty an army with one click. Looked up: each side has a button Random
+  (`game/army_builder.gd`), troops are sold only one regiment at a time with the minus or a right click. Recommendation: a button Clear beside Random for each side; it takes away the troops and the hero of that side and
+  gives the gold back, faction and ground stay, and it asks first like Random does when the army is not empty (`_ask_wipe`).
