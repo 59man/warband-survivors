@@ -96,7 +96,7 @@ func test_one_mangonel_breaks_a_level_1_section() -> void:
 			if t0 < 0.0 and e.kind == "hit" and s.units[e.target].key == "section":
 				t0 = s.time
 	print("MANGONEL_SECTION level=1 s=%.1f first_hit=%.1f" % [s.time, t0])
-	T.ok(s.time >= 120.0 and s.time <= 240.0, "one section broken in %.1f s" % s.time)
+	T.ok(s.time >= 55.0 and s.time <= 120.0, "one section broken in %.1f s" % s.time)
 	T.ok(not s.gate.dead, "the gate still stands")
 
 

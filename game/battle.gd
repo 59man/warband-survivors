@@ -810,7 +810,10 @@ func ladder_at(px: Vector2) -> int:
 		var a := Vector3(foot.x, view.ground_height_at(foot), foot.y)
 		var top := sim.ladder_spots[k]
 		var b := Vector3(top.x, a.y + GameData.WALL_HEIGHT, top.y)
-		if sim.ladder_down[k] != 0 or camera.camera.is_position_behind(a) or camera.camera.is_position_behind(b):
+		if sim.ladder_down[k] == BattleSim.Ladder.LYING: # on the ground, its foot where it stood: men sent there raise it
+			var end := foot + sim.out_at(top) * GameData.WALL_HEIGHT
+			b = Vector3(end.x, view.ground_height_at(end), end.y)
+		if sim.ladder_down[k] == BattleSim.Ladder.GONE or camera.camera.is_position_behind(a) or camera.camera.is_position_behind(b):
 			continue
 		var on := Geometry2D.get_closest_point_to_segment(px, camera.camera.unproject_position(a), camera.camera.unproject_position(b))
 		if on.distance_to(px) <= LADDER_PICK_PX:

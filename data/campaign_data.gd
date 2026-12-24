@@ -240,7 +240,7 @@ const AUTO_MANGONEL_TOWER := 0.5 # in a calculated siege each of the attacker's 
 const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 3.0, "mage": 1.0, "siege": 1.0 } # a field battle's class weights (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_MORALE_POWER := 0.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
-const AUTO_ROUT_KEEP := 0.75 # PLAY-12 (was 0.85, owner decision 2026-12-20: fewer chase ping-pongs; not re-fitted to the fought shards); a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share: 0.35 until phase 8 Part 2, 0.85 since (the beaten flee alive, `BattleSim.result` counts a fled man as a survivor, and the Dead's fear makes them flee; fought loser loss 0.52 -> 0.18; phase 8 Part 5, AUTO_LOSER 0.507 -> 0.122)
+const AUTO_ROUT_KEEP := 0.5 # owner 2026-12-24 (task O; 0.75 before, 0.85 until 2026-12-20: fewer chase ping-pongs; not fitted to the fought shards); a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share: 0.35 until phase 8 Part 2, 0.85 since (the beaten flee alive, `BattleSim.result` counts a fled man as a survivor, and the Dead's fear makes them flee; fought loser loss 0.52 -> 0.18; phase 8 Part 5, AUTO_LOSER 0.507 -> 0.122)
 const AUTO_REACH_SHARE := 0.5 # phase 10 Part 3: the share of a shooter's lost reach (rain, fog) that costs its dps in a calculated battle (first guess, not fitted; clear weather is unchanged)
 const AUTO_FEAR := 16.0 # phase 8 Part 5: in a field battle a side's hit points are divided by 1 + AUTO_FEAR x (the foe's mean `fear`) x (its own share of men who can feel fear); fitted on the fought field matchups with the shards of 2026-12-16 (plateau 12 to 24: AUTO 23/24, HOLDOUT 29/32, ROSTER 5/8; 0 gave AUTO 21/24, ROSTER 3/8)
 const AUTO_RAISE_SHARE := 0.3 # phase 8 Part 2: a calculated battle estimates the winner's raised as min(its raisers' max, the foes' fallen x GameData.RAISE_CHANCE x this); the fought sim raises by chance (first guess)
@@ -412,7 +412,7 @@ const BUILDINGS := {
 		name = "Towers",
 		place = false,
 		count = [0, 2, 4],
-		tower_hp = [0.0, 4000.0, 6000.0], # a tower's hit points by the WALL's level (x GameData.GATE_HP_SCALE and the size in battle; phase 7 Ruling 13)
+		tower_hp = [0.0, 9000.0, 13500.0], # a tower's hit points by the WALL's level (x GameData.GATE_HP_SCALE and the size in battle; phase 7 Ruling 13)
 		requires = { wall = 1 },
 		levels = [
 			{ cost = 250, turns = 3, effect = "{count} towers shoot attackers" },

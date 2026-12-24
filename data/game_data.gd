@@ -881,7 +881,7 @@ const UNITS := {
 		engine = true,
 		undead = true, # immune to fear (phase 8 Part 2, design Ruling 5)
 		hp = 180.0,
-		dmg = 4200.0, # on a structure only: first guess, one catapult breaks a level 1 wall's section in about 110 to 180 s
+		dmg = 6300.0, # on a structure only: first guess, one catapult breaks a level 1 wall's section in about 60 to 110 s
 		reach = 120.0, # beyond a tower's: it never shoots troops (tests/test_ranged.gd leaves engines out)
 		attack_time = 8.0,
 		speed = 3.0,
@@ -1005,7 +1005,7 @@ const UNITS := {
 		ladder_work = 0.0, # its crew pushes the ram, not ladders (Campaign.ladder_men)
 		ranged_in = 0.25, # its roof
 		hp = 400.0,
-		dmg = 9375.0, # on a gate only: one ram breaks a level 1 gate in 150 to 210 s (Ruling 12, tests/test_siege_class.gd)
+		dmg = 14000.0, # on a gate only: one ram breaks a level 1 gate in 70 to 120 s, the march included (Ruling 12, owner note 27, tests/test_siege_class.gd)
 		reach = 2.0,
 		attack_time = 3.0,
 		speed = 3.5,
@@ -1028,7 +1028,7 @@ const UNITS := {
 		tier = 1,
 		engine = true,
 		hp = 200.0,
-		dmg = 5000.0, # on a structure only: one mangonel breaks a level 1 wall's tower in 90 to 150 s (tests/test_towers.gd)
+		dmg = 7500.0, # on a structure only: one mangonel breaks a level 1 wall's tower in 90 to 150 s (tests/test_towers.gd)
 		reach = 120.0, # beyond a tower's: it never shoots troops (tests/test_ranged.gd leaves engines out)
 		attack_time = 8.0,
 		speed = 3.0,
@@ -1049,7 +1049,7 @@ const UNITS := {
 		sub = "sapper",
 		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 1,
-		gate_mult = 6.0,
+		gate_mult = 9.0,
 		ladder_work = 3.0,
 		hp = 25.0,
 		dmg = 3.0,
@@ -1146,7 +1146,7 @@ const UNITS := {
 		speed = 8.0,
 		armour = 2,
 		pierce = 2,
-		gate_mult = 52.0, # its blow on a gate: with its charge blow on the gate it breaks a level 1 gate in about a ram's 150 to 210 s (phase 8 Part 3 Task 3, tests/test_rock_thrower.gd)
+		gate_mult = 56.0, # its blow on a gate: with its charge blow on the gate it breaks a level 1 gate in about a ram's 70 to 120 s (phase 8 Part 3 Task 3, tests/test_rock_thrower.gd)
 		upkeep = 12.0,
 		food = 4.0,
 		radius = 1.2, # the crowd grid's largest (BattleSim.CELL = 2 x it, as the ram's); the model is about 5 m tall
@@ -1170,7 +1170,7 @@ const UNITS := {
 		engine = true,
 		breaks_walls = true, # an army with one can assault a walled city without ladders (Campaign.can_assault reads the field)
 		hp = 220.0,
-		dmg = 5000.0, # on a structure only: breaks a level 1 wall section in about a Mangonel's 120 to 240 s (tests/test_rock_thrower.gd)
+		dmg = 7500.0, # on a structure only: breaks a level 1 wall section in about a Mangonel's 55 to 120 s (tests/test_rock_thrower.gd)
 		reach = 120.0, # like the Mangonel, beyond a tower's: it never shoots troops
 		splash = { radius = 6.0, dmg = 900.0 }, # the boulder's burst: men of either side within 6 m of where it lands; dmg is a data number like `dmg` (TROOP_DMG_SCALE makes 180 in battle: BUG-37), no armour (a boulder, like a spell)
 		attack_time = 8.0,
@@ -1631,7 +1631,7 @@ const UNITS := {
 		ladder_work = 0.0,
 		ranged_in = 0.25,
 		hp = 300.0,
-		dmg = 9375.0, # as the ram's: on a gate only
+		dmg = 14000.0, # as the ram's: on a gate only
 		reach = 2.0,
 		attack_time = 3.0,
 		speed = 3.5,
@@ -2478,7 +2478,7 @@ const BATTLE_PACE := TROOP_HP_SCALE / TROOP_DMG_SCALE
 ## 2026-11-21: a strong storm in about 5 to 7 minutes; x4 (x3 broke a 1.5 x attacker's gate at 733 s, x9 made a 2.5 x storm take 13 min; x1 let a
 ## 1.5 x attacker through every wall). Phase 6 (with TROOP_HP_SCALE 8.5): x3.75, a 2.5 x storm breaks the gate at 316 s
 ## (336 s before) and walls still hold 5/5; x3.5 broke it at 296 s but walls held only 4/5, x3 0/5.
-const GATE_HP_SCALE := 3.75
+const GATE_HP_SCALE := 2.5
 
 
 ## Hit points of a unit of data block `d` (GameData.UNITS) in battle: its `hp` times TROOP_HP_SCALE.
@@ -2505,12 +2505,23 @@ const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (the
 ## a charging unit cut off from its foe goes to the nearer of the gate and a ladder with a free place (a column holds
 ## its places, BattleSim._ladder_for), whoever plays the side. Any unit at a foot climbs while the gate stands; once it
 ## is down only one sent there by _ladder_for does.
-const CLIMB_TIME := 4.0
+const CLIMB_TIME := 3.0
 const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
 static var CLIMB_GROUPS := _classes_with("climbs", ["hero"])
 const LADDER_FOOT := 2.0
 const LADDER_R := 2.5
-const LADDER_CLIMBERS := 2
+const LADDER_CLIMBERS := 3
+## Pushing ladders off (owner task F): while men climb ladder k and no besieger stands on the wall-top within LADDER_PUSH_R of its top,
+## the defender's melee men up there within that distance push, LADDER_PUSH_MEN of them at most at once; LADDER_PUSH_WORK man-seconds
+## throw it over. Everyone on it falls to its foot and loses LADDER_FALL of his hit points (never the last one). It lies there until
+## LADDER_RAISERS or more climbers within LADDER_RAISE_R of its foot have stood there for LADDER_RAISE_TIME seconds: then it is up again.
+const LADDER_PUSH_R := 5.0
+const LADDER_PUSH_MEN := 4
+const LADDER_PUSH_WORK := 10.0
+const LADDER_FALL := 0.3
+const LADDER_RAISERS := 2
+const LADDER_RAISE_R := 6.0
+const LADDER_RAISE_TIME := 8.0
 ## A ladder column (a besieger's Charge or the computer's ladder plan, BattleSim._ladder_columns) waits in a file
 ## straight out from the foot, one man every LADDER_QUEUE_GAP metres, the first at the foot.
 const LADDER_QUEUE_GAP := 1.2

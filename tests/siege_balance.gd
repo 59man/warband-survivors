@@ -1,8 +1,9 @@
 extends SceneTree
-## godot --headless --path . -s tests/siege_balance.gd -- [--seeds=5] [--cases=walls_hold,no_walls,assault,rams,mangonels] [--ladders=N] [--rams=N] [--mangonels=N] [--jobs=6]
+## godot --headless --path . -s tests/siege_balance.gd -- [--seeds=5] [--cases=walls_hold,no_walls,assault,rams,mangonels] [--ladders=N] [--rams=N] [--mangonels=N] [--jobs=6] [--gate-scale=X]
 ## Each battle runs in its own Godot process, --jobs at a time (phase 7 Task 14: walls_hold runs to the 900 s siege limit
 ## with 1115 units, about 6.5 min a battle, so one process took over an hour; now about 12 min). A child is started with
 ## `--run=<case>:<seed>` and writes build/siege_runs/<case>_<seed>.json.
+## --gate-scale=X measures the gate and the wall sections as if GameData.GATE_HP_SCALE were X.
 ## Phase 2 Task 9: do walls matter? The Humans hold a town with their phase 1 mix, the Dead attack with theirs, scaled
 ## so the attacker's linear strength (`_linear`, troops only; what AutoResolve.strength was before phase A Task 11) is the case's multiple of the defender's. Every side
 ## computer-played, battle size 1. One line per case:
@@ -42,6 +43,7 @@ const LADDER_ASSAULT_TARGET := "defender wins <= 1/5, breaks >= 2"
 static var ladders := 0 # the attacker's ladders in every case (--ladders)
 static var rams := 0 # Rams added to the attacker of the rams case (--rams; the case runs only with some)
 static var mangonels := 0 # Mangonels added to the attacker of the mangonels case (--mangonels; the case runs only with some)
+static var gate_share := 1.0 # --gate-scale over GameData.GATE_HP_SCALE
 const RUNS := "build/siege_runs"
 
 
@@ -61,6 +63,8 @@ func _initialize() -> void:
 			rams = int(a.substr(7))
 		elif a.begins_with("--mangonels="):
 			mangonels = int(a.substr(12))
+		elif a.begins_with("--gate-scale="):
+			gate_share = float(a.substr(13)) / GameData.GATE_HP_SCALE
 		elif a.begins_with("--jobs="):
 			jobs = maxi(1, int(a.substr(7)))
 		elif a.begins_with("--run="):
@@ -106,7 +110,7 @@ func _initialize() -> void:
 
 ## Named by the engines and ladders too: two measurements at once in one checkout must not write over each other's results.
 func _file(name: String, seed: int) -> String:
-	return "%s/%s_%d_%d_%d_%d.json" % [RUNS, name, ladders, rams, mangonels, seed]
+	return "%s/%s_%d_%d_%d_%.3f_%d.json" % [RUNS, name, ladders, rams, mangonels, gate_share, seed]
 
 
 ## Runs each "case:seed" of `todo` as a child process of this script, at most `jobs` at once, and waits for all.
@@ -122,6 +126,7 @@ func _run_all(todo: Array[String], jobs: int) -> void:
 			"--ladders=%d" % ladders,
 			"--rams=%d" % rams,
 			"--mangonels=%d" % mangonels,
+			"--gate-scale=%f" % (gate_share * GameData.GATE_HP_SCALE),
 		]
 	)
 	var running: Array[int] = []
@@ -187,8 +192,8 @@ static func _run(c: Dictionary, seed: int) -> Dictionary:
 	]
 	if st.total_units() > GameData.MAX_BATTLE_UNITS:
 		push_error("SCRIPT ERROR: %d units, more than MAX_BATTLE_UNITS" % st.total_units())
-	st.arena = BattleSetup.arena_for(st.total_units())
-	st.add_city(CityLayouts.TOWN, 0, c.wall, CampaignData.BUILDINGS.wall.gate_hp[c.wall], c.towers)
+	st.add_city(CityLayouts.TOWN, 0, c.wall, CampaignData.BUILDINGS.wall.gate_hp[c.wall] * gate_share, c.towers)
+	st.section_hp *= gate_share
 	st.ladders = ladders
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -246,8 +251,9 @@ static func _print(name: String, runs: Array[Dictionary], c: Dictionary, target:
 	for v: int in att.values():
 		n += v
 	print(
-		"SIEGE ladders=%d rams=%d mangonels=%d case=%s wins=%d/%d gate_break_s=%s time_s=%.1f breaks=%d breaks_600=%d lost_whole=%d towers_down=%d towers_s=%s breaches=%d breach_s=%s attackers=%d ratio=%.2f target=\"%s\""
+		"SIEGE gate_scale=%.2f ladders=%d rams=%d mangonels=%d case=%s wins=%d/%d gate_break_s=%s time_s=%.1f breaks=%d breaks_600=%d lost_whole=%d towers_down=%d towers_s=%s breaches=%d breach_s=%s attackers=%d ratio=%.2f target=\"%s\""
 		% [
+			gate_share * GameData.GATE_HP_SCALE,
 			ladders,
 			rams if c.get("rams", false) else 0,
 			mangonels if c.get("mangonels", false) else 0,
