@@ -88,7 +88,7 @@ def check(kind, groups):
     doors = [(a, b, w) for (a, w), (b, _) in zip(MARKS["door"], MARKS["front"])]
     corner = [p for p, _ in MARKS["yard"]]
     road = [V((0, y)) for y in range(-8, END[kind] + 1)]
-    if kind == "humans":  # the signs hang on arms bolted to the houses, so they are one with them
+    if kind == "humans" and any(n == "signs" for n, _ in groups):  # the signs hang on arms bolted to the houses, so they are one with them
         by = dict(groups)
         groups = [(n, o + by["signs"] if n == "houses" else o) for n, o in groups if n != "signs"]
     scene_check.check("menu_" + kind, groups, doors, [(road, 2 * (3.9 if kind == "humans" else WIDE))] + LANES, [], [corner[i:i + 4] for i in range(0, len(corner), 4)],
