@@ -27,6 +27,7 @@ prices (29) are measured once no other note changes how troops fight.
 - [ ] 48. The Rock Thrower's horns out of the way of his stone.
 - [ ] 49. The Ranger's scarf round his neck, no block.
 - [ ] 50. The rams' push bar joined to the frame.
+- [ ] 51. The Pyre Marshal: a proper axe, a shield instead of the flag.
 - [ ] 22. Bow or blade: key R and a button; the computer uses it too.
 - [ ] 23. Signs of their own shape for wavering and routing, on flags and cards.
 

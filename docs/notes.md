@@ -183,3 +183,5 @@ Added 2026-12-24 ("do every note, in order"):
   juts forward from the throat (`ranger(m)` in `tools/blender/units.py`). Recommendation: a scarf wound close round the neck.
 - [ ] **50. The soldiers at the ram hold a part that is not connected to the ram** (owner, 2026-12-24). Looked up: the push bar behind the ram hangs 0.3 m above the frame, on the Humans' Ram and
   the Cult's Martyr Ram alike (`ram(m)`, `martyr_ram(m)` in `tools/blender/units.py`). Recommendation: two braced uprights that join the bar to the skids.
+- [ ] **51. The Pyre Marshal's axe must be properly remodelled too, and his flag replaced by a shield or a second weapon** (owner, 2026-12-24). `pyre_marshal(m)` in `tools/blender/units.py`.
+  Recommendation: the same proper axe as the Zealot's (note 42), larger, and a shield in the Cult's colours in the other hand; new picture for his card.
