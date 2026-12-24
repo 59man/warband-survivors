@@ -187,3 +187,5 @@ Added 2026-12-24 ("do every note, in order"):
   Recommendation: the same proper axe as the Zealot's (note 42), larger, and a shield in the Cult's colours in the other hand; new picture for his card.
 - [ ] **52. The Penitent Crossbowman's axe floats beside his belt** (owner, 2026-12-24). The same fault as notes 43 and 46, fixed with them on the branch `town-screen` (`side_arm` hangs the weapon in a loop on
   the belt for every shooter); to be seen in the game after the merge.
+- [ ] **53. The Outrider's cape is modelled strangely** (owner, 2026-12-24). `outrider(m)` in `tools/blender/units.py`; the loose-part check also finds a group of 8 parts 0.04 m off the body there.
+  Recommendation: a cape that starts on the shoulders and falls over the horse's back; look at it from the side and from behind.

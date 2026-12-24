@@ -6,12 +6,15 @@ with its focused tests passing; one full self-check for each part, and one at th
 The notes go in his order, with two moved to the end because they depend on the others: the tutorial (21) teaches the final controls, and
 prices (29) are measured once no other note changes how troops fight.
 
+Notes he sends while the round runs are queued in the part they belong to and built when their turn comes (owner, 2026-12-24). A tick means
+built on the branch `town-screen`; the merge to `main` follows the self-check of the part.
+
 ## Part 1: the town
 
 - [ ] 12a. Town screen: a painted, moving picture over the whole screen for each faction (the Beasts: a war camp), click a building to open its panel.
-- [ ] 12b. Siege town: walls all round, 1 / 2 / 3 gates, dense streets, main square. Navigation, wall orders, ladders and engines on any side.
+- [x] 12b. Siege town: walls all round, 1 / 2 / 3 gates, dense streets, main square. Navigation, wall orders, ladders and engines on any side.
   Owner, 2026-12-24: check that pathing works with walls on all sides; the siege map must be more square and larger, so that all units fit and do not crowd into the town.
-- [ ] 25. The square's ring and flag, on the field and on the minimap.
+- [x] 25. The square's ring and flag, on the field and on the minimap.
 - [ ] 12c. The computer attacks and defends several sides.
 - [ ] F. Three men on a ladder, faster climbing, defenders on the wall push ladders off by themselves.
 - [ ] 27. Engines stronger, gates and walls weaker; `gate_time` target. Measured after 12b, 12c and F, because all four move the same balance.
@@ -19,18 +22,20 @@ prices (29) are measured once no other note changes how troops fight.
 
 ## Part 2: the battle
 
-- [ ] 16. "Split by type" removed.
-- [ ] 17. Click on the Captain's portrait selects him, double click brings the camera.
-- [ ] 18, 19, 24, 33, 34, 40, 41, 42, 43, 45, 46. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
-- [ ] 44. The War-Hound's spikes on its body, not in the air.
-- [ ] 47. The Sky Reader: one pair of antlers, rooted in his head.
-- [ ] 48. The Rock Thrower's horns out of the way of his stone.
-- [ ] 49. The Ranger's scarf round his neck, no block.
-- [ ] 50. The rams' push bar joined to the frame.
-- [ ] 51. The Pyre Marshal: a proper axe, a shield instead of the flag.
-- [ ] 52. The Penitent Crossbowman's axe on his belt.
-- [ ] 22. Bow or blade: key R and a button; the computer uses it too.
-- [ ] 23. Signs of their own shape for wavering and routing, on flags and cards.
+- [x] 16. "Split by type" removed.
+- [x] 17. Click on the Captain's portrait selects him, double click brings the camera.
+- [x] 42, 43, 46. The Zealot's axe, the side arms on the belt.
+- [ ] 18, 19, 24, 33, 34, 40, 41, 45. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
+- [x] 44. The War-Hound's spikes on its body, not in the air.
+- [x] 47. The Sky Reader: one pair of antlers, rooted in his head.
+- [x] 48. The Rock Thrower's horns out of the way of his stone.
+- [x] 49. The Ranger's scarf round his neck, no block.
+- [x] 50. The rams' push bar joined to the frame.
+- [x] 51. The Pyre Marshal: a proper axe, a shield instead of the flag.
+- [x] 52. The Penitent Crossbowman's axe on his belt.
+- [ ] 53. The Outrider's cape.
+- [x] 22. Bow or blade: key R and a button; the computer uses it too.
+- [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
 
 ## Part 3: the campaign
 
