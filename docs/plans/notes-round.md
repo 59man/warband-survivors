@@ -10,6 +10,7 @@ prices (29) are measured once no other note changes how troops fight.
 
 - [ ] 12a. Town screen: a painted, moving picture over the whole screen for each faction (the Beasts: a war camp), click a building to open its panel.
 - [ ] 12b. Siege town: walls all round, 1 / 2 / 3 gates, dense streets, main square. Navigation, wall orders, ladders and engines on any side.
+  Owner, 2026-12-24: check that pathing works with walls on all sides; the siege map must be more square and larger, so that all units fit and do not crowd into the town.
 - [ ] 25. The square's ring and flag, on the field and on the minimap.
 - [ ] 12c. The computer attacks and defends several sides.
 - [ ] F. Three men on a ladder, faster climbing, defenders on the wall push ladders off by themselves.
