@@ -48,6 +48,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [ ] 65. The charge's bonus damage; asked what he means (show it on the cards, make it stronger, or show it when it lands).
 - [ ] 66. A regiment in a formation breaks out at contact when it attacks; only one that holds its place keeps its ranks.
 - [ ] 67. The right button shows every man's place in the formation as it will stand, not only a line.
+- [ ] 68. One height map for the battlefield: hills as part of the land, varied fields, slopes with rules. Big: its own design and plan first.
 
 ## Part 3: the campaign
 

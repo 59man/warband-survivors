@@ -237,3 +237,9 @@ Added 2026-12-24 ("do every note, in order"):
   row of dots for the front rank only and an arrow for each regiment (`Battle.drag_blocks`, `BattleView._blocks_node`): no depth, no other shape than a row, nothing at all while deploying, and a plain right click shows
   nothing before the order. Recommendation: one mark on the ground for every man at the place he will take, in the regiment's own formation (line, wall, square, ring, wedge) and at its real depth, from the same
   computation the order uses (`Formations`), so that the picture and the result cannot differ; for the drag, while deploying, and while the button is held on a plain click; the marks fade out once the men stand there.
+- [ ] **68. The hills must be part of the land, and the battlefields more varied, with proper slopes** (owner, 2026-12-24). Looked up: the simulation is flat; a hill is one patch of ground (`GameData.TERRAIN.hill`) with the same effect
+  all over it, and the view lays a separate mound mesh on a flat plane there (`BattleView._hill_height`, `_dome_point`), so it looks set on top. Up and down hill makes no difference in the rules. Recommendation: one height map for
+  the whole battlefield, made from the seed and the campaign cell's ground (rolling land, ridges, valleys, a slope on one side), one terrain mesh as on the campaign map, and everything drawn stands on it. Rules read the
+  slope from the same map: slower uphill, faster and a stronger charge downhill, arrows further from above, the hill's present numbers as the guide. Positions stay flat 2D (design rule), only a height is looked up. This is a big
+  piece: its own design and plan first, with the computer's choice of ground, sieges, rivers and the balance; belongs together with note 61. To ask him: only the look first, or the look and the rules for slopes at once
+  (recommended: both, in that order).
