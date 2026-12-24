@@ -124,7 +124,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The picture covers the window; in one narrower than 16:10 it leaves bars above and below instead of cutting signs off.
+## The street covers the window; in one narrower than 16:10 it leaves bars above and below instead of cutting signs off.
 func _fit() -> void:
 	var pic := _street.size
 	var k := minf(maxf(size.x / pic.x, size.y / pic.y), size.x / (pic.x * SAFE))
