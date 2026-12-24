@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ba80y2f1fkgks"
-path="res://.godot/imported/new.png-168e11f04cd8a8c32c3bef6275914cac.ctex"
+uid="uid://da3mkla6jxs1q"
+path="res://.godot/imported/street.webp-1bd12d3bf154b42f8b8647825b9b99a8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/menu/new.png"
-dest_files=["res://.godot/imported/new.png-168e11f04cd8a8c32c3bef6275914cac.ctex"]
+source_file="res://assets/ui/menu/humans/street.webp"
+dest_files=["res://.godot/imported/street.webp-1bd12d3bf154b42f8b8647825b9b99a8.ctex"]
 
 [params]
 

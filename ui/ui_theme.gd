@@ -22,7 +22,7 @@ const WARN := Color("#8c2208")
 const BODY_FONT := "res://assets/fonts/Alegreya.ttf"
 const HEAD_FONT := "res://assets/fonts/IMFeENsc28P.ttf"
 const PANEL_TEXTURE := "res://assets/ui/panel.png"
-const BACKDROP := "res://assets/ui/menu/street.png" # the main menu's street, dimmed behind the other menu screens
+const MENU_PICTURES := "res://assets/ui/menu/" # one folder of pictures for each faction (tools/blender/menu.py)
 const BACKDROP_DIM := Color(0.27, 0.27, 0.3)
 const BAR_TEXTURE := "res://assets/ui/iron_normal.png"
 const LETTERS := Color("#f0d8a0") # on oak
@@ -223,10 +223,25 @@ static func stat_slot(parent: Control, symbol: String, tip: String) -> Label:
 	return num
 
 
-## The menu backdrop: BACKDROP over the whole parent, covering it (cropped, never stretched), taking no clicks.
+## The faction whose place the main menu shows, drawn by lot once for each run of the game (owner note 32).
+static var menu_kind := ""
+
+
+static func menu_folder() -> String:
+	if menu_kind == "":
+		menu_kind = GameData.FACTIONS.keys().pick_random()
+	return MENU_PICTURES + menu_kind + "/"
+
+
+## The main menu's picture, which also lies dimmed behind the other menu screens.
+static func backdrop_path() -> String:
+	return menu_folder() + "street.webp"
+
+
+## The menu backdrop: that picture over the whole parent, covering it (cropped, never stretched), taking no clicks.
 static func backdrop(parent: Control) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = load(BACKDROP)
+	t.texture = load(backdrop_path())
 	t.modulate = BACKDROP_DIM
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

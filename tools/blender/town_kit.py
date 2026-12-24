@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(ROOT, "assets", "ui", "town", KIND)
 SIZE = (2560, 1440)
 HAZE = {"humans": (.30, .33, .36), "dead": (.16, .20, .19), "cult": (.32, .25, .20), "beasts": (.27, .30, .27)}[KIND]
-S = paint.start((75, 420, .92, HAZE))
+S = paint.start(paint.NIGHT or (75, 420, .92, HAZE))
 from paint import *  # noqa: E402,F403  (after start: it makes the materials)
 
 # ---- more materials, by faction ----
@@ -344,17 +344,30 @@ def wall_run(x0, x1, y, h, m, walk=True, stairs=()):
     wall_between((x0, y), (x1, y), h, m, walk, stairs)
 
 
-def gate(w, spring, wide, top, deep, m, ring=None):
-    """A town gate one can see and walk through: an arched passage w wide in a block `wide` x `deep`, its two leaves open to the town."""
+def gate(w, spring, wide, top, deep, m, ring=None, swing=100, arched=False):
+    """A town gate one can see and walk through: an arched passage w wide in a block `wide` x `deep`, its two leaves open to the town
+    by `swing` degrees; `arched`: the leaves reach up to the arch instead of ending where it springs."""
     MARKS["door"].append((V((0, -deep / 2, 0)), w))
     MARKS["front"].append((V((0, -deep / 2 - 1, 0)), w))
     for s in (-1, 1):
         q = (wide - w) / 2
         box((s * (w + q) / 2, 0, top / 2 - .5), (q, deep, top + 1), m, bev=0)
-        with Spot(s * w / 2, -deep / 2 - .15, s * 100, z=0):  # the leaf, hung on the side of the passage
-            box((-s * w / 4, 0, spring / 2 + .1), (w / 2, .16, spring), PLANK, bev=0)
-            for z in (.5, spring - .4):
-                box((-s * w / 4, 0, z), (w / 2 + .05, .22, .16), IRON, bev=0)
+        with Spot(s * w / 2, -deep / 2 - .15, s * swing, z=0):  # the leaf, hung on the side of the passage
+            r = w / 2
+            if arched:
+                top_of = lambda u: spring + (r * r - (r - u) ** 2) ** .5
+                plate([(0, .08), (-s * r, .08)] + [(-s * r * i / 10, top_of(r * i / 10)) for i in range(10, -1, -1)], (0, 0, 0), .16, PLANK)
+                for i in range(1, 5):  # the joints between the planks
+                    u = r * i / 5
+                    box((-s * u, 0, top_of(u) / 2), (.025, .2, top_of(u) - .1), DARK, bev=0)
+                for z in (.45, 1.6, spring - .1):
+                    box((-s * r / 2, 0, z), (r + .05, .24, .15), IRON, bev=0)
+                    for k in range(5):
+                        rivet(V((-s * r * (k + .5) / 5, -.12, z)), .035, IRON)
+            else:
+                box((-s * w / 4, 0, spring / 2 + .1), (w / 2, .16, spring), PLANK, bev=0)
+                for z in (.5, spring - .4):
+                    box((-s * w / 4, 0, z), (w / 2 + .05, .22, .16), IRON, bev=0)
     n = 12
     arc = [(cos(pi * i / n) * w / 2, spring + sin(pi * i / n) * w / 2) for i in range(n + 1)]
     v = [(x, y, z) for y in (-deep / 2, deep / 2) for x, z in arc + [(x, top) for x, _ in arc]]

@@ -320,7 +320,7 @@ def battle():
 
 
 def settings():
-    bg = Image.open(G + "assets/ui/menu/street.png").convert("RGB").resize((W, HGT))
+    bg = Image.open(G + "assets/ui/menu/humans/street.webp").convert("RGB").resize((W, HGT))
     img = Image.blend(bg, Image.new("RGB", (W, HGT), (10, 8, 6)), 0.55).convert("RGBA")
     ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
