@@ -9,7 +9,9 @@ The owner finds these faults at one look. A glance at the whole picture has miss
 
 ## Order of work
 
-1. **Photo first.** Look at pictures of the real thing (a gate, an axe, a quiver) and note how it is held, hung or carried. None goes into git.
+1. **Say how it holds together, before building.** This is a fantasy world: beasts, the dead, the Cult and their places have no photographs (owner, 2026-12-24). Take their look from
+   `docs/design.md` and ask of every part: what does it grow from, hang on, stand on or turn on? What is it for, who uses it, how do they reach it? A photograph is only a help for ordinary
+   things that exist (a timber house, an axe, a windmill), never a condition; none goes into git.
 2. **Build it in the script** (`tools/blender/*.py`). A change made in a live Blender must go into the script too, or the next build loses it.
 3. **Run the checks** below and correct what they find.
 4. **Look at each part enlarged**, from the front, side, back and above; a weapon also in its animation.
