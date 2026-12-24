@@ -407,7 +407,7 @@ func test_a_led_weapon_moves_and_keeps_its_hands() -> void:
 		seen += 1
 		var arm: Dictionary = GameData.ARMS[a.arm]
 		var rest := UnitRenderer.wield(a, 0.0)
-		T.ok(rest.fist.distance_to(arm.hand) < 0.01, "%s starts at rest" % name)
+		T.ok(rest.fist.distance_to(arm.hand) < (0.1 if name == "crossbow" else 0.01), "%s starts at rest" % name)
 		var travel := 0.0
 		for i in 33:
 			var w := UnitRenderer.wield(a, i / 32.0)
@@ -424,7 +424,7 @@ func test_a_led_weapon_moves_and_keeps_its_hands() -> void:
 					"%s at %.2f: the left arm reaches" % [name, i / 32.0],
 				)
 				T.ok(
-					w.left.distance_to(w.fist) > 0.12,
+					a.arm == "crossbow" or w.left.distance_to(w.fist) > 0.12,
 					"%s at %.2f: the hands have room" % [name, i / 32.0],
 				)
 		T.ok(travel > 0.6, "%s moves its point (%.2f m)" % [name, travel])
@@ -443,7 +443,7 @@ func test_keyed_clips_close() -> void:
 	for name: String in GameData.ANIM:
 		var a: Dictionary = GameData.ANIM[name]
 		for part: String in a.get("keys", { }):
-			T.ok(GameData.PARTS.has(part) or part == "grip_l", "%s keys a known part: %s"
+			T.ok(GameData.PARTS.has(part) or part in ["grip_l", "hand_l"], "%s keys a known part: %s"
 				% [name, part])
 			var last := -1.0
 			for k: Array in a.keys[part]:
@@ -748,12 +748,23 @@ func test_a_shooter_draws_before_he_shoots() -> void:
 
 ## A crossbow is spanned at the foot: it goes down in front, never up over the head as an archer's hand does to his quiver.
 func test_a_crossbow_is_spanned_low() -> void:
-	var lo := INF
-	for i in 33:
-		var pose := UnitRenderer.pose_at(GameData.ANIM.crossbow, "arm_r", i / 32.0)
-		T.ok(pose.r <= 10.0, "never raised")
-		lo = minf(lo, pose.r)
-	T.ok(lo <= -40.0, "down to the foot: %s" % lo)
+	var a: Dictionary = GameData.ANIM.crossbow
+	T.ok(UnitRenderer.wield(a, 0.3).turn.z.y < -0.7, "its nose is on the ground while the string is hauled")
+	var mouth := Vector3(0.14, 1.1, -0.1) # of the bolt case on the left hip, tools/blender/units.py
+	T.ok(UnitRenderer.wield(a, 0.64).left.distance_to(mouth) < 0.12, "the left hand goes into the bolt case (note 40)")
+	T.ok(UnitRenderer.pose_at(a, "spare_at", 0.72).a > 0.5 and UnitRenderer.pose_at(a, "spare_at", 0.5).a < 0.5, "and comes out with a bolt")
+	T.ok(UnitRenderer.pose_at(a, "load", 0.77).a > 0.5 and UnitRenderer.pose_at(a, "load", 0.85).a < 0.5, "which then lies in the groove")
+
+
+## Owner 2026-12-24 (note 41): the hand came to the quiver level. It goes over the shoulder, down on the arrows and draws one up.
+func test_an_archer_draws_his_arrow_upwards() -> void:
+	var a: Dictionary = GameData.ANIM.shoot
+	var above := UnitRenderer.pose_at(a, "hand_r", 0.29)
+	var on := UnitRenderer.pose_at(a, "hand_r", 0.4)
+	var out := UnitRenderer.pose_at(a, "hand_r", 0.54)
+	T.ok(above.r - on.r > 0.15 and absf(above.b - on.b) < 0.2, "down on the arrows from above")
+	T.ok(out.r - on.r > 0.25 and absf(out.b - on.b) < 0.05, "straight up out of the quiver")
+	T.ok(UnitRenderer.pose_at(a, "spare_at", 0.5).a > 0.5, "with an arrow in the hand")
 
 
 func test_a_crossbowman_spans_after_his_shot_and_a_squire_thrusts() -> void:

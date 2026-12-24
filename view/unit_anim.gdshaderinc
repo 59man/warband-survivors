@@ -3,12 +3,13 @@
 // clip_tex holds the clips as sampled poses: CLIP_ROWS rows per clip, CLIP_FRAMES + 1 columns from the clip's start to its
 // end. Row 0 = (length in s, 1 = loops, hip height in m, height of the fist that leads a weapon in ARMS: a taller model moves it further); row 1 to 11 = that part's pose (pitch in degrees, forward
 // positive; sweep in degrees, across the body from the right positive; slide forward in m; bend of the knee in degrees);
-// row 22 = the body (lean of the whole model about its feet, twist and bow of what is above the hips, rise in m).
+// row 24 = the body (lean of the whole model about its feet, twist and bow of what is above the hips, rise in m).
 // A part id over 15 is 16 x a kind + the part it goes with (Model.loose): row 11 + kind moves it first: 12 the middle of a
 // bowstring and 13 what leaves at a shot (metres up, across to the left, forward; over 0.5 = gone), 14 a forearm and 15 the upper
 // arm of an arm with an elbow (each a quaternion), 16 a weapon in both hands or a spear (a quaternion about the right fist, which row 20
 // moves), 17 and 18 the left arm's halves, 19 a flail's chain and ball (a quaternion about the end of the handle, which goes with 16; the
-// fist is the vertex's shoulder). These belong to the trunk (part 0): no arm row touches them, so no gait swings a hand off the shaft. grip (CUSTOM0, only some models have it) = a joint of its own (x, height, depth;
+// fist is the vertex's shoulder); 22 the arrow or bolt a hand fetches (a quaternion about the fist, row 23 moves it; 1 in its w = seen). A string and a load on
+// part 0 go with a led weapon: a crossbow. These belong to the trunk (part 0): no arm row touches them, so no gait swings a hand off the shaft. grip (CUSTOM0, only some models have it) = a joint of its own (x, height, depth;
 // height 0 = none): the elbow, or the fist a weapon hangs from, which goes where row 20 puts the hand (metres up, left, forward) and
 // turns by row 21 (pitch, sweep) alone, whatever the arm and the trunk do: a sling, a javelin. grip.w = 2 + the depth of the axis a
 // centaur's upper body turns about, -1 on its horse half, 10 + the shoulder's x on an arm with an elbow.
@@ -17,8 +18,9 @@
 // other clip fades out (k / 14 is its share); k 15: the other clip is a gait and moves the legs, while the first moves the
 // rest. roll = a wheel's turn, 0 to 1: the WHEEL part turns by it about its hub.
 uniform sampler2D clip_tex : filter_nearest, repeat_disable;
-const int CLIP_ROWS = 23;
-const int BODY_ROW = 22;
+const int CLIP_ROWS = 25;
+const int BODY_ROW = 24;
+const int SPARE_AT_ROW = 23;
 const int WEAPON_ROW = 21;
 const int HAND_ROW = 20;
 const int POLE_ROW = 16;
@@ -29,6 +31,8 @@ const int POLE_KIND = 5;
 const int FORE_L_KIND = 6;
 const int UPPER_L_KIND = 7;
 const int BALL_KIND = 8;
+const int SPARE_KIND = 9;
+const int SPARE_ROW = 22;
 const float CLIP_FRAMES = 32.0;
 const int WHEEL_PART = 11;
 
@@ -109,14 +113,16 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, vec4 grip,
 	bool limb = part > 0 && part < WHEEL_PART;
 	vec4 w = limb ? clip_at(id, part, u) : vec4(0.0);
 	vec4 body = clip_at(id, BODY_ROW, u);
-	bool hung = grip.y > 0.0 && kind < FORE_KIND;
-	vec4 own = kind > 0 ? clip_at(id, 11 + kind, u) : vec4(0.0);
+	bool led = part == 0 && grip.y > 0.0 && (kind == 1 || kind == LOAD_KIND);
+	bool hung = grip.y > 0.0 && kind < FORE_KIND && !led;
+	int own_row = kind == SPARE_KIND ? SPARE_ROW : 11 + kind;
+	vec4 own = kind > 0 ? clip_at(id, own_row, u) : vec4(0.0);
 	vec4 weapon = hung ? clip_at(id, WEAPON_ROW, u) : vec4(0.0);
 	vec4 hand = hung ? clip_at(id, HAND_ROW, u) : vec4(0.0);
 	bool fore = kind == FORE_KIND || kind == FORE_L_KIND;
-	bool pole = kind == POLE_KIND || kind == BALL_KIND;
-	int lead = kind == BALL_KIND ? POLE_ROW : 12 + kind; // the row that moves this part's joint: a forearm's upper arm, a ball's handle
-	vec4 upper = fore || kind == BALL_KIND ? clip_at(id, lead, u) : vec4(0.0);
+	bool pole = kind == POLE_KIND || kind == BALL_KIND || led;
+	int lead = kind == BALL_KIND || led ? POLE_ROW : 12 + kind; // the row that moves this part's joint: a forearm's upper arm, a ball's handle
+	vec4 upper = fore || kind == BALL_KIND || led ? clip_at(id, lead, u) : vec4(0.0);
 	if (pole) {
 		hand = clip_at(id, HAND_ROW, u) * (info.w > 0.0 ? (kind == BALL_KIND ? pivot.x : grip.y) / info.w : 1.0);
 	}
@@ -135,7 +141,7 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, vec4 grip,
 			}
 			body = mix(body, ob, share);
 			if (kind > 0) {
-				own = mix(own, clip_at(other, 11 + kind, other_u), share);
+				own = mix(own, clip_at(other, own_row, other_u), share);
 			}
 			if (hung) {
 				weapon = mix(weapon, clip_at(other, WEAPON_ROW, other_u), share);
@@ -143,14 +149,22 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, vec4 grip,
 			if (hung || pole) {
 				hand = mix(hand, clip_at(other, HAND_ROW, other_u), share);
 			}
-			if (fore || kind == BALL_KIND) {
+			if (fore || kind == BALL_KIND || led) {
 				upper = mix(upper, clip_at(other, lead, other_u), share);
 			}
 		}
 	}
 	vec3 away = vec3(0.0); // from the fist to a point of what hangs in it
 	vec3 away_n = n;
-	if (kind == POLE_KIND) {
+	if (kind == SPARE_KIND) {
+		vec4 at = clip_at(id, SPARE_AT_ROW, u);
+		if (at.w < 0.5) {
+			p = vec3(0.0);
+			return;
+		}
+		p = grip.xyz + at.yxz + turned(p - grip.xyz, own);
+		n = turned(n, own);
+	} else if (kind == POLE_KIND) {
 		p = grip.xyz + hand.yxz + turned(p - grip.xyz, own);
 		n = turned(n, own);
 	} else if (kind == BALL_KIND) {
@@ -167,6 +181,10 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, vec4 grip,
 			return;
 		}
 		p += own.yxz;
+		if (led) {
+			p = grip.xyz + hand.yxz + turned(p - grip.xyz, upper);
+			n = turned(n, upper);
+		}
 	}
 	if (hung) {
 		away = p - grip.xyz;

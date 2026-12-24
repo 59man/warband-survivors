@@ -713,7 +713,7 @@ func _clip_offset(s: Slot) -> float:
 	return s.phase / TAU * _tables.clips[s.clip].length
 
 
-const CLIP_ROWS := 23 # and CLIP_FRAMES: as in unit_anim.gdshaderinc
+const CLIP_ROWS := 25 # and CLIP_FRAMES: as in unit_anim.gdshaderinc
 const CLIP_FRAMES := 32
 const HIPS := { man = 0.85, rider = 1.5, mount = 1.5, beast = 9.0, giant = 1.5, engine = 9.0 } # metres: a trunk twists and bows above them
 
@@ -761,6 +761,8 @@ func anim_tables() -> Dictionary:
 ## The pose of `part` at u = 0 to 1 along clip block `a`: its swing plus its keys. (pitch, sweep, slide, bend), for "body"
 ## (lean, twist, bow, rise), for "string" and "load" (up, across, forward, gone), for "weapon" (pitch, sweep), for the halves of the arms, "pole" and "ball" a quaternion.
 static func pose_at(a: Dictionary, part: String, u: float) -> Color:
+	if part == "spare" or part == "spare_at":
+		return _spare(a, part, u)
 	var out := Color(0, 0, 0, 0)
 	if part == "body":
 		out.r = a.get("lean", 0.0) * (1.0 if a.loop else sin(PI * u))
@@ -832,7 +834,32 @@ static func wield(a: Dictionary, u: float) -> Dictionary:
 		var reach: float = arm.left.upper + arm.left.fore - 0.005
 		var span := sqrt(maxf(0.0, reach * reach - from.length_squared() + near * near))
 		along = clampf(along, near - span, near + span)
-	return { fist = fist, turn = turn, left = fist + turn.z * along }
+	var left := fist + turn.z * along
+	var free := _keyed(a, "hand_l", u) # the left hand off the weapon, at a place of its own
+	if free.w > 0.0:
+		left = _elbow(arm.left, left.lerp(arm.left.shoulder + Vector3(free.y, free.x, free.z) / free.w, free.w))[1]
+	return { fist = fist, turn = turn, left = left }
+
+
+## The arrow or bolt a hand fetches: how it lies in the fist and how far that is from its place at rest (`spare` keys: [u, degrees up from
+## level, to the left], seen from the first to the last of them). A led weapon leaves it to the left hand.
+static func _spare(a: Dictionary, part: String, u: float) -> Color:
+	var keys: Array = a.get("keys", {}).get("spare", [])
+	var on: bool = not keys.is_empty() and u >= keys[0][0] and u <= keys[-1][0]
+	if part == "spare":
+		var k := _keyed(a, "spare", u) if on else Vector4.ZERO
+		var q := _pointing(k.x, k.y, 0).get_rotation_quaternion()
+		return Color(q.x, q.y, q.z, q.w)
+	if not on:
+		return Color(0, 0, 0, 0)
+	var arm: Dictionary = GameData.ARMS[a.arm]
+	var d := Vector3.ZERO
+	if arm.has("shaft"):
+		d = wield(a, u).left - (arm.hand + _pointing(arm.shaft.x, arm.shaft.y, 0).z * arm.apart)
+	else:
+		var to := _keyed(a, "hand_r", u)
+		d = _elbow(arm, arm.hand + Vector3(to.y, to.x, to.z))[1] - arm.hand
+	return Color(d.y, d.x, d.z, 1)
 
 
 ## The axes of a shaft that points `up` degrees above level and `left` degrees off straight ahead, rolled about itself; it runs along z.

@@ -127,7 +127,7 @@ func _parts_of(path: String) -> Dictionary:
 			var base := uv[i].y - 1.0 # the flame's base height: inside the model's box, below its top
 			if base < box.position.y or base > box.end.y:
 				flame_ok = false
-		if tag < 48 and id == 0 and (verts[i].z > WEAPON_REACH or verts[i].y > WEAPON_UP):
+		if id == 0 and (tag == 0 or (tag < 48 and custom == null)) and (verts[i].z > WEAPON_REACH or verts[i].y > WEAPON_UP):
 			far += 1
 		if id == 0 and verts[i].z > 1.0:
 			ahead += 1
@@ -163,7 +163,7 @@ func _required(key: String) -> Array:
 	if GameData.UNITS[key].get("cls", "") == "cav":
 		return MAN + MOUNT + ([9] if HORSES.has(key) else [])
 	var hold := _hold(key)
-	return MAN if hold.is_empty() else [1, 2] if hold.has("left") else [1, 2, 3]
+	return MAN if hold.is_empty() or GameData.UNITS[key].get("side_arm", false) else [1, 2] if hold.has("left") else [1, 2, 3]
 
 
 ## The GameData.ARMS block of a troop whose weapon leads its arms, else {}.
@@ -207,7 +207,7 @@ func test_vertex_counts_and_tags_of_every_model_and_variant():
 		for id: int in r.ids:
 			T.ok(id >= 0 and id <= 11, "%s part id %d is 0..11" % [name, id])
 		for kind: int in r.kinds:
-			T.ok(kind <= 8, "%s kind %d is known" % [name, kind])
+			T.ok(kind <= 9, "%s kind %d is known" % [name, kind])
 
 
 ## Owner 2026-12-23 (note 18): both hands stay on a pole weapon. The model holds it as GameData.ARMS says, or the arms would miss it.

@@ -558,7 +558,7 @@ const UNITS := {
 		morale = 80.0,
 	},
 	"swarm": {
-		blow = "claw",
+		blow = "axe",
 		name = "Ghoul",
 		icon = "skull_ghoul",
 		faction = "dead",
@@ -1924,7 +1924,7 @@ const MISSILES := {
 	arrow = { loose = "bow", lands = "arrow_hit", clip = "shoot", speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.2, radius = 0.022, colour = Color("#8a6a42"), vanes = Color("#efe9da"), stick = 6.0, scatter = 1.2 },
 	bolt = { loose = "crossbow", lands = "arrow_hit", clip = "crossbow", speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.75, radius = 0.028, colour = Color("#7a5c3a"), vanes = Color("#c9b98f"), stick = 6.0, scatter = 0.8 },
 	hex = { loose = "hex", lands = "hex_hit", clip = "hex", speed = 55.0, arc = 0.05, arc_max = 3.0, length = 0.36, radius = 0.18, colour = Color("#a8e63a"), glow = true, rise = 1.3, stick = 0.0, scatter = 0.0 }, # the Hexer's, from the head of the staff
-	javelin = { loose = "throw", lands = "arrow_hit", clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.8, radius = 0.03, colour = Color("#a5824f"), stick = 8.0, scatter = 1.0 },
+	javelin = { loose = "throw", lands = "arrow_hit", clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 2.0, radius = 0.026, colour = Color("#8a6a42"), head = Color("#d9cfae"), binding = Color("#6b4a30"), stick = 8.0, scatter = 1.0 },
 	sling_stone = { loose = "throw", lands = "shield", clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
 	stone = { loose = "catapult", lands = "boulder", speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
 	rock = { loose = "throw", lands = "boulder", speed = 30.0, arc = 0.4, arc_max = 30.0, length = 1.4, radius = 0.7, colour = Color("#6e6558"), stick = 0.0, scatter = 0.0 },
@@ -1946,13 +1946,14 @@ const MISSILES := {
 ## forward, over 0.5 = gone]; `hand_r` the same three for the hand of an arm with an elbow (`arm` names it, ARMS); `weapon` (what hangs in the fist: a
 ## sling, a javelin) [u, pitch, sweep]. A clip whose `arm` has a `shaft` (ARMS: spear, pole, great, flail) is led by the weapon: `hand_r` [u, metres up,
 ## left, forward] moves the right fist, `pole` [u, degrees up, to the left, rolled] turns the shaft in it, `grip_l` [u, metres] slides the left hand along the
-## shaft, `ball` [u, degrees forward and up from hanging, to the left] swings a flail's chain. And `whirl` = the full turns it makes before that. `aim` = the clip that leads up to this shot
+## shaft, `ball` [u, degrees forward and up from hanging, to the left] swings a flail's chain, `hand_l` [u, metres up, left and forward of the left shoulder, 1] takes the left hand off the weapon (0 = on it).
+## `spare` [u, degrees up from level, to the left] = the arrow or bolt in the fetching hand, seen from the first of these keys to the last. And `whirl` = the full turns it makes before that. `aim` = the clip that leads up to this shot
 ## and ends as it leaves (UnitRenderer._aim); the shot's own clip starts where that one ends.
 ## `land` = where along the clip a blow strikes home (its sound is timed to it, UnitRenderer.struck).
 ## `alts` = other clips for the same blow, a man goes round them; `hold` = the end pose stays (a fall); `rest` = only while standing.
 const PARTS := {
 	body = 0, leg_l = 1, leg_r = 2, arm_l = 3, arm_r = 4, mount_fl = 5, mount_fr = 6, mount_bl = 7, mount_br = 8,
-	neck = 9, engine_arm = 10, wheel = 11, string = 12, load = 13, fore_r = 14, upper_r = 15, pole = 16, fore_l = 17, upper_l = 18, ball = 19, hand_r = 20, weapon = 21,
+	neck = 9, engine_arm = 10, wheel = 11, string = 12, load = 13, fore_r = 14, upper_r = 15, pole = 16, fore_l = 17, upper_l = 18, ball = 19, hand_r = 20, weapon = 21, spare = 22, spare_at = 23,
 }
 ## The right arm with an elbow that a clip's `hand_r` keys lead (tools/blender/units.py arm(elbow=True), the clip names it by `arm`):
 ## where the shoulder and the hand stand in the model (metres left, up and forward), the lengths of its two halves and the side the
@@ -1972,6 +1973,10 @@ const ARMS := {
 		shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(-0.08, 1.14, 0.3), upper = 0.31, fore = 0.29, elbow = Vector3(-0.6, -0.8, -0.3), shaft = Vector2(68, -8),
 		apart = -0.17, left = { shoulder = Vector3(0.25, 1.4, 0), upper = 0.31, fore = 0.29, elbow = Vector3(0.6, -0.8, -0.3) },
 	},
+	crossbow = {
+		shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(-0.12, 1.32, 0.16), upper = 0.30, fore = 0.28, elbow = Vector3(-0.8, -0.6, 0), shaft = Vector2(0, 0),
+		apart = 0.26, left = { shoulder = Vector3(0.25, 1.4, 0), upper = 0.30, fore = 0.28, elbow = Vector3(0.4, -1, 0) },
+	},
 	flail = { shoulder = Vector3(-0.25, 1.4, 0), hand = Vector3(-0.34, 1.12, 0.2), upper = 0.30, fore = 0.28, elbow = Vector3(-0.6, -0.4, -0.6), shaft = Vector2(50, -15) },
 }
 # A bow is drawn, then loosed: the same for a man and a centaur. The trunk turns side on and the bow comes up by the 35 and 40 degrees
@@ -1982,10 +1987,11 @@ const BOW_DRAW := {
 	hand_r = [[0.0], [0.35, 0.29], [0.8, 0.29, -0.26, -0.38], [1.0, 0.29, -0.26, -0.38]],
 	leg_l = [[0.0], [0.35, 10, 0, 0, 6], [1.0, 10, 0, 0, 6]], leg_r = [[0.0], [0.35, -8, 0, 0, 4], [1.0, -8, 0, 0, 4]],
 }
-const BOW_LOOSE := { # the string snaps back, the hand flies off it, fetches an arrow over the shoulder and lays it on the string
-	arm_l = [[0.0, 40], [0.14, 42], [0.34, 6], [0.5, -6], [0.74]], body = [[0.0, -1, -35, -3], [0.14, -1, -37, -4], [0.36, 0, 4, 2], [0.5, 0, 6, -2], [0.74]],
-	string = [[0.0, 0.24, -0.26, -0.29], [0.03]], load = [[0.0, 0.24, -0.26, -0.29], [0.03, 0, 0, 0, 1], [0.44, 0.42, -0.33, -0.57, 1], [0.46, 0.42, -0.33, -0.57], [0.6, 0.38, -0.2, -0.1], [0.74]],
-	hand_r = [[0.0, 0.29, -0.26, -0.38], [0.06, 0.26, -0.44, -0.43], [0.14, 0.24, -0.46, -0.42], [0.32, 0.36, -0.34, -0.2], [0.42, 0.4, -0.32, -0.56], [0.46, 0.42, -0.32, -0.56], [0.6, 0.38, -0.2, -0.1], [0.74]],
+const BOW_LOOSE := { # the string snaps back, the hand flies off it, goes up over the shoulder and down on the arrows, draws one up out of the quiver and brings it round to the string
+	arm_l = [[0.0, 40], [0.14, 42], [0.34, 6], [0.55, -4], [0.8]], body = [[0.0, -1, -35, -3], [0.14, -1, -37, -4], [0.36, 0, 2, 2], [0.54, 0, 2, -4], [0.8]],
+	string = [[0.0, 0.24, -0.26, -0.29], [0.03]], load = [[0.0, 0.24, -0.26, -0.29], [0.03, 0, 0, 0, 1], [0.78, 0, 0, 0, 1], [0.8]],
+	hand_r = [[0.0, 0.29, -0.26, -0.38], [0.06, 0.26, -0.44, -0.43], [0.14, 0.4, -0.48, -0.36], [0.26, 0.62, -0.42, -0.38], [0.32, 0.56, -0.34, -0.56], [0.4, 0.37, -0.31, -0.6], [0.54, 0.69, -0.42, -0.6], [0.64, 0.6, -0.44, -0.2], [0.8]],
+	spare = [[0.4, -69, 30], [0.54, -69, 30], [0.64, -20, -30], [0.79, 0, 0]],
 	leg_l = [[0.0, 10, 0, 0, 6], [0.2, 10, 0, 0, 6], [0.5]], leg_r = [[0.0, -8, 0, 0, 4], [0.2, -8, 0, 0, 4], [0.5]],
 }
 const ANIM_MAX_CLIPS := 64 # the shader packs a clip id in 6 bits
@@ -2175,14 +2181,17 @@ const ANIM := {
 	# A shot's clip starts when the missile leaves, its `aim` clip ends there.
 	shoot = { id = 6, rig = "man", length = 1.6, loop = false, aim = "shoot_aim", arm = "bow", swings = {}, keys = BOW_LOOSE },
 	shoot_aim = { id = 51, rig = "man", length = 1.1, loop = false, hold = true, arm = "bow", swings = {}, keys = BOW_DRAW },
-	crossbow = { # the kick, down with the foot in the stirrup, the string hauled up in two pulls, a bolt from the hip, up to the shoulder
-		id = 50, rig = "man", length = 3.0, loop = false, swings = {},
+	crossbow = { # the kick, down with the foot in the stirrup, the string hauled up in two pulls, a bolt out of the case on the hip and into the groove, up to the shoulder
+		id = 50, rig = "man", length = 3.4, loop = false, arm = "crossbow", swings = {},
 		keys = {
-			arm_r = [[0.0, 5, 0, -0.08], [0.05], [0.22, -45], [0.62, -45], [0.78, -18], [0.92]],
-			arm_l = [[0.0, 5, 0, -0.08], [0.05], [0.22, -45, 0, 0.1], [0.34, -40, 0, -0.18], [0.42, -45, 0, 0.1], [0.58, -40, 0, -0.25], [0.74, -80, 0, -0.1], [0.86, -10], [0.94]],
-			body = [[0.0, -2, -4, -3], [0.05], [0.22, 0, 0, 48, -0.05], [0.34, 0, 0, 38, -0.02], [0.42, 0, 0, 48, -0.05], [0.58, 0, 0, 32, -0.02], [0.74, 0, -8, 10], [0.92]],
-			leg_r = [[0.06], [0.2, 34, 0, 0, 40], [0.58, 34, 0, 0, 40], [0.7]], leg_l = [[0.06], [0.2, -6, 0, 0, 12], [0.58, -6, 0, 0, 6], [0.7]],
-			string = [[0.0], [0.02, -0.05, 0, 0.45], [0.42, -0.05, 0, 0.45], [0.58]], load = [[0.0], [0.02, 0, 0, 0, 1], [0.74, -0.35, 0.3, -0.1, 1], [0.76, -0.35, 0.3, -0.1], [0.88]],
+			hand_r = [[0.0, 0.03, 0, -0.07], [0.05], [0.18, -0.34, 0.08, 0.18], [0.48, -0.34, 0.08, 0.18], [0.6, -0.22, 0.04, 0.1], [0.84, -0.22, 0.04, 0.1], [0.94]],
+			pole = [[0.0, 5], [0.05], [0.18, -55, 4], [0.48, -55, 4], [0.6, -8, 10], [0.84, -8, 10], [0.94]],
+			grip_l = [[0.05], [0.2, 0.23], [0.3, 0.0], [0.36, 0.0], [0.48, -0.22], [0.52, -0.1], [0.84, -0.2], [0.9]],
+			hand_l = [[0.5], [0.58, -0.06, 0.06, -0.06, 1], [0.64, -0.24, -0.1, -0.1, 1], [0.72, 0.0, 0.02, 0.06, 1], [0.8]],
+			spare = [[0.64, -75, 0], [0.72, -60, 0], [0.8, -8, 10]],
+			string = [[0.0], [0.02, -0.05, 0, 0.45], [0.2, -0.05, 0, 0.45], [0.3, -0.03, 0, 0.22], [0.36, -0.03, 0, 0.22], [0.48]], load = [[0.0], [0.02, 0, 0, 0, 1], [0.79, 0, 0, 0, 1], [0.8]],
+			body = [[0.0, -2, -4, -3], [0.05], [0.18, 0, 0, 34, -0.06], [0.3, 0, 0, 26, -0.03], [0.36, 0, 0, 32, -0.05], [0.48, 0, 0, 22, -0.02], [0.6, 0, -10, 8], [0.84, 0, 0, 8], [0.94]],
+			leg_r = [[0.06], [0.18, 30, 0, 0, 24], [0.48, 30, 0, 0, 24], [0.6]], leg_l = [[0.06], [0.18, -10, 0, 0, 20], [0.48, -10, 0, 0, 10], [0.6]],
 		},
 	},
 	# The sling (slinging.org/25.html, Wikipedia "Sling (weapon)"): one cord is looped to a finger, the knot of the other held in the
@@ -2235,10 +2244,13 @@ const ANIM := {
 			leg_l = [[0.25, 22, 0, 0, 10]], leg_r = [[0.25, -18, 0, 0, 34]],
 		},
 	},
-	climb = {
+	climb = { # hand over hand: one arm up at the next rung as the other pulls, the knee on its side comes up
 		id = 10, rig = "man", length = 1.0, loop = true, lean = 8.0, bob = [0.06, 2.0, 0.0],
-		swings = { leg_l = [30.0, 0.0], leg_r = [30.0, 0.5], arm_l = [50.0, 0.5], arm_r = [50.0, 0.0] },
-		keys = { leg_l = [[0.25, 25, 0, 0, 70], [0.6]], leg_r = [[0.4], [0.75, 25, 0, 0, 70]], body = [[0.25, 0, -10], [0.75, 0, 10]] },
+		swings = { leg_l = [30.0, 0.0], leg_r = [30.0, 0.5], arm_l = [34.0, 0.5], arm_r = [34.0, 0.0] },
+		keys = {
+			leg_l = [[0.25, 25, 0, 0, 70], [0.6]], leg_r = [[0.4], [0.75, 25, 0, 0, 70]], body = [[0.25, 0, -10], [0.75, 0, 10]],
+			arm_l = [[0.0, 58, -8], [1.0, 58, -8]], arm_r = [[0.0, 58, 8], [1.0, 58, 8]],
+		},
 	},
 	# Mounts (rider = a man on a horse or a centaur, beast = a horse or hound without a rider; they share the gaits). `bob` =
 	# [metres, cycles per clip, phase]: the whole model rises and falls. Legs: a walk sets them
@@ -2336,8 +2348,8 @@ const ANIM := {
 	rider_throw = { # let go; then the hand goes back to the quiver on the flank for the next one
 		id = 18, rig = "rider", length = 1.2, loop = false, aim = "rider_throw_aim", arm = "javelin", swings = {},
 		keys = {
-			hand_r = [[0.0, 0.19, 0.04, 0.44], [0.12, -0.46, 0.24, 0.5], [0.3, -0.5, 0, 0.2], [0.5, -0.31, -0.22, -0.28], [0.56, -0.28, -0.22, -0.28], [0.74, 0.1, -0.14, -0.1], [0.92]],
-			weapon = [[0.0, 2], [0.03, 42], [0.56, 42], [0.7, 50], [0.92]], load = [[0.0], [0.03, 0, 0, 0, 1], [0.5, 0, 0, 0, 1], [0.52]], arm_l = [[0.0, 5], [0.12, -20], [0.5, 14], [0.9]],
+			hand_r = [[0.0, 0.19, 0.04, 0.44], [0.12, -0.46, 0.24, 0.5], [0.3, -0.06, -0.24, -0.06], [0.46, -0.36, -0.22, -0.42], [0.5, -0.36, -0.22, -0.42], [0.7, -0.02, -0.2, -0.12], [0.92]],
+			weapon = [[0.0, 2], [0.03, 42], [0.7, 42], [0.92]], load = [[0.0], [0.03, 0, 0, 0, 1], [0.5, 0, 0, 0, 1], [0.52]], arm_l = [[0.0, 5], [0.12, -20], [0.5, 14], [0.9]],
 			body = [[0.0, 2, 24, 14], [0.12, 4, 38, 28], [0.3, 1, 10, 10], [0.5, 0, -30, -4], [0.74, 0, -14], [0.92]], neck = [[0.0, 5], [0.16, 8], [0.4]],
 		},
 	},
@@ -2568,7 +2580,7 @@ const BATTLE_PACE := TROOP_HP_SCALE / TROOP_DMG_SCALE
 ## 2026-11-21: a strong storm in about 5 to 7 minutes; x4 (x3 broke a 1.5 x attacker's gate at 733 s, x9 made a 2.5 x storm take 13 min; x1 let a
 ## 1.5 x attacker through every wall). Phase 6 (with TROOP_HP_SCALE 8.5): x3.75, a 2.5 x storm breaks the gate at 316 s
 ## (336 s before) and walls still hold 5/5; x3.5 broke it at 296 s but walls held only 4/5, x3 0/5.
-const GATE_HP_SCALE := 2.5
+const GATE_HP_SCALE := 2.75
 
 
 ## Hit points of a unit of data block `d` (GameData.UNITS) in battle: its `hp` times TROOP_HP_SCALE.

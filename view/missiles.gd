@@ -210,7 +210,7 @@ static func _shaft_mesh(spec: Dictionary) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	var l: float = spec.length
 	var r: float = spec.radius
-	var head := 0.2 * l
+	var head: float = (0.13 if spec.has("head") else 0.2) * l
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var c := CylinderMesh.new()
@@ -230,8 +230,20 @@ static func _shaft_mesh(spec: Dictionary) -> ArrayMesh:
 	c.radial_segments = 4
 	c.rings = 1
 	st.append_from(c, 0, Transform3D(Basis(), Vector3.UP * (l - head) / 2.0))
-	st.set_material(_plain(IRON))
+	st.set_material(_plain(spec.get("head", IRON)))
 	st.commit(out)
+	if spec.has("binding"): # hide wound round the shaft under the head, as on the one in the hand
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		c = CylinderMesh.new()
+		c.top_radius = r * 1.6
+		c.bottom_radius = r * 1.6
+		c.height = 0.08 * l
+		c.radial_segments = 5
+		c.rings = 1
+		st.append_from(c, 0, Transform3D(Basis(), Vector3.UP * (l * 0.5 - head - 0.03 * l)))
+		st.set_material(_plain(spec.binding))
+		st.commit(out)
 	if spec.has("vanes"):
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
