@@ -481,7 +481,6 @@ together.
 |---|---|---|
 | Select Infantry / Ranged / Cavalry / All | 1 / 2 / 3 / 4 | D-pad left / up / right / down |
 | Select Mages / Siege, a split group (phase 7) | 5 / 6, 7 to 9 | |
-| Split the selected group by subclass (phase 7) | F11 or the Split plate | |
 | Select the band under the pointer / crosshair | Left click | X (tap) |
 | Add it to the selection | Shift + left click | Y |
 | Select every own unit in a box | Left drag | Hold X and move the camera, release |

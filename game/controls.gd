@@ -6,7 +6,6 @@ extends RefCounted
 ## Actions: move_*, select_1..9 (keys 1..9; the D-pad also takes 1..4), group_set_1..9 (Ctrl + 1..9, keyboard only), pick (X), pick_add (Y), clear_pick (B), hold, follow, charge, halt, ability (G, A), ability_2 (H, the second hero ability; keyboard only), show_range (hold Space, keyboard only), mode, pause, leave, reroll, cam_left/right (Q E and
 ## right stick x), cam_in/out (right stick y).
 ## shape_<key> (F5 to F10: line, shield wall, loose, hollow square, ring, wedge; keyboard only).
-## split (F11: the selected control group by subclass; keyboard only).
 ## run (F12: the selected regiments run or walk; keyboard only). Mouse, no action: right click orders (move, attack, aim), double right click runs.
 ## help_next / help_prev (Tab, Shift+Tab, RB, LB): turn the help pages while paused.
 ## Campaign map: map_city (Y, C), map_end_turn (X, key X). A / B / D-pad come from Godot's own ui_accept, ui_cancel,
@@ -76,7 +75,6 @@ static func bindable() -> Dictionary:
 			[&"charge", "Charge", "b"],
 			[&"halt", "Halt", "b"],
 			[&"run", "Walk or run", "b"],
-			[&"split", "Split by type", "b"],
 		],
 		"Formations": shapes,
 		"Campaign": [
@@ -184,7 +182,6 @@ static func ensure() -> void:
 	for k: String in GameData.SHAPES:
 		_act(shape_action(k), [shape_keycode(i)])
 		i += 1
-	_act("split", [KEY_F11]) # splits the selected group by subclass; keyboard only until phase 11
 	_act("run", [KEY_F12]) # phase E Task 8: toggles run / walk of the selected regiments; keyboard only until phase 11
 	_act("ability", [KEY_G], [JOY_BUTTON_A]) # the war cry; Space moved to show_range (owner, 2026-11-16)
 	_act("ability_2", [KEY_H]) # the second hero ability; keyboard only until phase 11 (phase D2 fix round)

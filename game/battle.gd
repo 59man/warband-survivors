@@ -74,7 +74,6 @@ var selected_group := "all" # a group of GameData.GROUPS or "all" while the sele
 ## with Ctrl+number). They start empty (phase D2 Task 9: the person makes them; Split fills free slots);
 ## Ctrl+number overwrites them. Per battle, a view concept.
 var group_slots := { }
-const SPLIT_SLOTS: Array[int] = [7, 8, 9, 5, 6] # the slots a Split takes, in order (Ruling 16)
 var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
 ## What each regiment does (BattleSim.band_banners by band_key, with `edge`: 1 it wins its melee, -1 it loses it, 0 even or no
 ## melee), from the last slow tick: the cards show it.
@@ -112,7 +111,7 @@ var _right_down := false # right button down, from _right_from (a ground point) 
 var _right_from := Vector2.ZERO
 var _right_px := Vector2.ZERO
 var _route_raw := PackedVector2Array() # a Ctrl + right drag's points so far (sim ground points), phase D2 Task 9
-var _lclick_band := -1 # the regiment a left click or card press picked last, and when: a second press centres the camera on it
+var _lclick_id := -1 # the regiment a left click or card press picked last, and when: a second press centres the camera on it
 var _lclick_ms := 0
 var _rclick_ms := -DOUBLE_PRESS_MS * 2 # the last right click that moved the selection, for the double click that runs
 var _rclick_px := Vector2.ZERO
@@ -365,7 +364,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
 		run_order(&"hold", e is InputEventJoypadButton) # F1 holds at the pointer, the pad's R1 at the crosshair
-	var actions: Array[StringName] = [&"follow", &"charge", &"halt", &"run", &"split"]
+	var actions: Array[StringName] = [&"follow", &"charge", &"halt", &"run"]
 	for k: String in GameData.SHAPES:
 		actions.append(Controls.shape_action(k))
 	actions.append(&"ability")
@@ -421,8 +420,6 @@ func run_order(action: StringName, at_centre := false) -> void:
 			Settings.hero_auto = not Settings.hero_auto
 			Settings.save_settings()
 			sim.sides[human].hero_auto = Settings.hero_auto
-		&"split":
-			split_group()
 		_:
 			for k: String in GameData.SHAPES:
 				if action == Controls.shape_action(k):
@@ -436,26 +433,32 @@ func _bar_regiment(band: int, add: bool) -> void:
 		if u.side == human and u.band == band and not u.dead:
 			ids.append(u.id)
 	select_units(ids, add)
-	_double_press(band)
+	_double_press(ids)
 
 
-## Phase D2 Task 9: a second press on regiment `band` (its card or on the field) within DOUBLE_PRESS_MS puts the camera over
-## it, the distance kept.
-func _double_press(band: int) -> void:
+## Phase D2 Task 9: a second press on the same men (a regiment's or the Captain's card, or themselves on the field) within
+## DOUBLE_PRESS_MS puts the camera over them, the distance kept.
+func _double_press(ids: Array[int]) -> void:
 	var now := Time.get_ticks_msec()
-	if band == _lclick_band and now - _lclick_ms <= DOUBLE_PRESS_MS:
-		var sum := Vector2.ZERO
-		var n := 0
-		for u in sim.units:
-			if u.side == human and u.band == band and not u.dead:
-				sum += u.pos
-				n += 1
-		if n > 0:
-			camera.focus = sum / n
-		_lclick_band = -1
-	else:
-		_lclick_band = band
+	if ids.is_empty() or ids[0] != _lclick_id or now - _lclick_ms > DOUBLE_PRESS_MS:
+		_lclick_id = -1 if ids.is_empty() else ids[0]
 		_lclick_ms = now
+		return
+	var sum := Vector2.ZERO
+	for id in ids:
+		sum += sim.units[id].pos
+	camera.focus = sum / ids.size()
+	_lclick_id = -1
+
+
+## A click on the Captain's portrait: selects him, Shift adds him, a second click brings the camera to him (owner note 17).
+func select_captain(add: bool) -> void:
+	var hero := _hero()
+	if hero == null:
+		return
+	var ids: Array[int] = [hero.id]
+	select_units(ids, add)
+	_double_press(ids)
 
 
 ## A waiting card dropped on another in deployment (move_waiting); the bar shows the new order at once.
@@ -955,57 +958,6 @@ func select_units(ids: Array[int], add := false) -> void:
 	_slow_tick()
 
 
-## Which slot each subclass of a group being split moves to (Ruling 16). `groups`: slot to group for every slot that has men
-## (the others are free); `sub_counts`: subclass to its men in the group. The largest subclass (a tie: the first name) keeps
-## the group's slot; each other, largest first, takes the next free slot of SPLIT_SLOTS. Returns subclass to slot for the
-## ones that move; those without a free slot are left out and stay.
-static func split_slots(groups: Dictionary, sub_counts: Dictionary) -> Dictionary:
-	var subs: Array = sub_counts.keys()
-	subs.sort_custom(func(a: String, b: String) -> bool: return sub_counts[a] > sub_counts[b] or (sub_counts[a] == sub_counts[b] and a < b))
-	var free: Array = SPLIT_SLOTS.filter(func(s: int) -> bool: return not groups.has(s))
-	var out := { }
-	for i in mini(subs.size() - 1, free.size()):
-		out[subs[i + 1]] = free[i]
-	return out
-
-
-## Splits the control group last selected by subclass (the Split plate, F11): see split_slots. The kept slot, now holding the
-## largest subclass and any men that found no slot, is selected. Nothing happens for All, a box selection or one subclass.
-func split_group() -> void:
-	var slot := selected_slot
-	if slot == 0 and selected_group != "":
-		slot = group_slots.find_key(selected_group) if selected_group != "all" else 0
-	if human < 0 or slot <= 0 or not group_slots.has(slot) or group_slots[slot] is String and group_slots[slot] == "all":
-		return
-	var ids := slot_ids(slot)
-	var by_sub := { }
-	var counts := { }
-	for id in ids:
-		var d: Dictionary = GameData.UNITS[sim.units[id].key]
-		var sub: String = d.get("sub", d.cls) # the Captain has no subclass: he splits off as his own
-		if not by_sub.has(sub):
-			by_sub[sub] = []
-		by_sub[sub].append(id)
-		counts[sub] = by_sub[sub].size()
-	var taken := { }
-	for s: int in group_slots:
-		if _slot_has_men(s):
-			taken[s] = group_slots[s]
-	var moved := split_slots(taken, counts)
-	if moved.is_empty():
-		return
-	var kept := ids.duplicate()
-	for sub: String in moved:
-		group_slots[moved[sub]] = by_sub[sub]
-		for id: int in by_sub[sub]:
-			kept.erase(id)
-	group_slots[slot] = kept
-	select_units(kept)
-	selected_slot = slot
-	hud.refresh_bar()
-	audio.order_given("split")
-
-
 func _slot_has_men(slot: int) -> bool:
 	var g: Variant = group_slots[slot]
 	if g is String:
@@ -1128,7 +1080,7 @@ func _left_button(e: InputEventMouseButton) -> void:
 			var ids := pick_band(e.position, PICK_PX)
 			if not ids.is_empty():
 				select_units(ids, _drag_add)
-				_double_press(sim.units[ids[0]].band)
+				_double_press(ids)
 				Tips.show(hud, "battle_select", TIP_AT)
 			elif not _drag_add:
 				select_units([] as Array[int])
@@ -1662,7 +1614,6 @@ func _shots(prefix: String) -> void:
 	await _shot_at(15.0, prefix + "_15s.png")
 	if human >= 0:
 		await _shot_groups(prefix + "_groups.png")
-		await _shot_split(prefix + "_split")
 		await _shot_ranges(prefix + "_ranges.png")
 		await _shot_stats(prefix + "_stats")
 		await _shot_drag(prefix + "_drag.png")
@@ -1757,22 +1708,6 @@ func _shot_groups(path: String) -> void:
 	save_group(5)
 	select_slot(5)
 	await _shot_at(sim.time, path)
-
-
-## The infantry and the cavalry saved as groups 1 and 3, photographed with the infantry selected, then again after Split on
-## both: <prefix>_before.png and <prefix>_after.png.
-func _shot_split(prefix: String) -> void:
-	group_slots = { }
-	select_group("inf")
-	save_group(1)
-	select_group("cav")
-	save_group(3)
-	select_slot(1)
-	await _shot_at(sim.time, prefix + "_before.png")
-	split_group()
-	select_slot(3)
-	split_group()
-	await _shot_at(sim.time, prefix + "_after.png")
 
 
 ## The pointer on the command bar's Charge plate (a pushed motion, the real hover path) until its tooltip shows; then

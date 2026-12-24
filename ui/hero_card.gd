@@ -9,6 +9,7 @@ extends PanelContainer
 
 signal open_hero
 signal auto_pressed # battle mode: the person switched "fights by himself" on or off
+signal face_pressed(add: bool) # battle mode: a left click on the portrait, `add` with Shift held
 signal ability_pressed(index: int) # battle mode: the person pressed this Captain ability
 
 const FACE := 72.0 # the face picture
@@ -20,6 +21,7 @@ var _id := -1
 var _battle: Battle # battle mode: the battle the Captain belongs to
 var _side := -1 # battle mode: the human side
 
+var _portrait: Panel # takes the clicks of battle mode
 var _face: TextureRect
 var _face_icon: Ink.Symbol # shown while the hero type has no portrait
 var _name: Label
@@ -53,6 +55,13 @@ func _init() -> void:
 	face.custom_minimum_size = Vector2(FACE, FACE)
 	face.add_theme_stylebox_override("panel", UiTheme.box(Color("#15170f"), UiTheme.INK_DIM, 2))
 	head.add_child(face)
+	face.gui_input.connect(
+		func(e: InputEvent) -> void:
+			if _battle != null and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+				face_pressed.emit(e.shift_pressed)
+				face.accept_event()
+	)
+	_portrait = face
 	_face = TextureRect.new()
 	_face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -61,6 +70,7 @@ func _init() -> void:
 	face.add_child(_face)
 	_face_icon = Ink.Symbol.new("helm", UiTheme.DIM, FACE - 20.0)
 	_face_icon.position = Vector2(10, 10)
+	_face_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_child(_face_icon)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -214,6 +224,7 @@ func show_captain(battle: Battle, side: int) -> void:
 	var tex := UnitCard.portrait_of(key)
 	_face.texture = tex
 	_face_icon.visible = tex == null
+	_portrait.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_name.text = GameData.UNITS[key].name
 	_type.text = ""
 	_xp.text = ""

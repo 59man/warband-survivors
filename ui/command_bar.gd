@@ -172,7 +172,6 @@ func _init() -> void:
 	var first := GameData.hero_abilities()[0] # until a Captain's own is known (set_orders)
 	orders.append_array([
 		[],
-		[&"split", "split", "Split the group by troop type", ""],
 		[],
 		[&"ability", first.icon, first.name, ""],
 		[&"ability_2", first.icon, first.name, ""], # the second hero ability; shown only with two (set_orders)

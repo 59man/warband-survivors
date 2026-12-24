@@ -87,6 +87,7 @@ func setup(battle: Battle) -> void:
 	_captain.offset_top = -CommandBar.MARGIN - CAPTAIN_H
 	_captain.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_captain.auto_pressed.connect(func() -> void: _battle.run_order(&"hero_auto"))
+	_captain.face_pressed.connect(func(add: bool) -> void: _battle.select_captain(add))
 	_captain.ability_pressed.connect(func(i: int) -> void: _battle.run_order([&"ability", &"ability_2"][i]))
 	add_child(_captain)
 	_minimap = Minimap.new()
@@ -910,15 +911,11 @@ static func help_tables() -> Array[Dictionary]:
 			"keys 1 to 9 · the D-pad for the first four",
 			Controls.SELECT.duplicate(), "banner", "Group", ["1", "9"]],
 		[
-			"Split the selected group by troop type",
-			"%s (keyboard only) · the Split plate" % k.call(&"split"),
-			[&"split"], "split", "Split by type", [k.call(&"split")]],
-		[
 			"Save the selection as a group",
 			"Ctrl + 1 to 9 (with nothing selected: empties it)",
 			Controls.GROUP_SET.duplicate(), "banner", "Save group", ["Ctrl", "1", "9"]],
 		["Camera over a group", "press its number twice quickly", [], "eye", "Look at group", ["1", "1"]],
-		["Camera over a regiment", "double click it or its card (the zoom stays)", [], "eye", "Look at troops", ["left_twice"]],
+		["Camera over a regiment or the Captain", "double click it or its card, his portrait (the zoom stays)", [], "eye", "Look at troops", ["left_twice"]],
 		[
 			"Clear the selection",
 			"click empty ground · %s" % UiTheme.pad_name(&"clear_pick"),

@@ -51,7 +51,7 @@ var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
 var _prio: Array[AudioStreamPlayer] = []
 var _prio_next := 0
-var _cue: AudioStreamPlayer # the run / halt / ability / split cues, apart from the horn
+var _cue: AudioStreamPlayer # the run / halt / ability cues, apart from the horn
 var _loop: AudioStreamPlayer
 var _horn: AudioStreamPlayer
 var _sting: AudioStreamPlayer
@@ -251,10 +251,10 @@ func _exit_tree() -> void:
 	_streams.clear()
 
 
-## The order horn. `cue` says which order it was: "run", "halt" and "split" sound the horn on the cue player at another
+## The order horn. `cue` says which order it was: "run" and "halt" sound the horn on the cue player at another
 ## pitch, "ability" the war cry and "charge" the hooves and shouts of a charge (cavalry; the computer's charges are not
 ## cued), anything else the plain horn.
-const CUE_PITCH := { run = 1.3, halt = 0.75, split = 1.15 }
+const CUE_PITCH := { run = 1.3, halt = 0.75 }
 const CUE_CLIP := { ability = "war_cry", charge = "charge" }
 
 

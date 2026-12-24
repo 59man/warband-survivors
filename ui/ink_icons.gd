@@ -53,7 +53,6 @@ const KINDS: Array[String] = [
 	"shape_square",
 	"shape_circle",
 	"shape_wedge",
-	"split",
 	"war_cry",
 	"heart",
 	"shield",
@@ -80,7 +79,6 @@ const ORDERS: Array[String] = [
 	"shape_square",
 	"shape_circle",
 	"shape_wedge",
-	"split",
 	"war_cry",
 ]
 const GOLD := Color("#c79b3b")
@@ -182,11 +180,6 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 			for r in 4:
 				for j in r + 1:
 					dot.call(0.5 + (j - r / 2.0) * 0.24, 0.16 + r * 0.22, 0.065)
-		"split": # one stem forking into three: a group divided
-			ln.call([p.call(0.08, 0.5), p.call(0.38, 0.5)], pen, W + 1.0)
-			for y in [0.2, 0.5, 0.8]:
-				ln.call([p.call(0.38, 0.5), p.call(0.62, y), p.call(0.86, y)], pen, W + 0.6)
-				dot.call(0.9, y, 0.07)
 		"war_cry": # a horn with its blast
 			poly.call([p.call(0.08, 0.62), p.call(0.46, 0.4), p.call(0.46, 0.84)], pen)
 			for k in 3:

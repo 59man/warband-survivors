@@ -88,6 +88,6 @@ func test_pad_bindings_unchanged() -> void:
 		var e := InputEventJoypadButton.new()
 		e.button_index = want[action]
 		T.ok(InputMap.action_has_event(action, e), "%s keeps its pad button" % action)
-	for action: StringName in [&"run", &"split", &"show_range"]:
+	for action: StringName in [&"run", &"show_range"]:
 		for e in InputMap.action_get_events(action):
 			T.ok(not (e is InputEventJoypadButton or e is InputEventJoypadMotion), "%s has no pad path yet" % action)
