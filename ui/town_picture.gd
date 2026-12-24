@@ -294,6 +294,13 @@ func _fire(foot: Vector2, w: float, on: Control) -> CanvasItem:
 
 
 func _smoke(from: Vector2, metre: float, on: Control) -> void:
+	var p := puffs(from, metre)
+	on.add_child(p)
+	_days.append(p)
+
+
+## Smoke that rises from `from` (the main menu's chimneys and fires too); `metre`: the pixels of a metre there.
+static func puffs(from: Vector2, metre: float) -> CPUParticles2D:
 	var p := CPUParticles2D.new()
 	p.amount = 16
 	p.lifetime = 7.0
@@ -315,8 +322,7 @@ func _smoke(from: Vector2, metre: float, on: Control) -> void:
 	p.color_ramp = Gradient.new()
 	p.color_ramp.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)])
 	p.color_ramp.offsets = PackedFloat32Array([0.0, 0.18, 1.0])
-	on.add_child(p)
-	_days.append(p)
+	return p
 
 
 func _flag(top: Vector2, w: float, on: Control) -> void:

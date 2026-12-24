@@ -1,7 +1,9 @@
 class_name MainMenu
 extends Control
-## Main scene: a street of a besieged town at night in which every choice is a thing on a sign (owner note 13, after Age of
-## Empires II's menu). The sign pointed at is lit and swings. Pictures and places: tools/blender/menu.py. New campaign (opens NewCampaign), Continue (newest loadable save, hidden without one), Load (the saves; one that cannot be
+## Main scene: a place of one faction at night in which every choice is a thing on a sign (owner note 13, after Age of
+## Empires II's menu). The sign pointed at is lit and swings. There is a picture for each faction, drawn by lot once a run
+## (UiTheme.menu_folder, owner note 32); the signs hang at about the same places in all. Pictures, places and the colours of
+## what moves: tools/blender/menu.py. New campaign (opens NewCampaign), Continue (newest loadable save, hidden without one), Load (the saves; one that cannot be
 ## loaded shows why and the menu stays; on parchment over the darkened street), Quick battle, Options (OptionsScreen: display, tips and the battle size, kept in
 ## Settings), Quit. Focus with the D-pad and A, arrows and Enter, or the mouse. The first start applies the saved display
 ## settings to the window (not on a dev run with `--` arguments).
@@ -14,7 +16,6 @@ const QUICK_SCENE := "res://game/army_builder.tscn" # quick battle = the army bu
 const PRESET_SCENE := "res://game/quick_battle.tscn" # the ready battles, dev arguments only
 const NEW_SCENE := "res://game/new_campaign.tscn"
 const BUTTON := Vector2(460, 52)
-const PICTURES := "res://assets/ui/menu/"
 const SAFE := 0.9 # the middle part of the street's width that always shows; no sign hangs outside it
 const LIT := Color(1.45, 1.32, 1.15)
 const SWING := [0.035, -0.025, 0.015, -0.007, 0.0] # radians, one after the other
@@ -45,13 +46,13 @@ func _ready() -> void:
 	night.color = Color.BLACK
 	night.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(night)
-	var places: Dictionary = (load(PICTURES + "places.json") as JSON).data
+	var places: Dictionary = (load(UiTheme.menu_folder() + "places.json") as JSON).data
 	_street = Control.new()
 	_street.size = _vec(places.size)
 	_street.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_street)
 	_picture("street", Rect2(Vector2.ZERO, _street.size))
-	_live(places.fires)
+	_live(places)
 	_write_title(_rect(places.title))
 	_main = Control.new()
 	_main.size = _street.size
@@ -123,7 +124,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The street covers the window; in one narrower than 16:10 it leaves bars above and below instead of cutting signs off.
+## The picture covers the window; in one narrower than 16:10 it leaves bars above and below instead of cutting signs off.
 func _fit() -> void:
 	var pic := _street.size
 	var k := minf(maxf(size.x / pic.x, size.y / pic.y), size.x / (pic.x * SAFE))
@@ -139,9 +140,13 @@ static func _rect(a: Array) -> Rect2:
 	return Rect2(a[0], a[1], a[2], a[3])
 
 
+static func _colour(a: Array) -> Color:
+	return Color(a[0], a[1], a[2], a[3] if a.size() > 3 else 1.0)
+
+
 func _picture(key: String, at: Rect2) -> void:
 	var t := TextureRect.new()
-	t.texture = load(PICTURES + key + ".png")
+	t.texture = load(UiTheme.menu_folder() + key + ".webp")
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.position = at.position
 	t.size = at.size
@@ -163,8 +168,11 @@ func _write_title(at: Rect2) -> void:
 	_title.add_theme_constant_override("shadow_offset_y", 6)
 
 
-## What moves in the street: flames in the braziers and torches with their light, the fire behind the gate, embers and ash.
-func _live(fires: Array) -> void:
+## What moves in the picture: flames in the braziers and torches with their light, smoke, the glow of the fires further off,
+## embers and ash, in the faction's colours.
+func _live(places: Dictionary) -> void:
+	var light := _colour(places.light)
+	var fires: Array = places.fires
 	var smooth := NoiseTexture2D.new()
 	smooth.seamless = true
 	smooth.width = 256
@@ -174,20 +182,25 @@ func _live(fires: Array) -> void:
 	for i in fires.size():
 		var foot := _vec(fires[i])
 		var w: float = fires[i][2]
-		_glow(foot - Vector2(0, w * 0.6), w * 7.0, 0.32, 0.9 + i * 0.23)
+		_glow(foot - Vector2(0, w * 0.6), w * 7.0, light, 0.32, 0.9 + i * 0.23)
 		var flame := ColorRect.new()
 		var m := ShaderMaterial.new()
-		m.shader = load(PICTURES + "flame.gdshader")
+		m.shader = load(UiTheme.MENU_PICTURES + "flame.gdshader")
 		m.set_shader_parameter(&"noise", smooth)
 		m.set_shader_parameter(&"seed", i * 0.37)
 		flame.material = m
+		flame.modulate = _colour(places.flame)
 		flame.size = Vector2(w * 2.2, w * 2.6)
 		flame.position = foot - Vector2(flame.size.x * 0.5, flame.size.y * 0.94)
 		flame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_street.add_child(flame)
-	_glow(_street.size * Vector2(0.5, 0.6), _street.size.y * 0.75, 0.3, 1.7)
-	_drift(60, Color(1.0, 0.55, 0.18), 5.0, Vector2(30, -70), true)
-	_drift(110, Color(0.75, 0.7, 0.68, 0.45), 6.0, Vector2(-25, 45), false)
+	for s: Array in places.smoke:
+		var smoke := TownPicture.puffs(Vector2(s[0], s[1]), s[2])
+		smoke.modulate.a = 0.4 # thin: the signs and their names are read through this air
+		_street.add_child(smoke)
+	_glow(_street.size * Vector2(0.5, 0.6), _street.size.y * 0.75, light, 0.3, 1.7)
+	_drift(60, _colour(places.embers), 5.0, Vector2(30, -70), true)
+	_drift(110, _colour(places.ash), 6.0, Vector2(-25, 45), false)
 
 
 static func _round(px: int, colours: Array[Color], at: Array[float]) -> GradientTexture2D:
@@ -204,8 +217,8 @@ static func _round(px: int, colours: Array[Color], at: Array[float]) -> Gradient
 
 
 ## A round light that flickers, `strong` at its height.
-func _glow(at: Vector2, across: float, strong: float, pace: float) -> void:
-	var g := _round(64, [Color(1.0, 0.45, 0.14), Color(0.35, 0.1, 0.02), Color.BLACK], [0.0, 0.45, 1.0])
+func _glow(at: Vector2, across: float, colour: Color, strong: float, pace: float) -> void:
+	var g := _round(64, [colour, colour * Color(0.35, 0.22, 0.14), Color.BLACK], [0.0, 0.45, 1.0])
 	var t := Sprite2D.new()
 	t.texture = g
 	t.position = at
@@ -219,7 +232,7 @@ func _glow(at: Vector2, across: float, strong: float, pace: float) -> void:
 		tw.tween_property(t, "modulate", Color(strong * f, strong * f, strong * f), 0.16 / pace + 0.05)
 
 
-## Small specks over the whole street: embers that rise and glow, or ash that falls.
+## Small specks over the whole picture: embers that rise and glow, or ash that falls.
 func _drift(n: int, colour: Color, px: float, wind: Vector2, glows: bool) -> void:
 	var p := CPUParticles2D.new()
 	p.amount = n
@@ -263,7 +276,7 @@ func _add(place: Dictionary, key: String, text: String, action: Callable) -> voi
 	var tints := { "normal": Color.WHITE, "hover": LIT, "focus": LIT, "pressed": Color(0.8, 0.78, 0.75) }
 	for state in tints:
 		var s := StyleBoxTexture.new()
-		s.texture = load(PICTURES + key + ".png")
+		s.texture = load(UiTheme.menu_folder() + key + ".webp")
 		s.modulate_color = tints[state]
 		s.content_margin_left = words.position.x - at.position.x
 		s.content_margin_right = at.end.x - words.end.x
