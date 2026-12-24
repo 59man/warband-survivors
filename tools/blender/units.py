@@ -1421,6 +1421,9 @@ def ram(m):
     for y in (-1.8, -.6, .6, 1.8):
         m.box((0, y, .70), (1.7, .14, .12), "wood")                          # floor beams
     m.box((0, 2.15, 1.06), (1.7, .10, .10), "wood")                          # push bar
+    for sx in (L, R):
+        m.box((sx * .80, 2.15, .90), (.12, .12, .42), "wood")                # its uprights, on the ends of the skids
+        m.limb((sx * .80, 2.12, 1.02), (sx * .80, 1.72, .74), .04, .04, "wood", n=4)  # and a brace
     # gabled roof: team-coloured hide on the slopes, ribs of wood over it
     rise, run = .55, 1.15
     ang = math.atan2(rise, run)
@@ -2551,7 +2554,10 @@ def martyr_ram(m):
         m.limb((-1.02, y, .46), (1.02, y, .46), .05, .05, "rust", n=6)
     for y in (-1.8, -.6, .6, 1.8):
         m.box((0, y, .70), (1.7, .14, .12), "wood")
-    m.box((0, 2.15, 1.06), (1.7, .10, .10), "wood")
+    m.box((0, 2.15, 1.06), (1.7, .10, .10), "wood")                          # push bar
+    for sx in (L, R):
+        m.box((sx * .80, 2.15, .90), (.12, .12, .42), "wood")                # its uprights, on the ends of the skids
+        m.limb((sx * .80, 2.12, 1.02), (sx * .80, 1.72, .74), .04, .04, "wood", n=4)  # and a brace
     rise, run = .55, 1.15
     ang = math.atan2(rise, run)
     ln = sqrt(run * run + rise * rise)
