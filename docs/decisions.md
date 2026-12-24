@@ -1464,3 +1464,16 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
   camp has the building that hires them. Before, the Beasts never got a man back; nobody had decided that. The camp has the switch "Refill: on / off" of a town. The computer's Beasts do the same.
 - **The sign:** a regiment below full carries "+N" on its card in the town, the camp and the army panel: the men it gains next turn; a grey "+0" when none, the tooltip says why. Rule and sign read one
   plan (`Campaign.refill_plan`; `refill_forecast` counts with the gold the round will find), so the number shown is the number that comes, unless the gold is spent first.
+
+## A menu picture for each faction and the gate (owner notes 20 and 32, 2026-12-24)
+
+- **Four pictures**, one drawn by lot at each start and kept until the game closes, also dimmed behind the other menu screens: the Lantern Holds'
+  street, the Hollow Host's avenue of crypts and ribs up to the black spires, the Briarhorn Kin's war camp up to the den, the Sallow Covenant's
+  brick street with shrines, gibbets and pyres up to the temple. A new faction needs a place in `menu_scenes.py`, a night in `menu.py` (`NIGHTS`)
+  and a look for its signs; a test fails without them.
+- **The six signs hang at the same places in all four** (the Options sign moved a little inwards for the horns). The Lantern Holds' hang on iron arms
+  from the houses, the others' on arms from posts beside the way, crowned with skulls, horned skulls or iron spikes.
+- **The gate:** an arch of cut stones, 4.2 m wide and 5.2 m high, in a wall 3 m deep; a grille of timber and iron (9 uprights with points,
+  3 crossbars) that hangs out of a slot in the arch and runs in grooves down both sides; arched leaves of planks open 145 degrees against the wall;
+  the road and open land through it. The torches sit on the gate wall above the leaves.
+- Stored as WebP (quality 92): 2.3 MB for all four, the one picture before was 6.5 MB. Full size takes about 30 s each on the graphics card.
