@@ -454,6 +454,39 @@ def hatchet(m, hand, lean=.15):
             X(top - V((0, 0, .06))) @ RZ)
 
 
+@held
+def war_axe(m, hand, s=1.0, lean=.10):
+    """A bearded war axe held upright in the fist: a long haft with a butt cap, a wedge-shaped iron head round it, the ground
+    edge towards the foe (-Y) and a short spike behind. s is the size, 1 for a man's one-handed axe."""
+    g = V(hand)
+    d = V((0, -lean, 1)).normalized()
+    top = g + d * .60 * s
+    m.limb(g - d * .20 * s, top, .020 * s, .017 * s, "wood", n=6)
+    m.limb(g - d * .22 * s, g - d * .18 * s, .026 * s, .024 * s, "rust", n=6)  # butt cap
+    m.limb(g - d * .06, g + d * .06, .024 * s, .024 * s, "leather", n=6)  # the grip
+    M = X(top - d * .11 * s, (lean, 0, 0)) @ RZ
+    k = lambda pts: [(u * s, v * s) for u, v in pts]
+    m.plate(k([(.045, .06), (-.045, .06), (-.045, -.06), (.045, -.06)]), .062 * s, "char", M)  # the socket round the haft
+    m.plate(k([(-.03, .05), (-.15, .11), (-.15, -.17), (-.10, -.12), (-.03, -.05)]), .034 * s, "char", M)  # the cheek, drawn down into a beard
+    m.plate(k([(-.14, .115), (-.20, .15), (-.235, .06), (-.24, -.06), (-.205, -.21), (-.14, -.18)]), .016 * s, "steel", M)  # the bright edge
+    m.limb(M @ V((.03 * s, 0, 0)), M @ V((.15 * s, 0, .01 * s)), .026 * s, 0, "char", n=4)  # the spike behind
+
+
+@held
+def cult_shield(m, c, w=.27, h=.44, yaw=0.0):
+    """A tall iron-bound plank shield, scorched along the foot, a burning sun of the Cult nailed on the band's cloth."""
+    M = X(c, (0, 0, yaw))
+    m.plate([(-w, h * .8), (0, h), (w, h * .8), (w, -h * .55), (0, -h), (-w, -h * .55)], .045, ("team", "wood", "char"), M)
+    for sx in (L, R):
+        m.plate([(sx * w, h * .8), (sx * (w - .045), h * .8), (sx * (w - .045), -h * .55), (sx * w, -h * .55)][::sx], .06, "char", M)
+    m.plate([(-w, .035), (w, .035), (w, -.035), (-w, -.035)], .058, "char", M)
+    m.plate([(-w * .96, -h * .56), (0, -h * .98), (w * .96, -h * .56), (w * .5, -h * .42), (.02, -h * .60), (-w * .45, -h * .38)][::1], .052, "char", M)
+    m.blob(M @ V((0, -.045, 0)), .085, "ember", n=8, flat=.35)
+    for a in range(8):
+        t = a * pi / 4 + pi / 8
+        m.limb(M @ V((.09 * cos(t), -.04, .09 * sin(t))), M @ V((.17 * cos(t), -.034, .17 * sin(t))), .020, 0, "ember", n=3)
+
+
 def belt(m, mat_="leather", z=.99, w=.34, d=.23):
     m.belt = (w, d, z)  # side_arm hangs from it
     m.box((0, 0, z), (w, d, .07), mat_)
@@ -2173,7 +2206,7 @@ def cult_ring(m, r=.55, bars=6, mat_="char"):
 @unit("zealot", "Zealot", "enemy")
 def zealot(m):
     m.scale = FOOT
-    # a frenzied levy in a sallow smock to the shin, a burlap hood, a cleaver and a torch, a team sash across the chest
+    # a frenzied levy in a sallow smock to the shin, a burlap hood, a war axe and a torch, a team sash across the chest
     legs(m, trousers=("sallow_dark", "sallow"), boots=("cloth_dark", "mud"), stance=.16, fy=(-.11, .11), r=.066)
     torso(m, ["sallow", "sallow", "sallow"], bulk=.98)
     skirt(m, "sallow", 1.02, .46, .16, .12, flare=1.3, jit=(0, .09, .02, .13, .04, .10, .01, .07))
@@ -2184,10 +2217,7 @@ def zealot(m):
     hood(m, "sallow_dark", 1.61)
     m.box((0, -.105, 1.60), (.13, .02, .03), "mud")  # eye slit
     hand = arm(m, R, (-.28, -.20, 1.14), "sallow", "bone", "skin", r=.05)
-    with m.carry(hand):
-        m.limb(hand - V((0, 0, .06)), hand + V((0, -.05, .50)), .02, .018, "wood", n=4)  # cleaver haft, ending inside the blade
-        # the blade grows from the haft towards the foe (-Y): the edge is its far side, u = .18 to .20 (RZ would send u backwards)
-        m.plate([(0, .0), (-.02, .26), (.12, .30), (.20, .22), (.18, .0)], .02, "steel", X(hand + V((0, -.03, .26))) @ Matrix.Rotation(-pi / 2, 4, "Z"))
+    war_axe(m, hand)
     hl = arm(m, L, (.27, -.32, 1.34), "sallow", "bone", "skin", r=.05, hint=(.5, .2, -1))
     with m.carry(hl):
         cult_torch(m, hl, V((0, -.10, 1)), length=.50)
@@ -3162,7 +3192,7 @@ def ash_prophet(m):
 @unit("pyre_marshal", "Pyre Marshal", "enemy")
 def pyre_marshal(m):
     m.scale = FOOT * 1.10
-    # the zealots' warleader: a sallow smock under scorched iron plate, a horned iron helm, a torn team banner on a pole and a heavy cleaver
+    # the zealots' warleader: a sallow smock under scorched iron plate, a horned iron helm, a tall shield with the burning sun and a heavy war axe
     legs(m, trousers=("sallow_dark", "sallow"), boots=("char", "mud"), stance=.18, fy=(-.12, .12), r=.075)
     torso(m, ["steel", "steel", "sallow"], bulk=1.18, d=.14)
     skirt(m, "sallow", 1.00, .44, .19, .14, flare=1.35, jit=(0, .1, .02, .13, .04, .1, .01, .07))
@@ -3176,12 +3206,8 @@ def pyre_marshal(m):
     hr, hl = V((-.30, -.30, 1.18)), V((.28, -.34, 1.22))
     arm(m, R, hr, "sallow", "steel", "skin", r=.06, hint=(-.4, .5, -1))
     arm(m, L, hl, "sallow", "steel", "skin", r=.06, hint=(.4, .5, -1))
-    with m.carry(hr):
-        m.limb(hr - V((0, 0, .08)), hr + V((0, -.05, .62)), .024, .02, "wood", n=4)  # cleaver haft
-        m.plate([(0, .0), (-.03, .32), (.14, .38), (.24, .28), (.20, .0)], .025, "steel", X(hr + V((0, -.03, .32))) @ Matrix.Rotation(-pi / 2, 4, "Z"))
-    with m.carry(hl):
-        m.limb(V((.28, -.20, 0)), V((.28, -.20, 2.15)), .022, .02, "wood", n=4)  # banner pole
-        m.plate([(0, 0), (.38, -.04), (.30, -.22), (.38, -.40), (.0, -.52)], .015, "team", X((.28, -.20, 2.12)) @ Matrix.Rotation(pi / 2, 4, "X") @ Matrix.Rotation(-pi / 2, 4, "Z"))
+    war_axe(m, hr, s=1.35)
+    cult_shield(m, hl + V((.03, -.09, .02)), yaw=.18)
 
 
 @unit("veil_mother", "Veil Mother", "enemy")
