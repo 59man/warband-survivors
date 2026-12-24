@@ -7,6 +7,8 @@ blender -b -P tools/blender/town.py -- <humans|dead|cult|beasts> [--only base,ke
 blender -b -P tools/blender/town.py -- <kind> --view 3 [--hour day|night] [--work keep] --out build/shots/town.png [--percent 50] [--samples 16]
     a look at the whole town with every building at that level
 
+blender -b -P tools/blender/town.py -- <kind> --check   (scene_check.py: buildings in each other, doors, roads, floating parts)
+
 Layers: "base" (the land, with an empty sky: the game draws it), "houses_1", "houses_2" (a town's and a city's houses), and for each
 building <key>_0 (its plot), <key>_1 ... <key>_<last>, and <key>_work (the scaffold round it).
 Local coordinates of a building: its front looks to -y, the camera's side. One unit is a metre.
@@ -101,7 +103,18 @@ def camera():
     bpy.context.view_layer.update()
 
 
+def check(layers):
+    """Every building at its last level; a house is a building of its own."""
+    import scene_check
+    of = {o: key for key, objs, _, _ in layers.values() for o in objs}
+    groups = [("%s %d" % (of.get(objs[0], "land"), i), objs) for i, objs in enumerate(kit.PLACES) if objs and objs[0] not in GROUND]
+    doors = [(a, b, w) for (a, w), (b, _) in zip(MARKS["door"], MARKS["front"])]
+    seen = lambda p: 0 < px((p.x, p.y, land(p.x, p.y)))[0] < SIZE[0] and px((p.x, p.y, land(p.x, p.y)))[1] < SIZE[1]
+    scene_check.check(kit.KIND, groups, doors, kit.ROADS, town.SQUARES, land, seen, town.JOINED)
+
+
 def main():
+    A.view = 9 if A.check else A.view
     camera()
     base, base_marks = made(town.land_and_roads)
     layers = {}  # name -> (key, objects, marks, place)
@@ -123,6 +136,9 @@ def main():
             layers[key + "_work"] = (key, *made(poles), (x, y))
     bpy.context.view_layer.update()
     print("TOWN %s objects=%d layers=%d" % (kit.KIND, len(bpy.data.objects), len(layers)))
+    if A.check:
+        check(layers)
+        return
     if A.view >= 0:
         S.render.film_transparent = False
         light(A.hour == "day", A.hour != "day")
@@ -131,7 +147,7 @@ def main():
         return
 
     os.makedirs(OUT, exist_ok=True)
-    marks = lambda ms: {k: [[round(c, 1) for c in px(p)] + [round(s * per_metre(p), 1)] for p, s in v] for k, v in ms.items() if v}
+    marks = lambda ms: {k: [[round(c, 1) for c in px(p)] + [round(s * per_metre(p), 1)] for p, s in v] for k, v in ms.items() if v and k not in ("door", "front")}
     order = sorted(town.BUILDINGS, key=lambda k: -(town.BUILDINGS[k][1] if town.BUILDINGS[k][3] else 999))
     places = {"size": SIZE, "order": order, "folk": town.FOLK, "layers": {"base": {"rect": [0, 0, *SIZE], **marks(base_marks)}}, "hit": {}, "walks": []}
     for name, (key, objs, ms, _) in layers.items():

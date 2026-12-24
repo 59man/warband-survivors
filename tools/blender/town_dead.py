@@ -93,6 +93,8 @@ def houses_2():
 
 
 HOUSES = (houses_1, houses_2)
+SQUARES = []  # centre, half its width and depth, for the scene check
+JOINED = [("wall", "towers")]  # built into each other on purpose
 
 
 def spire(w, h, spikes=True):

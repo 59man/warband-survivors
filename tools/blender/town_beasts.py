@@ -122,6 +122,8 @@ def houses_2():
 
 
 HOUSES = (houses_1, houses_2)
+SQUARES = [((0, 13), 12, 9)]  # centre, half its width and depth, for the scene check
+JOINED = [("wall", "towers")]  # built into each other on purpose
 
 
 def totem_pole(x, y, h, r=.5):

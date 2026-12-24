@@ -18,6 +18,7 @@ ap.add_argument("--view", type=int, default=-1)
 ap.add_argument("--hour", default="day")
 ap.add_argument("--work", default="")
 ap.add_argument("--out", default="")
+ap.add_argument("--check", action="store_true")
 A = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 KIND = A.kind
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -85,7 +86,9 @@ HIDE = mat("hide", (.23, .145, .08), .95, scale=1.3, var=.55, bump=.8, blotch=((
 ASH = mat("ash", (.17, .16, .155), .95, scale=3, var=.5, bump=.9)
 
 GROUND = set()     # what a shadow falls on
-MARKS = {"fire": [], "smoke": [], "flag": []}  # (place, size); the game draws what moves
+ROADS = []         # (points, width), for the scene check
+PLACES = []        # the objects of everything built in an outermost Spot, for the scene check
+MARKS = {"fire": [], "smoke": [], "flag": [], "door": [], "front": []}  # (place, size); the game draws what moves, the check needs doors
 
 
 # ---- placing ----
@@ -97,11 +100,17 @@ class Spot:
         self.m = Matrix.Translation((x, y, land(x, y) if z is None else z)) @ Matrix.Rotation(rad(turn), 4, "Z") @ Matrix.Scale(k, 4)
         self.k = k
 
+    depth = 0
+
     def __enter__(self):
+        Spot.depth += 1
         self.old = len(MADE)
         self.n = {k: len(v) for k, v in MARKS.items()}
 
     def __exit__(self, *_):
+        Spot.depth -= 1
+        if not Spot.depth:
+            PLACES.append(MADE[self.old:])
         for o in MADE[self.old:]:
             o.matrix_basis = self.m @ o.matrix_basis
         for k, v in MARKS.items():
@@ -161,6 +170,8 @@ class Face:
         self.box(s, .02, z, (.24, .1, h), WINDOW if lit else DARK)
 
     def door(self, s, w=1.2, h=2.2, m=None):
+        MARKS["door"].append((self.at(s, 0, 0), w))
+        MARKS["front"].append((self.at(s, 1, 0), w))
         self.box(s, .03, h / 2, (w, .14, h), m or PLANK)
         for q in (-1, 1):
             self.box(s + q * (w / 2 + .08), .08, h / 2, (.2, .24, h + .1), BEAM)
@@ -481,6 +492,7 @@ def curve(pts, step=1.2):
 
 def road(pts, w, m=None):
     line = curve(pts)
+    ROADS.append((line, w))
     v = []
     side = (-1, -.7, -.35, 0, .35, .7, 1)
     for i, p in enumerate(line):
@@ -555,6 +567,8 @@ def tree_far(x, y, h):
 
 def arch(x, y, w, h):
     """A dark gateway with a round stone arch, its front at y."""
+    MARKS["door"].append((V((x, y, 0)), w))
+    MARKS["front"].append((V((x, y - 1, 0)), w))
     box((x, y + .55, h / 2), (w, .5, h), DARK, bev=0)
     for s in (-1, 1):
         box((x + s * (w / 2 + .25), y + .25, h / 2), (.55, .8, h), ASHLAR, bev=.04)
