@@ -720,6 +720,19 @@ BARREL = [  # y, centre z, half width, half height; negative y is the chest (the
 STAND = [(.17, -.50, .12), (-.17, -.50, .12), (.17, .88, .12), (-.17, .82, .12)]
 HOUND_STAND = [(.11, -.42, .06), (-.11, -.42, .06), (.11, .70, .06), (-.11, .66, .06)]
 
+HOUND_BODY = [(-.50, .72, .10, .17), (-.30, .72, .16, .25), (.05, .68, .14, .19), (.30, .68, .13, .16), (.55, .70, .14, .21), (.70, .68, .09, .15)]
+HOUND_SPINE = (-.38, -.24, -.10, .04, .18, .32, .46)  # y of the spikes along a hound's back
+
+
+def hound_back(y):
+    """Height of a hound's back at y: its war-coat (over HOUND_BODY[1:5]), before it the bare body; a spike roots .025 below."""
+    coat = HOUND_BODY[1][0] <= y <= HOUND_BODY[4][0]
+    tops = [(yy, zc + .03 + rz * .95 if coat else zc + rz * .866) for yy, zc, rx, rz in HOUND_BODY]
+    for (y0, z0), (y1, z1) in zip(tops, tops[1:]):
+        if y0 <= y <= y1:
+            return z0 + (z1 - z0) * (y - y0) / (y1 - y0)
+    return tops[-1][1]
+
 
 def barrel_at(y):
     for (y0, *a), (y1, *b) in zip(BARREL, BARREL[1:]):
@@ -1939,7 +1952,7 @@ def wight_archer(m):
 @unit("ghoul_hound", "Ghoul Hound", "enemy")
 def ghoul_hound(m):
     # the Dead's fast hound: a gaunt dog, bone showing through rotting hide, a bone-ribbed spine and bared teeth
-    B = [(-.50, .72, .10, .17), (-.30, .72, .16, .25), (.05, .68, .14, .19), (.30, .68, .13, .16), (.55, .70, .14, .21), (.70, .68, .09, .15)]
+    B = HOUND_BODY
     m.loft([ring_xz(y, zc, rx, rz, 6) for y, zc, rx, rz in B], ["flesh_dead", "bone", "flesh_dead", "rot", "flesh_dead"])
     rings = [ring_xz(y, zc + .03, rx * 1.16, rz * .95, 8) for y, zc, rx, rz in B[1:5]]
     m.loft(rings, ["team"] * 3)  # the war-coat, over the back and flanks
@@ -1950,8 +1963,9 @@ def ghoul_hound(m):
     for sx in (L, R):
         m.limb((sx * .035, -1.00, .91), (sx * .035, -1.02, .86), .012, 0, "bone", n=3)  # fangs
         m.limb((sx * .07, -.76, 1.04), (sx * .12, -.72, 1.19), .035, 0, "flesh_dead", n=3)  # ears
-    for i, y in enumerate((-.38, -.24, -.10, .04, .18, .32, .46)):  # a bone-ribbed spine
-        m.limb((0, y, .86), (0, y + .06, 1.0 + (i % 2) * .1), .03, 0, "bone", n=3)
+    for i, y in enumerate(HOUND_SPINE):  # a bone-ribbed spine
+        z = hound_back(y)
+        m.limb((0, y, z - .03), (0, y + .06, z + .11 + (i % 2) * .06), .03, 0, "bone", n=3)
     for i, (fx, fy, fz) in enumerate(HOUND_STAND):
         front = i < 2
         hip = V((fx * 1.1, -.36 if front else .60, .56))
@@ -2999,7 +3013,7 @@ def iron_mace(m, hand, d, reach=1.0):
 @unit("war_hound", "War-Hound", "enemy")
 def war_hound(m):
     # a lean, deep-chested war-dog at the bound: bristled spine, a team war-coat on its back, bared teeth
-    B = [(-.50, .72, .10, .17), (-.30, .72, .16, .25), (.05, .68, .14, .19), (.30, .68, .13, .16), (.55, .70, .14, .21), (.70, .68, .09, .15)]
+    B = HOUND_BODY
     m.loft([ring_xz(y, zc, rx, rz, 6) for y, zc, rx, rz in B], ["pelt", "fur_pale", "fur_pale", "pelt", "pelt"])
     rings = [ring_xz(y, zc + .03, rx * 1.16, rz * .95, 8) for y, zc, rx, rz in B[1:5]]
     m.loft(rings, ["team"] * 3)  # the coat, over the back and flanks
@@ -3010,7 +3024,7 @@ def war_hound(m):
     for sx in (L, R):
         m.limb((sx * .035, -1.00, .91), (sx * .035, -1.02, .86), .012, 0, "bone", n=3)  # fangs
         m.limb((sx * .07, -.76, 1.04), (sx * .12, -.72, 1.19), .035, 0, "pelt", n=3)  # ears
-    thorns(m, [(0, y, .86 + (.04 if i % 2 else 0)) for i, y in enumerate((-.38, -.24, -.10, .04, .18, .32, .46))], (0, -.2, 1), .11, .024, "pelt")
+    thorns(m, [(0, y, hound_back(y) - .025) for y in HOUND_SPINE], (0, .35, 1), .13, .026, "pelt")  # bristles, rooted in the coat, leaning back
     for i, (fx, fy, fz) in enumerate(HOUND_STAND):
         front = i < 2
         hip = V((fx * 1.1, -.36 if front else .60, .56))
