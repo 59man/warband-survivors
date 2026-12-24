@@ -177,3 +177,5 @@ Added 2026-12-24 ("do every note, in order"):
 - [ ] **47. The Sky Reader's antlers are not placed properly on his head, and he has two sets of them** (owner, 2026-12-24, two messages). Looked up: `beast_head` already gives him a
   small pair of horns, and `sky_reader(m)` in `tools/blender/units.py` adds tall antlers on top whose roots stand beside the skull. Recommendation: one pair only, the tall antlers, rooted in the
   top of the skull; new picture for his card. Check the other horned models for the same mistake.
+- [ ] **48. The Rock Thrower's horns must come straight out of his head and not be in the way of the stone he throws** (owner, 2026-12-24). Looked up: `rock_thrower(m)` in
+  `tools/blender/units.py` gives him horns that curl 0.4 m out and forward, into the path of the throwing arm. Recommendation: horns rooted in the skull that sweep straight back; check the whole throw frame by frame.
