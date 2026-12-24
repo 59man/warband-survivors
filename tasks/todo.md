@@ -8,8 +8,9 @@ Commands, files and rules: `CLAUDE.md`. Where each document is: `docs/README.md`
 - **NOW (2026-12-24, evening):** all open notes are being built on the branch `town-screen` (worktree `.claude/worktrees/menu`), order and ticks in `docs/plans/notes-round.md`. Nothing of it is
   merged to `main` yet, only plans and notes. No waiting for him on drafts; one push to GitHub when all is done, not before.
 - **Done on `town-screen`: notes 59 (towns) and 60 (check of every Blender asset).** New town pictures in `docs/refs/`. Blender draws on the graphics card (`hip-runtime-amd`); long runs can crash, see `docs/tools.md`.
-- **Agents at work, each in its own worktree:** `siege` (12c, F, 27, O; branch `notes-siege`) and `tutorial` (note 21; `notes-tutorial`). `menupics` (notes 20 and 32; `notes-menupics`) is finished: merge it into
-  `town-screen` (keep both texts in `docs/decisions.md`). Only Claude agents in this round. Then notes 31 and 29, one full self-check, the merge to `main`, one push.
+- **Also merged into `town-screen`:** the menu pictures and the gate (20, 32) and the two lessons (21; a lesson box that covers a panel's edge is still being corrected on `notes-tutorial`).
+- **Agents at work, each in its own worktree:** `siege` (12c, F, 27, O; branch `notes-siege`), `endings` (31; `notes-endings`), `tutorial` (the box). Only Claude agents in this round. Then note 29 (after the siege
+  balance), one full self-check, the merge to `main`, one push. `CLAUDE.md` still names `buildings.py` (deleted) and `menu.py -- street` (now `-- <humans|dead|beasts|cult>`): correct it with the merge.
 - **Then the siege balance (12c, F, 27, O):** `GATE_HP_SCALE` is 2.75; both main targets are met without ladders. Still to measure in the frozen worktree `.claude/worktrees/measure`: assault with 4 ladders, 1 ram,
   2 Mangonels (`tests/siege_balance.gd -- --gate-scale=2.75`). After that the stored hashes in `tests/test_classes.gd` and `tests/test_morale.gd`, and the calculated sieges. Remove that worktree at the end.
 - **Not run since notes 35 to 39:** the full self-check. The code map does not yet describe notes 17, 22, 23 and the weapons that lead their arms; decisions lack 25, F, 27, O, 22, 23, 18/19.

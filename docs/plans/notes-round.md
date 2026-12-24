@@ -53,8 +53,8 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 
 - [x] 59. A check of whole scenes, then the four town pictures corrected. Built 2026-12-24, pictures in `docs/refs/2026-12-24_town_screen_*.jpg`. First in this part, because 20, 32 and 31 use the same check.
 - [x] 60 (built 2026-12-24, table `docs/refs/2026-12-24_asset_check.md` on `town-screen`). Every asset made in Blender checked again with the skill pack, the MCP server and our own list of mistakes; faults corrected, a table for the owner. After 59, with the same check.
-- [ ] 20. The menu's gate.
-- [ ] 32. A main menu picture for each faction, one drawn by lot at each start.
+- [x] 20. The menu's gate.
+- [x] 32. A main menu picture for each faction, one drawn by lot at each start.
 - [ ] 31. Victory and defeat: eight scenes, two music tracks, a short ending on the battlefield.
 
 ## Part 5: last
