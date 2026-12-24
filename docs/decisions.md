@@ -1483,3 +1483,11 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
   3 crossbars) that hangs out of a slot in the arch and runs in grooves down both sides; arched leaves of planks open 145 degrees against the wall;
   the road and open land through it. The torches sit on the gate wall above the leaves.
 - Stored as WebP (quality 92): 2.3 MB for all four, the one picture before was 6.5 MB. Full size takes about 30 s each on the graphics card.
+
+## The two lessons (owner note 21, 2026-12-24)
+
+- **Battle, 17 steps:** 60 spearmen, 40 archers and 30 riders against 120 skeleton swarm on a 200 x 130 field, no heroes. The foe waits until the step "Win".
+- **Campaign, 14 steps:** 2000 gold, an army of 120 spearmen, 60 archers and a ram, an empty village one turn away, a walled fort with 60 swarm one turn past it. The foe takes no turns.
+- The ram is there so the siege can be assaulted in the turn the army arrives; the last step says that without one you wait for ladders.
+- **Only "offered" is remembered** (`game/tutorial_offered`). A finished lesson needs no mark: nothing reads it.
+- The way in is a small oak button "Lessons" in the top right corner, not a new street sign: the menu pictures were being redrawn at the same time.
