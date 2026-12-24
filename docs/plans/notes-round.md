@@ -21,7 +21,7 @@ prices (29) are measured once no other note changes how troops fight.
 
 - [ ] 16. "Split by type" removed.
 - [ ] 17. Click on the Captain's portrait selects him, double click brings the camera.
-- [ ] 18, 19, 24, 33, 34, 40, 41, 42. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
+- [ ] 18, 19, 24, 33, 34, 40, 41, 42, 43. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
 - [ ] 22. Bow or blade: key R and a button; the computer uses it too.
 - [ ] 23. Signs of their own shape for wavering and routing, on flags and cards.
 

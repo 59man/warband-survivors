@@ -162,3 +162,6 @@ Added 2026-12-24 ("do every note, in order"):
   builds a short haft that ends inside a broad blade. Recommendation: a one-handed war axe with a clear haft, an iron head with a curved, flared cutting edge
   and a visible eye where the haft goes through. The Cult's warleader carries the same kind of cleaver, only larger: give that model an axe to match. Done with the weapon work (18 and the others),
   new unit pictures for the cards included.
+- [ ] **43. The archer's sword must be pinned to his belt, not to his leg** (owner, 2026-12-24). Looked up: one function, `side_arm` in `tools/blender/units.py`, hangs the
+  short sword or axe of nearly every shooter at the hip point (.24, .02, .82), so it sits low against the thigh. Recommendation: hang it from the belt at the waist, in a scabbard or
+  belt loop that touches the belt, leaning back, for every troop that uses this function; it stays with the body and does not swing with the leg. Done with 18 and the others.
