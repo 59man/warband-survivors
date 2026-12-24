@@ -164,6 +164,22 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   - `engine_wind` (Mangonel): the stone still lies in the cup after the throw; it should be gone and then be loaded again.
   Also asked: are these all the animations, or do the other factions have their own? All of them: every faction shares the same skeletons (`rig`).
 
+- [ ] **36. The mages shoot arrows** (2026-12-24). Picture: `docs/refs/owner/2026-12-24_hexers_shoot_arrows.png`: Hexers of the Dead (`shooter`:
+  hood, staff with a glowing green head) stand in a line, and feathered arrows fly from them and stick in the ground.
+  Seen in the data, not fixed yet: the Hexer's block has `missile = "bolt"`, the crossbow's bolt, so it also gets the crossbow's sound (`loose`) and,
+  through `GameData.attack_clip_of`, the `crossbow` clip. It needs a shot of its own in `GameData.MISSILES` (a hex in the staff's green that does not
+  stick in the ground), with its own sound and a casting move. The real mages (`cls = "mage"`) have no `missile`. Fits with note 35.
+
+- [ ] **37. Cavalry does not go where it is sent** (2026-12-24). Riders sometimes do not move to, or do not attack, the regiment they were
+  ordered at. He suspects the pathfinding, possibly for cavalry only. No picture; not reproduced yet, cause unknown.
+- [ ] **38. Cavalry still stands in formation while it attacks** (2026-12-24; note 8 was closed too early). When riders attack, the formation should
+  break and all of them fight; now the regiment stands in its ranks and only one rider strikes. Known so far: since note 8 the ranks break only
+  once a rider in the ranks is in reach of the regiment the band was sent at (`burst` in `BattleSim._update`, used by `_brawl_target`). To check first:
+  attacks without such a target, attacks on another regiment than the one ordered, and attacks without a run-up.
+- [ ] **39. Cavalry gets out of a melee more easily, to charge again** (2026-12-24). Riders should disengage without much trouble, ride off and attack again,
+  and the new charge should give its bonus damage. Today a charge counts again after a run of `GameData.CHARGE_RUN` (6 m) and `CHARGE_REST` (3 s)
+  without a hit; there is no rule of its own for disengaging. To check: what holds riders back when they are ordered out, and that the second charge does get its bonus.
+
 ## The owner's answers to the open questions (2026-12-23, evening)
 
 - **Order of work:** small tasks 1 to 5, then the town screen, then the other notes.

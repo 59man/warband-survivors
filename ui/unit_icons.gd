@@ -35,6 +35,7 @@ const ASH := Color("#5a4a44")
 const HIDE := Color("#5a4030")
 const GRAVE_GREEN := Color("#7fa05a")
 const VIOLET := Color("#6a2a8a")
+const HEX := Color("#8fc42f")
 const W := 2.2
 
 
@@ -350,28 +351,32 @@ static func _ribbow(g: G, d: String) -> void:
 		g.ln([Vector2(0.34, 0.46), Vector2(0.94, 0.46)], Ink.INK, 1.2)
 		g.poly([Vector2(0.99, 0.46), Vector2(0.86, 0.38), Vector2(0.86, 0.54)], IRON)
 		return
-	var tall := d != "hex"
-	var cx := 0.12 if tall else 0.22
-	var r := 0.66 if tall else 0.5
-	var lim := deg_to_rad(48.0 if tall else 55.0)
+	if d == "hex": # no bow: a staff whose claws hold a green glow, and a hex flying from it
+		g.ln([Vector2(0.14, 0.98), Vector2(0.4, 0.34)], WOOD, W + 1.4)
+		for side: float in [-1.0, 1.0]:
+			g.ln([Vector2(0.4, 0.34), Vector2(0.44 + side * 0.13, 0.24 + side * 0.04), Vector2(0.48 + side * 0.08, 0.08 + side * 0.03)], BONE.darkened(0.15), W + 1.0)
+		g.dot(0.46, 0.2, 0.09, HEX)
+		g.poly([Vector2(0.56, 0.42), Vector2(0.78, 0.56), Vector2(0.7, 0.66)], HEX.darkened(0.25))
+		g.dot(0.8, 0.66, 0.1, HEX)
+		return
+	var cx := 0.12
+	var r := 0.66
+	var lim := deg_to_rad(48.0)
 	var sx := cx + r * cos(lim)
 	var sy := r * sin(lim)
 	g.arc(cx, 0.5, r, -lim, lim, BONE.darkened(0.15), W + 2.2)
 	g.arc(cx, 0.5, r, -lim, lim, Ink.INK, 1.2)
 	g.ln([Vector2(sx, 0.5 - sy), Vector2(sx, 0.5 + sy)], Ink.INK, 1.4)
 	g.ln([Vector2(sx, 0.5), Vector2(0.9, 0.5)], Ink.FADED, W - 0.2)
-	if tall: # a skull on the upper limb
-		g.dot(sx, 0.5 - sy - 0.04, 0.09, BONE)
-		g.dot(sx - 0.03, 0.5 - sy - 0.05, 0.025, Ink.INK)
-		g.dot(sx + 0.03, 0.5 - sy - 0.05, 0.025, Ink.INK)
-		g.poly([Vector2(0.99, 0.5), Vector2(0.84, 0.42), Vector2(0.84, 0.58)], IRON)
-		if d == "wight": # a pair of grave arrows behind the bow
-			for k in 2:
-				g.ln([Vector2(0.03 + k * 0.06, 0.98), Vector2(0.44 + k * 0.06, 0.1)], Ink.FADED, W)
-				g.poly([Vector2(0.46 + k * 0.06, 0.06), Vector2(0.32 + k * 0.06, 0.1), Vector2(0.4 + k * 0.06, 0.22)], IRON)
-	else: # a hexed bolt: an eye for a head
-		g.poly([Vector2(0.76, 0.5), Vector2(0.86, 0.4), Vector2(0.98, 0.5), Vector2(0.86, 0.6)], Color("#cbb5dc"))
-		g.dot(0.87, 0.5, 0.045, VIOLET)
+	# a skull on the upper limb
+	g.dot(sx, 0.5 - sy - 0.04, 0.09, BONE)
+	g.dot(sx - 0.03, 0.5 - sy - 0.05, 0.025, Ink.INK)
+	g.dot(sx + 0.03, 0.5 - sy - 0.05, 0.025, Ink.INK)
+	g.poly([Vector2(0.99, 0.5), Vector2(0.84, 0.42), Vector2(0.84, 0.58)], IRON)
+	if d == "wight": # a pair of grave arrows behind the bow
+		for k in 2:
+			g.ln([Vector2(0.03 + k * 0.06, 0.98), Vector2(0.44 + k * 0.06, 0.1)], Ink.FADED, W)
+			g.poly([Vector2(0.46 + k * 0.06, 0.06), Vector2(0.32 + k * 0.06, 0.1), Vector2(0.4 + k * 0.06, 0.22)], IRON)
 
 
 static func _spade(g: G) -> void:

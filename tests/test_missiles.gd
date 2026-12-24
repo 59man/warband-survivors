@@ -94,3 +94,18 @@ func test_an_arrow_has_a_shaft_a_head_and_feathers() -> void:
 		var m := Missiles._shaft_mesh(spec)
 		T.eq(m.get_surface_count(), 3 if spec.has("vanes") else 2, k + ": its parts")
 		T.near(m.get_aabb().size.y, spec.length, 0.01, k + ": as long as its block says")
+
+
+## Owner 2026-12-24 (note 36): the Hexers shot arrows. A hex is a glowing ball from the head of the staff, with its own move and sound.
+func test_a_hexer_shoots_no_arrow() -> void:
+	var kind: String = GameData.UNITS.shooter.missile
+	var spec: Dictionary = GameData.MISSILES[kind]
+	T.ok(not spec.has("vanes") and spec.stick == 0.0, "no feathers, nothing left in the ground")
+	T.ok(not spec.loose in ["bow", "crossbow"], "no string to hear")
+	T.eq(GameData.attack_clip_of("shooter"), "hex", "a move of the staff")
+	var m := _make()
+	m.launch(kind, Vector3.ZERO, Vector3(20, 0, 0), 0)
+	var mat: StandardMaterial3D = m._kinds[kind].mm.mesh.surface_get_material(0)
+	T.eq(mat.shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED, "it glows")
+	T.eq(m._kinds[kind].mm.mesh.get_class(), "SphereMesh", "a ball")
+	m.free()

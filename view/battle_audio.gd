@@ -15,7 +15,7 @@ const DIR := "res://assets/sounds/"
 ## strikes, what looses a missile and what it lands with (GameData.MISSILES). A blow lands UnitRenderer.SOUND_LEAD into its clip.
 const CLIPS := {
 	sword = 6, cut = 4, axe = 3, club = 6, spear = 3, claw = 3, smash = 3, shield = 4,
-	bow = 4, crossbow = 3, throw = 3, catapult = 2, arrow_hit = 4, boulder = 2,
+	bow = 4, crossbow = 3, throw = 3, catapult = 2, arrow_hit = 4, boulder = 2, hex = 3, hex_hit = 2,
 }
 const SHIELD_SHARE := 0.4 # of the blows at a man with a shield are taken on it
 const CUT_SHARE := 0.4 # of the blades at a man in little armour go into flesh
