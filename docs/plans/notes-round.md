@@ -11,7 +11,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 
 ## Part 1: the town
 
-- [ ] 12a. Town screen: a painted, moving picture over the whole screen for each faction (the Beasts: a war camp), click a building to open its panel.
+- [x] 12a. Town screen: a painted, moving picture over the whole screen for each faction (the Beasts: a war camp), click a building to open its panel.
 - [x] 12b. Siege town: walls all round, 1 / 2 / 3 gates, dense streets, main square. Navigation, wall orders, ladders and engines on any side.
   Owner, 2026-12-24: check that pathing works with walls on all sides; the siege map must be more square and larger, so that all units fit and do not crowd into the town.
 - [x] 25. The square's ring and flag, on the field and on the minimap.
@@ -25,7 +25,8 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 16. "Split by type" removed.
 - [x] 17. Click on the Captain's portrait selects him, double click brings the camera.
 - [x] 42, 43, 46. The Zealot's axe, the side arms on the belt.
-- [ ] 18, 19, 24, 33, 34, 40, 41, 45. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
+- [x] 18, 19, 24, 40, 41, 45. The weapon as a part of its own, both hands on it, quivers and bolt cases reached properly.
+- [ ] 33, 34. The weapon as a part of its own, both hands on it, clips by weapon, legs, climbing (`docs/refs/weapon-animation-reference.md`).
 - [x] 44. The War-Hound's spikes on its body, not in the air.
 - [x] 47. The Sky Reader: one pair of antlers, rooted in his head.
 - [x] 48. The Rock Thrower's horns out of the way of his stone.
@@ -33,12 +34,12 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 50. The rams' push bar joined to the frame.
 - [x] 51. The Pyre Marshal: a proper axe, a shield instead of the flag.
 - [x] 52. The Penitent Crossbowman's axe on his belt.
-- [ ] 53. The Outrider's cape.
-- [ ] 54. The Gorehorn's axe.
-- [ ] 55. The Brute's loose bone below the hand removed.
-- [ ] 56. The Brood Chief's antlers on his head; all horned beasts checked.
-- [ ] 57. The Bramblehide's antlers and thorns, with 56.
-- [ ] 58. Shooters: no third hand in the game, in both weapon states and on the cards.
+- [x] 53. The Outrider's cape.
+- [x] 54. The Gorehorn's axe.
+- [x] 55. The Brute's loose bone below the hand removed.
+- [x] 56. The Brood Chief's antlers on his head; all horned beasts checked.
+- [x] 57. The Bramblehide's antlers and thorns, with 56.
+- [x] 58. Shooters: no third hand in the game, in both weapon states and on the cards.
 - [x] 22. Bow or blade: key R and a button; the computer uses it too.
 - [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
 
