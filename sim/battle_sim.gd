@@ -560,7 +560,43 @@ func order_units(
 	for id in own:
 		units[id].shape = _unit_shape(units[id])
 		_set_mods(units[id])
+	for b in bs:
+		s.bands[b].away = 0
+		if order == Order.HOLD:
+			_break_off(side, b, s.bands[b].goal)
 	_orders_dirty = true
+
+
+## Owner 2026-12-24: a regiment of riders in a melee that is sent off (its new place `to` is BREAK_OFF_R or more from it) breaks off: its men let
+## go of the foe and ride out through him (`away`, _rank_target, _march, _update) until no foe is near them (_still_away).
+func _break_off(side: int, b: int, to: Vector2) -> void:
+	var band: Dictionary = sides[side].bands[b]
+	if GameData.UNITS[band.key].cls != "cav":
+		return
+	var men: Array[SimUnit] = []
+	var mid := Vector2.ZERO
+	var fights := false
+	for id: int in band.ranks:
+		var u := units[id]
+		men.append(u)
+		mid += u.pos
+		fights = fights or (u.target != null and not u.target.dead and _in_contact(u, u.target))
+	if not fights or (mid / men.size()).distance_to(to) < GameData.BREAK_OFF_R:
+		return
+	band.away = _step_index + roundi(GameData.BREAK_OFF_TIME / STEP)
+	for u in men:
+		u.target = null
+		u.brawl = false
+
+
+## True while the riders of `band` still ride out of a melee: a foe is near one of them, and BREAK_OFF_TIME is not over (riders shut in fight on).
+func _still_away(side: int, band: Dictionary) -> bool:
+	if _step_index >= band.away or (band.target >= 0 and band.burst == band.target): # or they have met the regiment they are sent at
+		return false
+	for id: int in band.ranks:
+		if not units[id].dead and _enemy_cell_within(side, units[id].pos, GameData.BREAK_OFF_CLEAR):
+			return true
+	return false
 
 
 ## `own` (own ids, sorted) and every other living, unrouted man on the ground (not on a wall or a ladder) of their bands,
@@ -602,10 +638,29 @@ func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 		if own.is_empty():
 			return true
 	order_units(side, own, Order.CHARGE)
-	for id in own:
-		sides[side].bands[units[id].band].target = foe_band_key
+	var there := Vector2.ZERO
+	var men := 0
+	for u in units:
+		if not u.dead and band_key(u) == foe_band_key:
+			there += u.pos
+			men += 1
+	for b: int in _bands_of(own):
+		var band: Dictionary = sides[side].bands[b]
+		if band.target != foe_band_key:
+			band.target = foe_band_key
+			band.away = 0
+			_break_off(side, b, there / maxi(men, 1)) # from the regiment it fights to one farther off
 	_orders_dirty = true
 	return true
+
+
+## The band ids of the units `ids`, each once.
+func _bands_of(ids: Array[int]) -> Array[int]:
+	var out: Array[int] = []
+	for id in ids:
+		if not out.has(units[id].band):
+			out.append(units[id].band)
+	return out
 
 
 ## The band_key the shooter `id` on its own wall was sent at (attack); -1 for none.
@@ -1129,6 +1184,7 @@ func _new_band(side: int, key: String, rid: int, order: int, at: Vector2, facing
 		mark = -1,
 		burst = -1, # the target its cavalry charge has landed on: the riders break ranks (_brawl_target) ...
 		over = Vector2.ZERO, # ... and this moves their slots onto the foe's block (_aim)
+		away = 0, # the step until which its riders break off from a melee at most (_break_off); 0: they do not
 		near_at = -1, # _brawl_target: the step `near` was found at; near: a foe within reach of its block then
 		near = false,
 		ride = 0.0, # metres its landed charge still carries it on into the foe (GameData.RIDE_IN, _ride_in, _march)
@@ -1305,7 +1361,10 @@ func _aim() -> void:
 	var any := not _marked.is_empty()
 	for s in sides:
 		for b: int in s.bands:
-			any = any or s.bands[b].order == Order.CHARGE
+			var band: Dictionary = s.bands[b]
+			if band.away > 0 and not _still_away(s.index, band):
+				band.away = 0
+			any = any or band.order == Order.CHARGE or band.burst >= 0
 	if not any:
 		return
 	_band_men.clear()
@@ -1326,7 +1385,14 @@ func _aim() -> void:
 		for b: int in s.bands:
 			var band: Dictionary = s.bands[b]
 			var own := s.index * BAND_KEY + b
-			if band.order != Order.CHARGE or not _band_men.has(own):
+			if not _band_men.has(own):
+				continue
+			if band.order != Order.CHARGE:
+				if band.burst >= 0: # riders who met a foe on a move, or were met: they fight him as after a charge, until he is gone
+					if stand.get(band.burst, 0) == 0 or band.anchor.distance_to(sum[band.burst] / _band_men[band.burst].size()) > GameData.CAV_BURST_R:
+						band.burst = -1
+					else:
+						_lay_over(band, own, sum[band.burst] / _band_men[band.burst].size())
 				continue
 			var c: Vector2 = sum[own] / _band_men[own].size()
 			if stand.get(band.target, 0) == 0:
@@ -1362,13 +1428,18 @@ func _aim() -> void:
 			)
 			var tc: Vector2 = sum[band.target] / _band_men[band.target].size()
 			if band.burst == band.target: # its charge has landed: its block laid over the foe's (_brawl_target)
-				var mid := Vector2.ZERO
-				for id: int in _band_men[own]:
-					mid += units[id].slot
-				band.over = tc - mid / _band_men[own].size()
+				_lay_over(band, own, tc)
 			if a != tc:
 				band.goal_facing = _square_to(band.target, a.direction_to(tc), band.goal_facing)
 			_close_in(band, a, _band_men[own])
+
+
+## `over` of band `band` (band_key `own`): what moves the middle of its slots onto `at`, the middle of the foe's block.
+func _lay_over(band: Dictionary, own: int, at: Vector2) -> void:
+	var mid := Vector2.ZERO
+	for id: int in _band_men[own]:
+		mid += units[id].slot
+	band.over = at - mid / _band_men[own].size()
 
 
 ## Phase E Ruling 4, once per step per band in id order: band `b` of `side` wheels its facing towards goal_facing at
@@ -1408,8 +1479,8 @@ func _march(side: int, b: int) -> void:
 		var on: Vector2 = band.anchor + band.facing * by
 		if nav_for(side) == null or not nav_for(side).is_blocked(on):
 			band.anchor = on
-	elif walk and not band.slack and (band.goal - band.anchor).dot(fight) <= 0.0: # any order: never on through a foe it fights
-		var pace: float = band.pace if band.run else band.pace * GameData.WALK_MULT
+	elif walk and (band.away > 0 or (not band.slack and (band.goal - band.anchor).dot(fight) <= 0.0)): # any order: never on through a foe it fights
+		var pace: float = band.pace if band.run or band.away > 0 else band.pace * GameData.WALK_MULT
 		var dest: Vector2 = band.goal
 		if band.via != Vector2.INF: # round blocked ground along the nav path; at a waypoint, the next one
 			if band.anchor.distance_squared_to(band.via) < 0.0001:
@@ -1679,8 +1750,8 @@ func _update(u: SimUnit) -> void:
 		if u.rank >= 0 and not u.ranged and dist <= rch + t.radius + slack and not t.routed:
 			var mine: Dictionary = sides[u.side].bands[u.band]
 			mine.fight += t.pos - u.pos # its band halts towards the fight (_march)
-			if u.cls == "cav" and u.brawl and mine.target >= 0 and mine.burst != mine.target and band_key(t) == mine.target:
-				mine.burst = mine.target
+			if u.cls == "cav" and u.brawl and t.band >= 0 and mine.burst != band_key(t) and (band_key(t) == mine.target or (mine.target < 0 and mine.burst < 0)):
+				mine.burst = band_key(t)
 				mine.over = Vector2.ZERO # until the next _aim
 		if u.cooldown <= 0.0 and dist <= rch + t.radius + slack and not u.mage:
 			if not u.ranged or can_shoot(u, t):
@@ -1707,7 +1778,7 @@ func _update(u: SimUnit) -> void:
 			u.knock = Vector2.ZERO
 	if u.rank >= 0: # in ranks he does not walk into a foe he touches: only along him or away
 		var out := _fpush[u.id]
-		if mv.dot(out) < 0.0:
+		if mv.dot(out) < 0.0 and sides[u.side].bands[u.band].away == 0: # riders breaking off push their way out
 			mv -= out * mv.dot(out)
 		if t != null and (not u.ranged or u.brawl): # and never into the foe he fights, however his friends press (fresh every step)
 			var e := u.pos - t.pos
@@ -3528,6 +3599,8 @@ func _rank_target(u: SimUnit, b: Dictionary) -> SimUnit:
 			if t != null and u.slot.distance_squared_to(t.pos) > lim * lim:
 				t = null
 		return t
+	if b.away > 0: # breaking off: no foe holds him but one of the regiment he is sent at
+		return _band_man(b.target, u.pos, rch) if b.target >= 0 else null
 	if not GameData.SHAPES[u.shape].get("holds_ranks", false):
 		return _brawl_target(u, b)
 	var out := 0.0 # the side of the band an outer file's man may strike to: -1 file 0, 1 the last file, 0 any
@@ -3575,10 +3648,10 @@ func _brawl_target(u: SimUnit, b: Dictionary) -> SimUnit:
 	var r: float = GameData.CLASSES[u.cls].get("engage", GameData.MELEE_ENGAGE_R)
 	var wide := maxf(r, GameData.GIANT_ENGAGE_R)
 	var t := u.target
-	if b.target >= 0 and b.burst == b.target: # a cavalry charge that has landed (owner 2026-12-23): no ranks, the riders fall on the whole foe regiment
-		if t != null and not t.dead and not t.routed and band_key(t) == b.target and _in_contact(u, t):
+	if b.burst >= 0 and (b.target < 0 or b.burst == b.target): # a cavalry charge that has landed (owner 2026-12-23), or riders met on a move or standing (2026-12-24): no ranks, they fall on the whole foe regiment
+		if t != null and not t.dead and not t.routed and band_key(t) == b.burst and _in_contact(u, t):
 			return t
-		var man := _band_man(b.target, u.slot + b.over, GameData.CAV_BURST_R)
+		var man := _band_man(b.burst, u.slot + b.over, GameData.CAV_BURST_R)
 		if man != null and not man.routed:
 			return man
 	if t == null: # not fighting: is a foe near its block at all? Found once per band per step, not by every man (step cost)

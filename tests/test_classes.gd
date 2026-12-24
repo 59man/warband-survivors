@@ -24,7 +24,7 @@ extends RefCounted
 ## with those three switched off every preset gave its old number again.
 const HASHES := {
 	skirmish = 670945378,
-	last_stand = 3848743334,
+	last_stand = 3988950786, # owner notes 37 to 39, 2026-12-24 (riders who meet a foe under any order break ranks, and break off when sent away) changed it on purpose: 3848743334 -> 3988950786
 	mirror = 2536987264,
 	field = 2621383067,
 	siege = 3424374685, # playtest choice L 2026-12-23 (wall ranks at the outer parapet, stairs come out behind them) changed it on purpose: 516319403 -> 1078132213

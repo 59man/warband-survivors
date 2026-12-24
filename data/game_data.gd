@@ -2645,6 +2645,9 @@ const MELEE_ENGAGE_R := 6.0 # m: a melee man of a line or loose regiment leaves 
 const GIANT_ENGAGE_R := 9.0 # the same for a giant (radius GIANT_R or more): one body has a short front, so the far files need a longer way round it (40 Halberdiers: 15 % struck, now most)
 const GIANT_R := 1.0
 const CAV_BURST_R := 40.0 # m: once a cavalry charge has landed, its riders leave their ranks for any man of the struck regiment this near
+const BREAK_OFF_R := 12.0 # m: riders in a melee sent this far or farther let go of the foe and ride out (owner 2026-12-24)
+const BREAK_OFF_CLEAR := 4.0 # m to the nearest foe at which they are out
+const BREAK_OFF_TIME := 8.0 # s they try at most: shut in, they fight on
 const HOLD_ENGAGE := 8.0 # in formation a unit fights enemies within max(reach, this) of its slot
 const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (half a full rank)
 ## Timed effects (phase 7 Ruling 11). A unit carries its live effects, one entry per kind; applying one again refreshes its time, different kinds multiply (armour adds).
