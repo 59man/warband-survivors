@@ -134,7 +134,7 @@ func test_field_rules_page_states_the_morale_rules() -> void:
 	T.ok(page.contains("shattered") and page.contains("never comes back"), "shattered")
 	T.ok(page.contains("have fled"), "fled")
 	T.ok(page.contains("within %d m of one that breaks" % roundi(GameData.MORALE.ally_rout_r)), "rout spread radius from GameData")
-	T.ok(page.contains("BANNERS") and page.contains("amber when the band wavers") and page.contains("gold when you have it selected"), "the banners")
+	T.ok(page.contains("BANNERS") and page.contains("exclamation mark: the band\nwavers") and page.contains("A gold frame: you have it selected"), "the banners")
 	T.ok(page.contains("card has an amber frame"), "the group cards")
 	var wall := _page("FIELD RULES (continued)")
 	T.ok(wall.contains("Arrows always count as front hits"), "a wall always halves arrows")

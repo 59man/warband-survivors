@@ -38,7 +38,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   every army carries its own camp) and `meat` (no food). Camp: an army's `camp` (buildings, growth, level, `encamped`,
   `building`), `Campaign.is_horde` / `camp_of` / `encamp` / `can_build_camp` / `start_build_camp` / `can_recruit_camp` /
   `recruit_camp`, growth `CampaignData.CAMP_GROWTH` / `CAMP_LEVELS`, `camp_core` (the Den). Plunder: `raid` (an army within
-  `RAID_REACH` of a foe town: `RAID_GOLD`, `RAID_MEAT`, `RAID_INCOME_CUT`), `in_foe_land`, a beaten town is `_burn`ed to a
+  `RAID_REACH` of a foe town, the nearest one (`foe_town_near`; the map marks the land, `MapView.show_raid`, `MapScreen._raid_towns`): `RAID_GOLD`, `RAID_MEAT`, `RAID_INCOME_CUT`), `in_foe_land`, a beaten town is `_burn`ed to a
   neutral ruin (`BURN_SHARE`, `BURN_MEAT`; `_claim` for town factions), meat `state.factions[i].meat`, `meat`, `_eat`
   (`HORDE_EAT` outside foe land, `HORDE_STARVE` when short). Computer: `CampaignAI._horde_turn` (encamp, build, recruit,
   raid only seen towns, burn, go to foe land when meat is below `HORDE_MEAT_LOW`). Screens: `city_screen.gd` opens on a

@@ -1047,7 +1047,7 @@ by shared code; no rule branches on the faction key.
 building}`, `Campaign.encamp`), which grows `CAMP_GROWTH` 4 a turn while encamped and levels at `CAMP_LEVELS` [0, 20, 60].
 Its buildings (`FACTION_BUILDINGS.beasts`): `den` (core, `keep` role, levels 0/300/600 cost, 0/3/4 turns), `pens` (hires
 and promotes, 150/300/500, 2/3/4), `run` (centaurs, 150/300, 2/3), `stone_pit` (200, the rock thrower; a second level for 400
-gave nothing and was dropped on 2026-12-23), `totem` (armour 200/400, 3/4). Plunder: `RAID_REACH` 3 cells, `RAID_GOLD` 60, `RAID_MEAT` 40, `RAID_INCOME_CUT` 0.5, a
+gave nothing and was dropped on 2026-12-23), `totem` (armour 200/400, 3/4). Plunder: `RAID_REACH` 3 cells (5 since 2026-12-24), `RAID_GOLD` 60, `RAID_MEAT` 40, `RAID_INCOME_CUT` 0.5, a
 beaten town burns for `BURN_SHARE` 0.4 of its worth and `BURN_MEAT` 120 and becomes a neutral ruin; `HORDE_EAT` 2 meat
 per 100 men a turn in its own land (free in foe land), `HORDE_STARVE` 0.1 of each troop type a turn with no meat (never
 its last man), `CAMP_MEAT` 60 from a beaten camp. All first guesses (design Ruling 6): the focused shots and the
@@ -1083,7 +1083,7 @@ one scripted campaign as the Cult (small map).
 
 **Phase 8 Part 4 Task 1 (2026-12-15): converts, first-guess numbers.** `CONVERT_SHARE` 0.15 of the beaten living men,
 `CONVERT_TOWN` village 40 / town 80 / city 140, a convert becomes a `zealot` (one full regiment at a time, a remainder
-waits in the pool). "Own land" for an army is within `RAID_REACH` cells of an own standing town (open country is no
+waits in the pool). "Own land" for an army is within `LAND_REACH` (3) cells of an own standing town (open country is no
 one's), never in foe land or a besieged town. The Cult's start (`HOME.cult`): 400 gold, keep 1, pyre yard 1, penitent
 hall 1, market 1, wall 1; garrison zealot 60, slinger 40; army zealot 120, slinger 60, pyre priest 4. Its buildings:
 pyre yard 3 levels (the barracks' role, promotes), temple 2 (the sanctum's), penitent hall 1 (the range's), martyr works
@@ -1449,3 +1449,11 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - The field is a square with the town in its middle and at least 100 m of open ground on every side, growing with the square root of the troops above 1000 (owner: "more squared and larger"). 761 men: 276, 300 and 332 m a side; 2000 men at a city: 416 m. Before: 236 x 188 to 300 x 240 m with 60 m behind the town.
 - The computer attacks one side for each 120 of its infantry, at most 1, 2 or 3 by difficulty.
 - Measured: a 2000-man siege step costs 235.6 million instructions against 232 before (+1.6 %, before the larger field). Computer sieges of 761 men end after 94 to 150 s; no attacker was stuck, nobody stood inside a wall.
+
+## Bridges and raiding on the campaign map (owner notes 26 and 30, 2026-12-24)
+
+- **One stone bridge for each road crossing**, from the road on one bank to the road on the other. The deck counts as the ground, so armies, the march line and the
+  walk go over it. Which cells an army may cross did not change, so old saves load; an army on any of them is drawn on the deck.
+- **Raiding reaches 5 cells** round a foe or neutral town (was 3), and the nearest town is the one raided. The map marks this land in red round every town the person has seen
+  while a horde army of his is selected. The Cult's own land and a besieger's supply keep 3 cells under a number of their own, `LAND_REACH`.
+- The computer's Beasts use the same reach and raid only when the town that would be struck is one they have seen.

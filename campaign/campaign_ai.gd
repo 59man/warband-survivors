@@ -110,24 +110,13 @@ static func _move_or_explore(c: Campaign, id: int, a: Dictionary, target: Vector
 		c.move_army(id, cell)
 
 
-## Whether the horde army `a` raids now: it must stand in foe land of a town it has seen (Campaign.in_foe_land, which the
-## turn's sight fills in) and a raid must happen. Fog: a town the faction has never seen is no raid target.
+## Whether the horde army `a` raids now: the town a raid would strike (Campaign.foe_town_near) must be one the faction has seen, and the
+## raid must happen. Fog: a town it has never seen is no raid target.
 static func _horde_raid(c: Campaign, faction: int, a: Dictionary) -> bool:
-	if not c.in_foe_land(a.id) or _known_foe_town_near(c, faction, a.cell) < 0:
+	var city := c.foe_town_near(a.cell, faction)
+	if city < 0 or c.known_city(faction, city).is_empty():
 		return false
 	return not c.raid(a.id).is_empty()
-
-
-## The first foe town the faction knows within CampaignData.RAID_REACH cells of `cell`, -1 when none: the AI's raid
-## target, read through the fog (Campaign.known_city), never off the true map.
-static func _known_foe_town_near(c: Campaign, faction: int, cell: Vector2i) -> int:
-	for i in c.state.cities.size():
-		var ct: Dictionary = c.state.cities[i]
-		if ct.owner == faction or c.known_city(faction, i).is_empty():
-			continue
-		if Campaign._cheb(cell, ct.cell) <= CampaignData.RAID_REACH:
-			return i
-	return -1
 
 
 ## Starts one building the camp wants (its own set by need, _wanted, then its core as the camp grows). Returns whether one

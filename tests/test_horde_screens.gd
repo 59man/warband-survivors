@@ -52,6 +52,24 @@ func test_horde_plates_only_for_own_horde_army() -> void:
 	T.ok(not p.encamp_button().visible and not p.raid_button().visible, "a foe.s army shows none")
 
 
+## Owner note 30: the land one may raid is marked while a horde army is selected, round the towns the person has seen.
+func test_the_raid_land_shows_for_a_selected_horde() -> void:
+	var c := _campaign()
+	var m := MapScreen.new()
+	vp.add_child(m)
+	m.size = Vector2(1280, 800)
+	m.open(c)
+	for i in c.state.cities.size():
+		c.state.known_cities[0][i] = c.city_seen(c.state.cities[i])
+	m.select_army(_army_of(c, 0))
+	m.refresh()
+	T.ok(not m._raid_towns().is_empty(), "seen foe towns are marked")
+	T.ok(m._view._raid_root.get_child_count() > 0, "and drawn")
+	m._deselect()
+	m.refresh()
+	T.eq(m._view._raid_root.get_child_count(), 0, "nothing selected: no mark")
+
+
 func test_camp_screen_reads_the_camp() -> void:
 	var c := _campaign()
 	var id := _army_of(c, 0)

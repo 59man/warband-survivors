@@ -351,7 +351,7 @@ static func _horde_page(kind: String) -> String:
 		% [", ".join(names), UiTheme.key_name(&"map_city")]
 	)
 	t += (
-		"Gold and meat come from the land: a horde standing in foe land (within %d cells of a foe town) eats free and may Raid for %d gold and %d meat a turn, cutting that town's income by %d%%. Beating a town burns it: %d%% of its worth in gold and %d meat, and the town becomes a ruin any other faction may take and rebuild (a horde never holds one).\n"
+		"Gold and meat come from the land: a horde standing in foe land (within %d cells of a foe town) eats free and may Raid for %d gold and %d meat a turn, cutting that town's income by %d%%; the nearest town is the one raided, and the map marks this land in red round every town you know while a horde army is selected. Beating a town burns it: %d%% of its worth in gold and %d meat, and the town becomes a ruin any other faction may take and rebuild (a horde never holds one).\n"
 		% [
 			CampaignData.RAID_REACH,
 			CampaignData.RAID_GOLD,

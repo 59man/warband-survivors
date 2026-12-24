@@ -45,6 +45,9 @@ const PATH_MARK := Color("#e6c36a")
 const PATH_WIDTH := 3.0 # metres
 const PATH_MARK_SIZE := 5.0
 const REACH_COLOUR := Color(1.0, 1.0, 1.0, 0.14)
+const RAID_COLOUR := Color(0.85, 0.28, 0.08, 0.13) # the land a horde may raid
+const RAID_EDGE := Color(0.95, 0.38, 0.12, 0.85) # its border
+const RAID_EDGE_WIDTH := 0.12 # cells
 const ROAD_TEXELS := 4 # per cell of the roads texture
 const ROAD_REACH := 0.7 # cells
 const TREES_PER_CELL := 6 # of a forest
@@ -113,6 +116,8 @@ var _towns_root: Node3D
 var _armies_root: Node3D
 var _path_root: Node3D
 var _reach_root: Node3D
+var _raid_root: Node3D
+var _raid_shown := [] # the towns and the reach drawn now
 var _water_root: Node3D
 var _crossing_root: Node3D
 var _atmo_root: Node3D
@@ -540,6 +545,43 @@ func show_reach(cells: Array[Vector2i]) -> void:
 			cols.append(REACH_COLOUR)
 		idx.append_array([base, base + 1, base + 3, base + 1, base + 2, base + 3]) # cut as _build_terrain cuts the land
 	_reach_root.add_child(_flat_mesh(verts, cols, idx))
+
+
+## The land where the selected horde may raid (owner note 30): every cell within `reach` cells of a town of `towns`, washed, with one border
+## round all of it. No towns: nothing is drawn.
+func show_raid(towns: Array[Vector2i], reach: int) -> void:
+	if _raid_shown == [towns, reach]:
+		return
+	_raid_shown = [towns.duplicate(), reach]
+	_clear_node(_raid_root)
+	_raid_root = Node3D.new()
+	_raid_root.name = "Raid"
+	add_child(_raid_root)
+	var land := { }
+	for t in towns:
+		for y in range(-reach, reach + 1):
+			for x in range(-reach, reach + 1):
+				if grid.inside(t + Vector2i(x, y)):
+					land[t + Vector2i(x, y)] = true
+	if land.is_empty():
+		return
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	var quad := func(c: Vector2i, from: Vector2, to: Vector2, lift: float, colour: Color) -> void: # a piece of cell `c`, corners in shares of it
+		var base := verts.size()
+		for o: Vector2 in [from, Vector2(to.x, from.y), to, Vector2(from.x, to.y)]:
+			var p := grid.origin + (Vector2(c) + o) * CampaignData.MAP_CELL
+			verts.append(Vector3(p.x, _land_height_at(p) + lift, p.y))
+			cols.append(colour)
+		idx.append_array([base, base + 1, base + 3, base + 1, base + 2, base + 3])
+	var w := RAID_EDGE_WIDTH
+	for c: Vector2i in land:
+		quad.call(c, Vector2.ZERO, Vector2.ONE, REACH_LIFT * 0.8, RAID_COLOUR)
+		for side: Array in [[Vector2i(0, -1), Vector2(0, 0), Vector2(1, w)], [Vector2i(0, 1), Vector2(0, 1 - w), Vector2(1, 1)], [Vector2i(-1, 0), Vector2(0, 0), Vector2(w, 1)], [Vector2i(1, 0), Vector2(1 - w, 0), Vector2(1, 1)]]:
+			if not land.has(c + side[0]):
+				quad.call(c, side[1], side[2], REACH_LIFT * 1.5, RAID_EDGE)
+	_raid_root.add_child(_flat_mesh(verts, cols, idx))
 
 
 ## What stands under `screen_pos`: {cell: Vector2i, army: int (-1), city: int (-1)}. The ray of the viewport's current
@@ -1843,7 +1885,7 @@ func _get_noise() -> ImageTexture:
 
 func _clear() -> void:
 	for n: Node in [
-		terrain, trees, _towns_root, _armies_root, _camps_root, _path_root, _reach_root, _water_root, _crossing_root, _atmo_root, _weather_root,
+		terrain, trees, _towns_root, _armies_root, _camps_root, _path_root, _reach_root, _raid_root, _water_root, _crossing_root, _atmo_root, _weather_root,
 	]:
 		if n != null and is_instance_valid(n):
 			remove_child(n)
@@ -1861,6 +1903,8 @@ func _clear() -> void:
 	_camp_mats.clear()
 	_path_root = null
 	_reach_root = null
+	_raid_root = null
+	_raid_shown = []
 	_water_root = null
 	_crossing_root = null
 	_atmo_root = null

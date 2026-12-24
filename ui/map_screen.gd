@@ -1715,6 +1715,20 @@ func _clear_plan() -> void:
 			reach = _reach_cells(a)
 	_view.show_path(cells, ends)
 	_view.show_reach(reach)
+	_view.show_raid(_raid_towns(), CampaignData.RAID_REACH)
+
+
+## The cells of the towns the selected army may raid round: a horde's, the viewer's own army, towns he has seen.
+func _raid_towns() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var i := c.army_index(selected) if c != null and selected >= 0 else -1
+	if i < 0 or not c.is_horde(c.state.armies[i].faction) or c.state.armies[i].faction != viewer():
+		return out
+	for k in c.state.cities.size():
+		var seen := c.known_city(viewer(), k)
+		if not seen.is_empty() and seen.owner != viewer() and not seen.get("ruin", false):
+			out.append(c.state.cities[k].cell)
+	return out
 
 
 func _toggle_range() -> void:

@@ -19,6 +19,7 @@ func _initialize() -> void:
 	var town_n := -1
 	var factions_n := 0
 	var bridge_n := -1
+	var raid := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -36,6 +37,8 @@ func _initialize() -> void:
 			camps = true
 		elif a.begins_with("--bridge="): # close on bridge N, a march line over it
 			bridge_n = int(a.get_slice("=", 1))
+		elif a == "--raid": # the land a horde may raid, round the first six towns
+			raid = true
 		elif a == "--weather": # the regions cycle rain, fog, storm, clear
 			weather = true
 	await process_frame
@@ -107,6 +110,11 @@ func _initialize() -> void:
 		mid = grid.centre(camp.state.cities[town_n].cell)
 		span = 12.0 * CampaignData.MAP_CELL
 	print("BRIDGES ", view.bridges.size())
+	if raid:
+		var cells: Array[Vector2i] = []
+		for i in 6:
+			cells.append(camp.state.cities[i].cell)
+		view.show_raid(cells, CampaignData.RAID_REACH)
 	if bridge_n >= 0:
 		var b: Dictionary = view.bridges[bridge_n % view.bridges.size()]
 		mid = (b.from + b.to) * 0.5

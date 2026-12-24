@@ -898,25 +898,25 @@ func start_build_camp(army: int, key: String) -> bool:
 # ---- raiding and burning (phase 8 Part 3 Task 2, the Beasts' plunder) ----
 
 
-## The first town of another faction within CampaignData.RAID_REACH cells (Chebyshev) of `cell`, -1 when none: a horde's
-## foe land, where it may raid and eats free. A ruin (nobody's town) counts too; a town of the mover's own faction never
-## does. Phase 8 Part 3 Task 2.
-func foe_town_near(cell: Vector2i, faction: int) -> int:
+## The nearest town of another faction within `reach` cells (Chebyshev) of `cell`, -1 when none: a horde's foe land, where it raids that
+## town and eats free. A ruin has nothing left to raid or eat.
+func foe_town_near(cell: Vector2i, faction: int, reach := CampaignData.RAID_REACH) -> int:
+	var best := -1
 	for i in state.cities.size():
 		var ct: Dictionary = state.cities[i]
-		if ct.owner == faction or ct.get("ruin", false):
-			continue # a ruin has nothing left to raid or eat
-		if _cheb(cell, ct.cell) <= CampaignData.RAID_REACH:
-			return i
-	return -1
+		if ct.owner == faction or ct.get("ruin", false) or _cheb(cell, ct.cell) > reach:
+			continue
+		if best < 0 or (cell - ct.cell).length_squared() < (cell - state.cities[best].cell).length_squared():
+			best = i
+	return best
 
 
-## The first standing town of `faction` within CampaignData.RAID_REACH cells (Chebyshev) of `cell`, -1 when none: the
+## The first standing town of `faction` within CampaignData.LAND_REACH cells (Chebyshev) of `cell`, -1 when none: the
 ## faction's own land (Campaign.place_converts). Phase 8 Part 4 Task 1.
 func own_town_near(cell: Vector2i, faction: int) -> int:
 	for i in state.cities.size():
 		var ct: Dictionary = state.cities[i]
-		if ct.owner == faction and not ct.get("ruin", false) and _cheb(cell, ct.cell) <= CampaignData.RAID_REACH:
+		if ct.owner == faction and not ct.get("ruin", false) and _cheb(cell, ct.cell) <= CampaignData.LAND_REACH:
 			return i
 	return -1
 
@@ -3162,7 +3162,7 @@ static func convert_worth(lost: Dictionary) -> int:
 
 ## Places up to `n` of the faction's converts as free full regiments of its `convert_unit` (one regiment of
 ## Regiments.size_of at a time; a remainder stays in the pool) in `where`: {army = id} or {city = i}. Refused (0) for an
-## army in foe land (in_foe_land) or one with no room (CampaignData.ARMY_LIMIT regiments), a town under siege or not the
+## army within LAND_REACH of a foe town or one with no room (CampaignData.ARMY_LIMIT regiments), a town under siege or not the
 ## faction's own, and a faction whose economy does not convert. Returns the men placed (phase 8 Part 4 Task 1).
 func place_converts(where: Dictionary, n: int) -> int:
 	var regs: Array
@@ -3170,7 +3170,7 @@ func place_converts(where: Dictionary, n: int) -> int:
 	var room := 1 << 30
 	if where.has("army"):
 		var i := army_index(int(where.army))
-		if i < 0 or in_foe_land(int(where.army)) or besieged_city(int(where.army)) >= 0:
+		if i < 0 or foe_town_near(state.armies[i].cell, state.armies[i].faction, CampaignData.LAND_REACH) >= 0 or besieged_city(int(where.army)) >= 0:
 			return 0
 		faction = state.armies[i].faction
 		if own_town_near(state.armies[i].cell, faction) < 0:

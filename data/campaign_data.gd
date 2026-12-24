@@ -48,7 +48,8 @@ const CAMP_LEVELS := [0, 20, 60]
 ## outside foe land costs HORDE_EAT meat per 100 men a turn, and a faction that cannot pay loses HORDE_STARVE of each
 ## hungry army's men a turn (one man a regiment stays, so no starve tick wipes it: Review Focus 2). A beaten camp gives
 ## CAMP_MEAT (Campaign._camp_loot). First guesses (design Ruling 6): Task 4 tunes them with scripted campaigns.
-const RAID_REACH := 3 # cells (Chebyshev) from a foe town: a horde's foe land, where it raids and eats free
+const RAID_REACH := 5 # cells (Chebyshev) from a foe town: a horde's foe land, where it raids and eats free (owner note 30: was 3)
+const LAND_REACH := 3 # cells (Chebyshev) from a town: its own faction's land, where converts join an army and a besieger is supplied
 const RAID_GOLD := 60
 const RAID_MEAT := 40
 const RAID_INCOME_CUT := 0.5 # share of a raided town's income lost that turn
@@ -915,7 +916,7 @@ const AI := {
 	## A besieger lifts the siege (and marches home, or storms if held ground blocks the retreat) once the siege has run
 	## this many rounds: no war stalls (phase D Task 8).
 	siege_max_turns = 4,
-	## ... or this many while the besieger is supplied (an own town within RAID_REACH, or a horde with its camp): the city's
+	## ... or this many while the besieger is supplied (an own town within LAND_REACH, or a horde with its camp): the city's
 	## food runs out (FOOD: village 4, town 6, city 8 rounds) before the siege is given up (PLAY-12).
 	siege_max_turns_supplied = 7,
 	## Heroes and camps (phase D Part 2 Task 5). camp_worth: what each kind of loot a seen camp is known to guard is

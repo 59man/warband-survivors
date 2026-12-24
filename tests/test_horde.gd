@@ -440,3 +440,21 @@ func test_a_burnt_town_is_told() -> void:
 	c._burn(_foe_town(c, beast), beast)
 	var news := c.take_news(beast)
 	T.ok(str(news).contains("is burnt") and str(news).contains("%d meat" % CampaignData.BURN_MEAT), "what burning gave: %s" % [news])
+
+
+## Owner note 30: raiding reaches 5 cells, so the areas of two towns overlap: the nearest town is the one raided. The Cult's own land and a
+## besieger's supply keep their own, shorter reach.
+func test_the_nearest_town_is_raided() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var foes: Array[int] = []
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner != beast and not c.state.cities[i].get("ruin", false):
+			foes.append(i)
+	var first: Dictionary = c.state.cities[foes[0]]
+	var second: Dictionary = c.state.cities[foes[1]]
+	second.cell = first.cell + Vector2i(6, 0)
+	T.eq(c.foe_town_near(first.cell + Vector2i(4, 0), beast), foes[1], "4 cells from the first, 2 from the second")
+	T.eq(c.foe_town_near(first.cell + Vector2i(2, 0), beast), foes[0], "and the other way round")
+	T.eq(CampaignData.RAID_REACH, 5, "the raiding reach")
+	T.eq(CampaignData.LAND_REACH, 3, "own land keeps its reach")
