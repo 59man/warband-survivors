@@ -1491,3 +1491,12 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - The ram is there so the siege can be assaulted in the turn the army arrives; the last step says that without one you wait for ladders.
 - **Only "offered" is remembered** (`game/tutorial_offered`). A finished lesson needs no mark: nothing reads it.
 - The way in is a small oak button "Lessons" in the top right corner, not a new street sign: the menu pictures were being redrawn at the same time.
+
+## Weapons that lead, bow or blade, morale signs (owner notes 17 to 19, 22, 23 and 33, 2026-12-24)
+
+- **A long weapon leads its arms**, not the other way round: the clip moves the weapon, the arms follow. An arm that swings stiff from the shoulder pulls the second hand off the shaft.
+- **Flail:** the ball comes a quarter of the blow behind the hand, on its chain.
+- **Bow or blade is a player's order** and stays until he gives the other one. With blades a shooter counts as melee in everything, `melee_dmg` every `BLADE_TIME` 1.0 s, about half a Recruit's blows for an Archer.
+- **The computer** draws blades when a regiment has no shot left or half its men fight hand to hand (`BLADES_CLOSE` 0.5), and takes the bows again with no foe within `BLADES_FAR` 20 m.
+- **Wavering and routing have a shape of their own**, not only a colour: an exclamation mark, a torn white flag that flashes, cracks for the Dead, who crumble.
+- **One click on the Captain's portrait selects him**, Shift adds him, a second click brings the camera to him.
