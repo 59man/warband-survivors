@@ -45,6 +45,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [ ] 62. Ctrl + A selects all regiments, more keys and icon buttons for each kind of troop.
 - [ ] 63. One click on the Captain's portrait selects him and brings the camera (17 did it with the second click).
 - [ ] 64. A button Clear beside Random in the quick battle's army builder, for each side.
+- [ ] 65. The charge's bonus damage; asked what he means (show it on the cards, make it stronger, or show it when it lands).
 
 ## Part 3: the campaign
 
