@@ -46,8 +46,9 @@ func _initialize() -> void:
 			full = true
 	var camp := Campaign.create(1)
 	var ct: Dictionary = camp.state.cities[idx]
+	var owner: int = ct.owner # a camp has none of its own
 	if opt.kind != "":
-		camp.state.factions[ct.owner].kind = opt.kind
+		camp.state.factions[ct.owner].key = opt.kind
 		ct.buildings = { }
 	if opt.kind == "beasts":
 		camp.state.armies[0].faction = ct.owner
@@ -66,7 +67,7 @@ func _initialize() -> void:
 		ct.buildings[opt.work] = ct.buildings.get(opt.work, 1) - 1
 		ct.building = { key = opt.work, turns_left = 2 }
 	if gold >= 0:
-		camp.state.factions[ct.owner].gold = gold
+		camp.state.factions[owner].gold = gold
 	if full:
 		ct.buildings.barracks = 2
 		ct.buildings.range = 1
