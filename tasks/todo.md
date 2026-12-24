@@ -13,7 +13,8 @@ Commands, files and rules: `CLAUDE.md`. Where each document is: `docs/README.md`
   balance), one full self-check, the merge to `main`, one push. `CLAUDE.md` still names `buildings.py` (deleted) and `menu.py -- street` (now `-- <humans|dead|beasts|cult>`): correct it with the merge.
 - **Then the siege balance (12c, F, 27, O):** `GATE_HP_SCALE` is 2.75; both main targets are met without ladders. Still to measure in the frozen worktree `.claude/worktrees/measure`: assault with 4 ladders, 1 ram,
   2 Mangonels (`tests/siege_balance.gd -- --gate-scale=2.75`). After that the stored hashes in `tests/test_classes.gd` and `tests/test_morale.gd`, and the calculated sieges. Remove that worktree at the end.
-- **Not run since notes 35 to 39:** the full self-check. The code map does not yet describe notes 17, 22, 23 and the weapons that lead their arms; decisions lack 25, F, 27, O, 22, 23, 18/19.
+- **Not run since notes 35 to 39:** the full self-check. The code map and decisions are complete up to note 33 (`adf9968` on `town-screen`); 25, F, 27 and O come with the `siege` agent.
+- **New from him, not begun:** 61 (skill `map-check`, roads several tiles wide), 62 (Ctrl + A and keys for each kind), 63 (one click on the portrait brings the camera). In the plan; 62 and 63 after `tutorial` and `endings` are merged, they touch the same files.
 
 ## Small things still open
 
