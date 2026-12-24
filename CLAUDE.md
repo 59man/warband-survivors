@@ -116,6 +116,11 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
 
 ## Rules
 
+- **Notes the owner sends in chat while work runs are queued, never built on arrival** (owner, 2026-12-23, again 2026-12-24 after it was
+  broken). Every time, also for a tiny fix, a "change X", a "check X", and while an approval to build all notes is open: (1) write it as
+  the next numbered entry in `docs/notes.md` on `main`, with a one-line look-up; (2) add it to the plan of the current work in the part it
+  belongs to; (3) commit both; (4) answer in one line, "noted as N"; (5) go on with the task that was running, in the plan's order.
+  Build it earlier only if he says "now" or "first", or if it corrects the very thing being built at that moment.
 - The view is 3D with the camera above the battlefield (decided 2026-11-13, built in phase 0). The simulation stays
   on a flat 2D plane with `Vector2` positions and no drawing code; the view turns it into 3D.
 - More troop types and hero types will be added (decided 2026-11-13). Keep units data-driven: a new type should
