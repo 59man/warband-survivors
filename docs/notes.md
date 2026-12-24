@@ -205,3 +205,7 @@ Added 2026-12-24 ("do every note, in order"):
   paved roads end in the grass and reach hardly any door; there is a town wall only at the back; the windmill's sail reaches over the barn's roof; torches burn by day. No script checks a whole town, only single models
   (`tools/blender/check_parts.py`). Recommendation: check the scene itself before drawing it (nothing floats, no building inside another, every door free and on a road, roads lead somewhere), then view every building
   enlarged and from above; do it for all four towns, and use the same check for the main menus and end scenes (20, 31, 32).
+
+- [ ] **60. Check every asset made in Blender again, with the new skills and the MCP server** (owner, 2026-12-24). Looked up: made in Blender are the troops, heroes and mages with their variants (`units.py`), the city kit
+  with walls, towers and engines (`city.py`), the building pictures (`buildings.py`), the four towns (`town_*.py`), the townsfolk (`folk.py`) and the main menu (`menu.py`). Recommendation: every asset through the checks of
+  the skill pack and our own list of mistakes, each one viewed enlarged from all sides, faults corrected in the scripts, and one table for the owner with what was found and changed.
