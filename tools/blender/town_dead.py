@@ -116,8 +116,8 @@ def spire(w, h, spikes=True):
     mesh(v, [(j * n + i, j * n + (i + 1) % n, j * n + n + (i + 1) % n, j * n + n + i) for j in range(5) for i in range(n)] + [tuple(range(5 * n, 6 * n))], ASHLAR, smooth=False)
     for i in range(4):
         z = 4 + i * (h - 5) / 3
-        q = r * (1 - .18 * z / h)
-        box(((-.3 if i % 2 else .35) * r, -q * .93, z), (.34, .14, 1.3), WINDOW if i % 3 != 1 else DARK, bev=0)
+        q = r * (1 - .18 * (z - 2.4) / (h - 2.4))  # half the tower's width there; its front side is .38 q to the left and right, .92 q before the middle
+        box(((-.17 if i % 2 else .17) * r, -q * .92, z), (min(.34, .2 * r), .14, 1.3), WINDOW if i % 3 != 1 else DARK, bev=0)
     if spikes:
         for i in range(n):
             a = 2 * pi * i / n
