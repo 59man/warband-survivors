@@ -203,16 +203,18 @@ static func _hold_at(sim: BattleSim, side: int, ids: Array[int], point: Vector2)
 	sim.order_units(side, ids, BattleSim.Order.HOLD, point)
 
 
-## A regiment of shooters on a wall with no attacker before it goes along the wall-top to the side with the fewest shooters for each
-## attacker there: one regiment at a time, each at most every AI_WALL_SHIFT seconds.
+## Shooters on a wall with no attacker before it go along the wall-top to the side with the fewest shooters for each attacker
+## there: one regiment's men on quiet walls at a time (a regiment may stand on two sides), each at most every AI_WALL_SHIFT seconds.
 static func _shift_walls(sim: BattleSim, side: int) -> void:
 	var foes := _before_walls(sim)
 	var men := PackedInt32Array([0, 0, 0, 0])
 	var up: Array[int] = []
 	for u in sim.units:
 		if u.side == side and not u.dead and u.on_wall and u.ranged and u.band >= 0:
-			men[CityLayouts.side_at(sim.inner, u.slot)] += 1
-			up.append(u.id)
+			var at := CityLayouts.side_at(sim.inner, u.slot)
+			men[at] += 1
+			if foes[at] == 0:
+				up.append(u.id)
 	var to := -1
 	for s in 4:
 		if foes[s] >= GameData.AI_WALL_FOES and (to < 0 or foes[s] * (men[to] + 1) > foes[to] * (men[s] + 1)):
@@ -222,8 +224,7 @@ static func _shift_walls(sim: BattleSim, side: int) -> void:
 	var moved: Dictionary = sim.sides[side].plan.get_or_add("moved", { })
 	var bands := _by_band(sim, up)
 	for b: int in bands:
-		var from := CityLayouts.side_at(sim.inner, sim.units[bands[b][0]].slot)
-		if from == to or foes[from] > 0 or sim.time < moved.get(b, -INF) + GameData.AI_WALL_SHIFT:
+		if sim.time < moved.get(b, -INF) + GameData.AI_WALL_SHIFT:
 			continue
 		moved[b] = sim.time
 		var mid := _before(sim, to, 0.0) - CityLayouts.OUT[to] * CityLayouts.WALL_T * 0.5

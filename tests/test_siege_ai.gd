@@ -364,3 +364,65 @@ func test_short_reach_ranged_stays_outside_the_wall() -> void:
 	var s := siege({ spearman = 10, archer = 10 }, { spearman = 10 }, 1, Vector2(-75, 0), 1.0e9)
 	var out := s.gate_outside(0.0)
 	T.ok(out.distance_to(s.keep.pos) >= s.gate_inside(0.0).distance_to(s.keep.pos), "a zero-reach post is no deeper than the gate")
+
+
+## A computer-played siege with `st.fronts` of a town of `size`: side 0 attacks at `level`, side 1 holds it behind a wall.
+func fronts_siege(size: String, level: String) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 5
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = "", units = { spearman = 480, archer = 60 }, ai_level = CampaignData.AI_LEVELS[level] },
+		{ faction = "dead", controller = "ai", hero = "", units = { spearman = 120, archer = 80 } },
+	]
+	st.arena = BattleSetup.arena_for(st.total_units())
+	st.add_city(CityLayouts.BY_SIZE[size], 1, 1, 3000.0)
+	st.fronts = true
+	return BattleSim.new(st)
+
+
+## Per side of the town: the men of side `side` on the ground outside the walls (inside them too with `inside`).
+func per_side(s: BattleSim, side: int, cls: String, inside := false) -> PackedInt32Array:
+	var out := PackedInt32Array([0, 0, 0, 0])
+	for u in living(s, side, cls):
+		if not u.on_wall and (inside or not s.inner.has_point(u.pos)):
+			out[CityLayouts.side_at(s.inner, u.pos)] += 1
+	return out
+
+
+## Owner note 12 (12c): the computer attacks one side for each AI_FRONT_MEN infantry, at most its level's siege_fronts,
+## the main front the strongest; each front goes for its own gate.
+func test_the_computer_attacks_several_sides() -> void:
+	for c: Array in [["easy", 1], ["normal", 2], ["hard", 3]]:
+		var s := fronts_siege("city", c[0])
+		var men := per_side(s, 0, "inf")
+		var fronts := Array(men).filter(func(n: int) -> bool: return n > 0)
+		T.eq(fronts.size(), c[1], "%s: fronts %s" % [c[0], men])
+		var main := CityLayouts.side_at(s.inner, s.gates[0].pos)
+		T.eq(men[main], Array(men).max(), "%s: the main front is the strongest %s" % [c[0], men])
+	var s := fronts_siege("city", "hard")
+	for g in s.gates:
+		g.hp = 1.0e9
+		g.max_hp = 1.0e9
+	run(s, 1800) # 60 s: the march round and to the gates
+	for k in s.gates.size():
+		var at := 0
+		for u in living(s, 0, "inf"):
+			at += 1 if u.pos.distance_to(s.gate_outside(0.0, k)) < 8.0 else 0
+		T.ok(at >= 10, "gate %d is attacked (%d men before it)" % [k, at])
+
+
+## The garrison shares its ground regiments among the gates that are attacked, and shooters leave a quiet wall for an attacked one.
+func test_the_computer_defends_several_sides() -> void:
+	for level: String in ["normal", "easy"]:
+		var s := fronts_siege("town", level)
+		for g in s.gates:
+			g.hp = 1.0e9
+			g.max_hp = 1.0e9
+		run(s, 1800)
+		if level == "normal": # both gates attacked: both held
+			var inside := per_side(s, 1, "inf", true)
+			for g in s.gates:
+				var side := CityLayouts.side_at(s.inner, g.pos)
+				T.ok(inside[side] >= 30, "the gate on side %d is held %s" % [side, inside])
+		else: # one side attacked: the shooters of the quiet gate's wall go there
+			T.ok(not s.sides[1].plan.get("moved", { }).is_empty(), "shooters left the quiet wall")
