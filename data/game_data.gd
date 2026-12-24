@@ -609,7 +609,7 @@ const UNITS := {
 	"shooter": {
 		blow = "club",
 		name = "Hexer",
-		missile = "bolt",
+		missile = "hex",
 		icon = "ribbow_hex",
 		faction = "dead",
 		cls = "rng",
@@ -1910,10 +1910,12 @@ const RANGED_REACH := 5.0
 
 ## What a shot looks like in flight (phase 10 Part 1, view/missiles.gd, one MultiMeshInstance3D per kind): clip = the ANIM clip its shooter plays (the shooter's `attack_clip`; none = the man's own), speed in m/s, arc = lift
 ## as a share of the shot's length up to arc_max metres, length and radius of the model in metres, colour, stick = seconds a landed
-## one stays in the ground (0 = vanishes), scatter = metres round the target a landing spreads (view only, the sim has no misses).
+## one stays in the ground (0 = vanishes), scatter = metres round the target a landing spreads (view only, the sim has no misses),
+## glow = it shines by itself, rise = metres above SHOT_HEIGHT it starts (a staff's head).
 const MISSILES := {
 	arrow = { loose = "bow", lands = "arrow_hit", clip = "shoot", speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.2, radius = 0.022, colour = Color("#8a6a42"), vanes = Color("#efe9da"), stick = 6.0, scatter = 1.2 },
 	bolt = { loose = "crossbow", lands = "arrow_hit", clip = "crossbow", speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.75, radius = 0.028, colour = Color("#7a5c3a"), vanes = Color("#c9b98f"), stick = 6.0, scatter = 0.8 },
+	hex = { loose = "hex", lands = "hex_hit", clip = "hex", speed = 55.0, arc = 0.05, arc_max = 3.0, length = 0.36, radius = 0.18, colour = Color("#a8e63a"), glow = true, rise = 1.3, stick = 0.0, scatter = 0.0 }, # the Hexer's, from the head of the staff
 	javelin = { loose = "throw", lands = "arrow_hit", clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.8, radius = 0.03, colour = Color("#a5824f"), stick = 8.0, scatter = 1.0 },
 	sling_stone = { loose = "throw", lands = "shield", clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
 	stone = { loose = "catapult", lands = "boulder", speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
@@ -2079,6 +2081,15 @@ const ANIM := {
 			arm_r = [[0.0, -40, 10, 0.1], [0.2, -150, 25, 0.25], [0.45, -120, 20, 0.1], [0.75, 35, -30, -0.1]], arm_l = [[0.0, 40], [0.2, -30], [0.75, 35, 0, 0.1]],
 			body = [[0.0, 2, 10, 6], [0.2, 6, 36, 24, -0.08], [0.45, 4, 24, 16, -0.05], [0.75, -4, -26, -10]],
 			leg_l = [[0.2, 28, 0, 0, 24], [0.75, 6, 0, 0, 20]], leg_r = [[0.2, -24, 0, 0, 12], [0.75, -6, 0, 0, 14]],
+		},
+	},
+	hex = { # starts as the hex leaves the staff's head: the staff thrust at the foe, drawn back, raised and gathered for the next
+		id = 51, rig = "man", length = 1.2, loop = false, swings = {},
+		keys = {
+			arm_r = [[0.0, 24, -6, 0.2], [0.12, 30, -8, 0.24], [0.45, -14, 8, -0.08], [0.75, -8, 4, 0.0]],
+			arm_l = [[0.0, 60, -20, 0.1], [0.12, 66, -24, 0.12], [0.45, 8, 10, -0.05], [0.75, 24, 0, 0.0]],
+			body = [[0.0, 0, 12, 8], [0.12, 0, 16, 12, -0.03], [0.45, -2, -12, -6], [0.75, 0, -4, 0]],
+			leg_l = [[0.12, 14, 0, 0, 14], [0.5]], leg_r = [[0.12, -10, 0, 0, 6], [0.5]],
 		},
 	},
 	cast = { # gathered low, then flung up and held
@@ -3635,7 +3646,7 @@ static func blow_of(key: String) -> String:
 
 
 ## The ANIM clip a troop plays when it hits (a name without its rig: `clip_for` completes it): its block's `attack_clip`, else
-## its missile's `clip` (arrow: shoot; bolt: crossbow; javelin, sling stone: throw), cast for a mage, thrust for a troop that braces
+## its missile's `clip` (arrow: shoot; bolt: crossbow; hex: hex; javelin, sling stone: throw), cast for a mage, thrust for a troop that braces
 ## (spear and halberd men), else strike. "" for a rig with no blow of its own (an engine without `attack_clip`).
 static func attack_clip_of(key: String) -> String:
 	var d: Dictionary = UNITS[key]

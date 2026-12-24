@@ -276,6 +276,8 @@ func _kind(kind: String) -> Kind:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = k.spec.colour
 	mat.roughness = 0.9
+	if k.spec.get("glow", false): # a hex shines, by night too
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mesh.surface_set_material(0, mat)
 	k.mm = MultiMesh.new()
 	k.mm.transform_format = MultiMesh.TRANSFORM_3D

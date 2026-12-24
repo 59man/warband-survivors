@@ -105,7 +105,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   `tests/render_clip_strip.gd`; all clips moving, on a page for the editor: `tools/anim_page.sh`. A clip adds to the pose the model
   is built in: mounts are modelled standing, men and giants with the left foot 8 degrees forward, which their gaits take out
   again. What a horse wears on its head is built inside `neck(m)`. Loose parts of a model: `tools/blender/check_parts.py`. `GameData.rig_of` (man, rider, beast, giant, engine, none; a block's `rig`), `attack_clip_of` (a block's
-  `attack_clip`, else from its missile (`shoot`, `crossbow`, `throw`), spell or `brace`), `GAITS`, `clip_for`; `UnitRenderer.clip_of(slot)`. Units always
+  `attack_clip`, else from its missile (`shoot`, `crossbow`, `throw`, `hex`), spell or `brace`), `GAITS`, `clip_for`; `UnitRenderer.clip_of(slot)`. Units always
   draw by MultiMesh (`Settings.multimesh_units`, not saved, no Options row): the node path has no clips.
 - Side arms (2026-12-23): a unit block with `side_arm = true` has a model with two sets of arms, `Model.gear("far")` (bow, UV.y .25)
   and `gear("near")` (short sword or axe, UV.y .4; `side_arm()` in `units.py`). `UnitRenderer._arm` plays the clip `switch` when the

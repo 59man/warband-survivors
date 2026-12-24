@@ -1295,7 +1295,7 @@ func _show_shot(from: SimUnit, to: SimUnit) -> bool:
 	if kind.is_empty() or from.pos.distance_to(to.pos) < 0.01:
 		return false
 	var flying := missiles.in_flight()
-	var a := Vector3(from.pos.x, shot_height(from), from.pos.y)
+	var a := Vector3(from.pos.x, shot_height(from) + float(GameData.MISSILES[kind].get("rise", 0.0)), from.pos.y)
 	var b := Vector3(to.pos.x, ground_height_at(to.pos) + SHOT_HEIGHT, to.pos.y)
 	missiles.launch(kind, a, b, to.id, _wall_lift(from, to, a, b))
 	if missiles.in_flight() == flying: # MAX_FLYING is reached
