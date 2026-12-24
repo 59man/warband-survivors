@@ -1464,3 +1464,9 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
   camp has the building that hires them. Before, the Beasts never got a man back; nobody had decided that. The camp has the switch "Refill: on / off" of a town. The computer's Beasts do the same.
 - **The sign:** a regiment below full carries "+N" on its card in the town, the camp and the army panel: the men it gains next turn; a grey "+0" when none, the tooltip says why. Rule and sign read one
   plan (`Campaign.refill_plan`; `refill_forecast` counts with the gold the round will find), so the number shown is the number that comes, unless the gold is spent first.
+
+## Asset check (owner note 60, 2026-12-24)
+
+- Result per asset: `docs/refs/2026-12-24_asset_check.md`. Silhouettes and designs unchanged, faults only.
+- A hit of the checker is a fault only if it shows in the game. Same-plane overlaps under about 110 cm2 between near colours stay.
+- Townsfolk: a coat longer than 0.4 of its wearer's height unit gets legs 0.07 off the middle (else 0.1) and 80 % as thick.

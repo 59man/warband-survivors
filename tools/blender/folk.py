@@ -23,7 +23,8 @@ from paint import *  # noqa: E402,F403
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets", "ui", "town", "folk")
 C = {k: mat(k, c, .9, scale=9, var=.35, bump=.3) for k, c in {
     "brown": (.16, .09, .045), "green": (.07, .10, .045), "ochre": (.30, .20, .08), "blue": (.045, .08, .20), "grey": (.16, .155, .15), "rust": (.24, .08, .035),
-    "black": (.035, .033, .036), "bone": (.50, .45, .34), "skin": (.42, .25, .17), "fur": (.15, .095, .055), "wool": (.46, .42, .35), "hog": (.13, .09, .07), "red": (.26, .03, .02), "ash": (.25, .24, .23)}.items()}
+    "black": (.035, .033, .036), "bone": (.50, .45, .34), "skin": (.42, .25, .17), "fur": (.15, .095, .055), "wool": (.46, .42, .35), "hog": (.13, .09, .07), "red": (.26, .03, .02), "ash": (.25, .24, .23), "sack": (.17, .12, .06), "wicker": (.20, .12, .045)}.items()}
+TORCH = mat("torch flame", (1, .22, .01), var=.3, emit=1.6)  # FLAME of paint.py is lamp glass: here it read as a white ball
 STEPS = 8
 
 
@@ -32,35 +33,64 @@ def limb(a, b, r, m, r2=None):
     ball(b, r2 or r, m, 10, 6)
 
 
+def skirt_cone(hip, k, length, legs, coat, w):
+    """A long coat as rings that stretch fore and aft to where the legs are: the thighs cut through a round cone."""
+    top, hem = hip.z + .1 * k, hip.z - length * k
+    rings = []
+    for f in (0, .34, .67, 1):
+        z = top + (hem - top) * f
+        xs = []
+        for h, knee, foot in legs:  # the x of each leg at this height
+            a, b = (h, knee) if z > knee.z else (knee, foot)
+            xs.append(a.x + (b.x - a.x) * min(1, max(0, (a.z - z) / (a.z - b.z))))
+        lo, hi = min(xs), max(xs)
+        base = (.15 + .10 * f) * k
+        x0, x1 = min(hip.x - base, lo - .1 * k), max(hip.x + base, hi + .1 * k)
+        if f == 1:
+            x0, x1 = x0 + .02 * sin(w), x1 + .02 * sin(w)
+        sq = lambda v: abs(v) ** .65 * (1 if v > 0 else -1)
+        rings.append([((x0 + x1) / 2 + (x1 - x0) / 2 * sq(cos(2 * pi * i / 14)), base * sq(sin(2 * pi * i / 14)), z) for i in range(14)])
+    faces = [(j * 14 + i, (j + 1) * 14 + i, (j + 1) * 14 + (i + 1) % 14, j * 14 + (i + 1) % 14) for j in range(len(rings) - 1) for i in range(14)]
+    mesh([v for ring_ in rings for v in ring_], faces, C[coat])
+
+
 def man(t, coat="brown", legs="black", skirt=0.0, hood=None, skin="skin", hold=None, k=1.0, lean=0.0, thin=1.0, horns=False):
     """A walker at `t` (0..1) of his two steps, looking to +x."""
     w = 2 * pi * t
     hip = V((0, 0, .92 * k + .025 * cos(2 * w)))
     neck = hip + V((sin(lean) * .6, 0, .56 * cos(lean))) * k
+    walked = []
     for s in (-1, 1):
         q = w + (pi if s > 0 else 0)
         swing, bend = .46 * sin(q), .75 * max(0, cos(q)) ** 1.5
-        h = hip + V((0, s * .1, 0)) * k
+        h = hip + V((0, s * (.07 if skirt > .4 else .1), 0)) * k
+        girth = .8 if skirt > .4 else 1.0
         knee = h + V((sin(swing), 0, -cos(swing))) * .45 * k
         foot = knee + V((sin(swing - bend), 0, -cos(swing - bend))) * .45 * k
-        limb(h, knee, .085 * thin * k, C[legs], .065 * thin * k)
-        limb(knee, foot, .062 * thin * k, C[legs], .045 * thin * k)
-        box(foot + V((.05, 0, 0)) * k, (.24 * k, .1 * k, .09 * k), C["black"], (0, 0, 0), .02)
+        walked.append((h, knee, foot))
+        limb(h, knee, .085 * girth * thin * k, C[legs], .065 * girth * thin * k)
+        limb(knee, foot, .062 * girth * thin * k, C[legs], .045 * thin * k)
+        box(foot + V((.05, 0, 0)) * k, (.24 * k, .1 * k, .09 * k), C[legs if legs == "bone" else "black"], (0, 0, 0), .02)  # bare bones wear no shoes
         if s > 0 and hold == "spear":
             hand = neck + V((.26, .2, -.32)) * k
             limb(neck + V((0, .2, -.06)) * k, hand, .055 * k, C[coat], .045 * k)
             cyl((hand.x, hand.y, .1), (hand.x + .05, hand.y, 2.05), .02, WOOD, n=6)
             cyl((hand.x + .05, hand.y, 2.05), (hand.x + .055, hand.y, 2.3), .045, STEEL, .004, 6)
-        elif s > 0 and hold in ("basket", "sack", "torch"):
+        elif s < 0 and hold == "sack":
+            elbow, hand = neck + V((.2, -.24, -.2)) * k, neck + V((.06, -.21, .08)) * k
+            limb(neck + V((0, -.2, -.06)) * k, elbow, .058 * k, C[coat], .05 * k)
+            limb(elbow, hand, .048 * k, C[coat], .042 * k)
+            ball(hand, .05 * k, C[skin], 8, 6)
+            ball(neck + V((-.2, -.08, -.02)) * k, .2 * k, C["sack"], 10, 8)
+            limb(neck + V((-.14, -.14, .09)) * k, hand, .06 * k, C["sack"], .03 * k)  # its gathered neck, in the hand
+        elif s > 0 and hold in ("basket", "torch"):
             hand = neck + V((.26, .14, -.36)) * k
             limb(neck + V((0, .2, -.06)) * k, hand, .055 * k, C[coat], .045 * k)
             if hold == "basket":
-                cyl(hand + V((.04, 0, -.14)), hand + V((.04, 0, .03)), .13, PAPER, .19, 12)
-            elif hold == "sack":
-                ball(neck + V((-.2, .06, .02)), .22, C["wool"], 10, 8)
+                cyl(hand + V((.04, 0, -.14)), hand + V((.04, 0, .03)), .13, C["wicker"], .19, 12)
             else:
                 cyl(hand, hand + V((.05, 0, .5)), .025, WOOD, n=6)
-                ball(hand + V((.05, 0, .58)), .09, FLAME, 8, 6)
+                cyl(hand + V((.05, 0, .48)), hand + V((.02, 0, .74)), .07, TORCH, .004, 8)
         else:
             a = .5 * sin(q + pi)
             sh = neck + V((0, s * .2, -.06)) * k
@@ -70,9 +100,10 @@ def man(t, coat="brown", legs="black", skirt=0.0, hood=None, skin="skin", hold=N
             limb(el, hand, .045 * thin * k, C[skin if thin < 1 else coat], .04 * thin * k)
     cyl(hip + V((0, 0, -.1)) * k, neck, .155 * thin * k, C[coat], .19 * thin * k, 12)
     if skirt:
-        cyl((hip.x + .02 * sin(w), 0, hip.z - skirt * k), hip + V((0, 0, .1)) * k, .25 * k, C[coat], .15 * k, 12)
-    cyl(hip + V((0, 0, .02)) * k, hip + V((0, 0, .08)) * k, .172 * thin * k, C["black"], n=12)
+        skirt_cone(hip, k, skirt, walked, coat, w)
+    cyl(hip + V((0, 0, .02)) * k, hip + V((0, 0, .08)) * k, (.19 if skirt else .172) * thin * k, C["black"], n=14)  # the belt lies on the coat
     head = neck + V((.05 + sin(lean) * .1, 0, .17)) * k
+    limb(neck + V((0, 0, -.03)) * k, head, .05 * k * thin, C[skin])  # the neck: the head floated over the shoulders
     ball(head, .115 * k, C[skin], 12, 8)
     if hood:
         ball(head + V((-.025, 0, .02)) * k, .14 * k, C[hood], 12, 8)

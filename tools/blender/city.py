@@ -17,7 +17,7 @@ Adding a piece: write a function with the @piece decorator, add its block key to
 import argparse
 import os
 import sys
-from math import cos, pi, radians as rad, sin
+from math import atan2, cos, degrees, pi, radians as rad, sin
 
 import bmesh
 import bpy
@@ -131,8 +131,8 @@ class Kit:
             for s in (-1, 1):
                 if "x" in sides:
                     self.box((p, s * (half - mt / 2), z + mh / 2), (ml, mt, mh), col)
-                if "y" in sides:
-                    self.box((s * (half - mt / 2), p, z + mh / 2), (mt, ml, mh), col)
+                if "y" in sides:  # a hair lower: the tops of the corner merlons must not lie in one plane
+                    self.box((s * (half - mt / 2), p, z + mh / 2 - 0.01), (mt, ml, mh), col)
 
     def bounds(self):
         """((min x, y, z), (max x, y, z)) of everything built so far."""
@@ -178,7 +178,7 @@ def corner(m):
     """8 x 8 x 6: the block that joins two sides of the wall, the same walkway, a merlon on each corner."""
     m.prism_y([(-4.0, -0.5), (4.0, -0.5), (3.88, 1.2), (-3.88, 1.2)], -4, 4, "stone_dark")
     m.box((0, 0, 3.2), (7.76, 7.76, 4.0), "stone", taper=0.88)
-    m.box((0, 0, 5.22), (6.8, 6.8, 0.08), "stone_dark")
+    m.box((0, 0, 5.22), (6.76, 6.76, 0.08), "stone_dark")  # inside the merlons' faces
     for y in (-2.8, 2.8):
         for x in (-2.8, 2.8):
             m.box((x, y, 5.6), (1.2, 1.2, 0.8), "stone_light")
@@ -210,7 +210,7 @@ def door_leaf(m, c, size, pivot=None, rot=(0, 0, 0), straps=True):
 def gatehouse(m):
     """The stone around the opening: 4 m wide and 4.6 m high, two piers and a lintel, merlons on top. 8 m deep."""
     for s in (-1, 1):
-        m.box((0, s * 2.5, 2.95), (8.0, 1.0, 6.9), "stone")
+        m.box((0, s * 2.5, 2.15), (8.0, 1.0, 5.3), "stone")  # up to the lintel, no two faces in one plane
         m.box((0, s * 2.5, 0.55), (8.1, 1.1, 1.3), "stone_dark")
     m.box((0, 0, 5.6), (8.0, 6.0, 1.6), "stone")
     m.box((0, 0, 6.42), (5.2, 6.0, 0.08), "stone_dark")
@@ -348,9 +348,9 @@ def barracks(m):
     for x in (-6.0, -3.0, 0.0, 3.0, 6.0):
         for y in (-3.8, 3.8):
             m.box((x, y, 2.75), (0.3, 0.3, 3.5), "timber")
+    for x in (-4.5, 4.5):  # windows between the posts
         for y in (-3.85, 3.85):
-            if x in (-3.0, 3.0):
-                m.box((x, y, 3.2), (0.8, 0.12, 0.9), "dark")
+            m.box((x, y, 3.2), (0.8, 0.12, 0.9), "dark")
     gable(m, 6.8, 3.8, 4.5, 2.2, 0.6, "slate", x_over=0.4)
     m.box((3.0, 0, 6.7), (1.0, 1.0, 1.4), "stone_light")  # chimney
     m.box((-6.85, 0, 1.9), (0.2, 3.0, 3.2), "timber")  # double door
@@ -399,13 +399,15 @@ def range_(m):
     m.box((1.8, 0, 3.05), (4.4, 7.4, 0.2), "timber")
     gable(m, 2.2, 3.7, 3.1, 1.2, 0.3, "thatch", x_over=0.3)
     for y in (-2.2, 0.0, 2.2):  # the butts
-        m.box((-5.2, y, 0.9), (0.2, 0.2, 1.8), "timber", taper=0.9)
+        m.box((-5.17, y, 0.9), (0.2, 0.2, 1.8), "timber", taper=0.9)
         m.box((-5.0, y, 1.5), (0.6, 1.5, 1.5), "thatch", taper=0.85)
         m.box((-5.35, y, 1.5), (0.1, 0.9, 0.9), "bone")
         m.box((-5.4, y, 1.5), (0.08, 0.35, 0.35), "team")
     for y in (-2.2, 0.0, 2.2):  # arrows in the ground along the lane
         m.box((-1.0, y + 0.5, 0.3), (0.05, 0.05, 0.6), "timber_light", rot=(0, 15, 0))
     m.box((1.2, 3.8, 0.7), (0.2, 1.6, 0.14), "timber")  # bow rack
+    for y in (3.05, 4.55):  # its legs
+        m.box((1.2, y, 0.38), (0.14, 0.12, 0.76), "timber")
     for y in (3.1, 3.5, 3.9):
         m.box((1.2, y, 0.9), (0.05, 0.05, 1.5), "timber_light")
     m.box((-1.0, -2.9, 1.8), (0.14, 0.14, 3.6), "timber_light")  # banner pole and banner
@@ -417,7 +419,7 @@ def sanctum(m):
     """12 x 8 x 9: a small stone chapel. A nave with a steep slate roof, a square bell tower at the +x end with a pyramid
     cap, a pointed door and a lamp over it on the -x end, narrow dark windows, the faction banner on the tower."""
     m.box((0, 0, 0.4), (10.0, 6.4, 1.6), "stone_dark")
-    m.box((-0.8, 0, 2.6), (8.4, 6.0, 3.6), "stone")
+    m.box((-0.8, 0, 2.6), (8.36, 6.0, 3.6), "stone")
     gable(m, 4.2, 3.0, 4.4, 2.8, 0.4, "slate", x_over=0.3)
     for x in (-3.4, -1.0, 1.4):  # narrow windows
         for y in (-3.02, 3.02):
@@ -427,8 +429,8 @@ def sanctum(m):
     for y in (-1.41, 1.41):
         m.box((4.3, y, 6.3), (0.9, 0.08, 1.0), "dark")  # bell openings
     m.pyramid((4.3, 0, 7.8), (3.2, 3.2), 2.2, "slate")
-    m.box((-5.05, 0, 1.6), (0.12, 1.4, 2.4), "timber")  # door with a pointed head
-    m.box((-5.12, 0, 3.4), (0.2, 0.4, 0.4), "bone")  # the lamp
+    m.box((-5.02, 0, 1.6), (0.12, 1.4, 2.4), "timber")  # door with a pointed head
+    m.box((-5.07, 0, 3.4), (0.2, 0.4, 0.4), "bone")  # the lamp
     m.panel(5.75, [(0.5, 5.9), (-0.5, 5.9), (-0.5, 4.3), (0.0, 4.7), (0.5, 4.3)], 0.06, "team")  # banner on the tower
 
 
@@ -451,7 +453,7 @@ def workshop(m):
     m.box((4.4, 0, 1.35), (0.5, 0.6, 0.6), "iron")
     for y in (-2.6, -2.0, -1.4):  # log pile in the yard
         m.box((-4.0, y, 0.3), (3.0, 0.5, 0.5), "timber_light")
-    m.box((-4.0, -2.0, 0.75), (3.0, 0.5, 0.5), "timber")
+    m.box((-4.0, -2.0, 0.8), (3.0, 0.5, 0.5), "timber")
     for y in (-0.4, 0.4):  # a ladder leaning on the shed
         m.box((-1.4, 2.4 + y, 1.6), (0.1, 0.1, 3.4), "timber_light", rot=(0, -12, 0), pivot=(-1.4, 2.4, 0))
     m.box((-4.8, 3.0, 1.8), (0.14, 0.14, 3.6), "timber_light")  # banner pole and banner
@@ -469,12 +471,12 @@ def stable(m):
             m.box((x, y, 2.2), (0.3, 0.3, 2.4), "timber")
     for i, x in enumerate((-4.1, -1.4, 1.4, 4.1)):  # four stalls: dark openings with half doors on the front (-y) side
         m.box((x, -2.25, 1.9), (2.0, 0.12, 1.8), "dark")
-        m.box((x, -2.35, 1.3), (2.0, 0.12, 0.9), "timber_light")
+        m.box((x, -2.35, 1.3), (1.96, 0.12, 0.9), "timber_light")
     m.prism_x([(-2.9 + 0.6, 3.4), (3.5 + 0.6, 3.4), (0.6, 5.2)], -6.2, 6.2, "tile")
     m.box((-5.86, 0.6, 2.2), (0.14, 1.6, 1.6), "dark")  # loft door in the end
     m.box((-5.88, 0.6, 3.1), (0.2, 1.8, 0.2), "timber")
     m.box((0, -3.0, 0.35), (8.0, 0.5, 0.5), "timber")  # trough
-    m.box((0, -3.0, 0.15), (8.0, 0.2, 0.3), "timber_light")
+    m.box((0, -3.0, 0.15), (7.9, 0.2, 0.3), "timber_light")
     for x in (-3.5, 0.0, 3.5):  # hitching rail
         m.box((x, -3.8, 0.8), (0.18, 0.18, 1.6), "timber")
     m.box((0, -3.8, 1.4), (8.0, 0.14, 0.14), "timber")
@@ -516,7 +518,7 @@ def farm(m):
     """12 x 8 x 5: a barn with a thatch roof at the back (+x), a plot of furrows with a scarecrow in front, a haystack
     and a fence post run along the -y edge."""
     m.box((0, 0, 0.0), (12.0, 8.0, 0.16), "mud")
-    m.box((3.5, 0, 0.5), (5.0, 7.0, 1.0), "stone_dark")  # barn
+    m.box((3.48, 0, 0.5), (4.96, 7.0, 1.0), "stone_dark")  # barn
     m.box((3.5, 0, 2.0), (4.8, 6.8, 2.2), "timber_light")
     for y in (-3.2, 3.2):
         for x in (1.3, 3.5, 5.7):
@@ -623,7 +625,7 @@ def brazier(m, c, s=1.0, flame="flame"):
     x, y, z = c
     m.box((x, y, z + 0.6 * s), (0.14 * s, 0.14 * s, 1.2 * s), "iron")
     m.box((x, y, z + 1.3 * s), (0.7 * s, 0.7 * s, 0.35 * s), "iron", taper=1.5)
-    m.box((x, y, z + 1.5 * s), (0.6 * s, 0.6 * s, 0.1 * s), "ember")
+    m.box((x, y, z + 1.5 * s), (0.58 * s, 0.58 * s, 0.1 * s), "ember")
     cone(m, (x, y, z + 1.55 * s), 0.25 * s, 0.35 * s, flame, n=4)
 
 
@@ -633,6 +635,7 @@ def totem(m, c, h, r=0.45):
     body = h - 0.5
     n = max(int(body / 1.5), 2)
     seg = body / n
+    m.box((x, y, z + body / 2), (1.5 * r, 1.5 * r, body - 0.4), "timber")  # the core: the blocks hung over each other
     for i in range(n):
         m.box((x, y, z + (i + 0.5) * seg), (2 * r, 2 * r, seg * 0.94), "timber_light" if i % 2 else "timber")
         m.box((x - r, y, z + (i + 0.5) * seg), (0.08, r * 1.3, seg * 0.38), "paint" if i % 2 else "bone")
@@ -719,10 +722,10 @@ def dead_keep(m):
         for sy in (-1, 1):
             cone(m, (sx * 3.4, sy * 3.4, 13.0), 0.2, 0.85, "bone", n=4)
     for y, x in ((-2.4, -7.3), (2.4, -7.3), (-2.9, -7.35), (2.9, -7.35)):  # the crypt door's heaps of skulls
-        skull(m, (x, y, 0.3), 0.45)
+        skull(m, (x, y, 1.58), 0.45)
     for s in (-1, 1):  # corpse-light pillars
-        m.box((-7.4, s * 1.9, 0.6), (0.4, 0.4, 1.2), "stone_light")
-        m.box((-7.4, s * 1.9, 1.35), (0.3, 0.3, 0.3), "glow")
+        m.box((-7.4, s * 1.9, 2.0), (0.4, 0.4, 1.2), "stone_light")
+        m.box((-7.4, s * 1.9, 2.75), (0.3, 0.3, 0.3), "glow")
 
 
 # ---- the Cult
@@ -756,9 +759,9 @@ def cult_keep(m):
         for sy in (-1, 1):
             brazier(m, (sx * 3.4, sy * 3.4, 13.0), 0.45)
     for s in (-1, 1):
-        brazier(m, (-7.45, s * 2.2, 0), 0.9)
-        for dz in (4.4, 5.6):  # iron spikes over the door
-            cone(m, (-7.3, s * 1.0, dz), 0.1, 0.5, "iron", n=4, rot=(0, 90, 0))
+        brazier(m, (-7.45, s * 2.2, 1.4), 0.9)
+        for x, z in ((-7.28, 4.4), (-6.88, 5.6)):  # iron spikes over the door, out of the door and of the wall above
+            cone(m, (x, s * 1.0, z), 0.1, 0.5, "iron", n=4, rot=(0, -90, 0))
 
 
 # ---- the Beasts: a log palisade, watch towers, hide tents, a great long hall
@@ -803,7 +806,8 @@ def beast_tower(m):
         u = -3.0 + i * 0.6
         for s in (-1, 1):
             post(m, (s * 3.0, u, 9.4), 0.2, 0.4, "stone_light", tip=0.2)
-            post(m, (u, s * 3.0, 9.4), 0.2, 0.4, "stone_light", tip=0.2)
+            if 0 < i < 10:  # the corners have their post already
+                post(m, (u, s * 3.0, 9.4), 0.2, 0.4, "stone_light", tip=0.2)
     m.box((-2.96, 0, 3.4), (0.2, 3.0, 0.12), "iron")
     m.panel(-3.05, [(-0.7, 3.35), (0.7, 3.35), (0.7, 1.4), (0.0, 1.9), (-0.7, 1.4)], 0.06, "team")
 
@@ -814,15 +818,24 @@ def beast_house(m):
     hx, hy, top = (hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2, hi[2]
     m.box((0, 0, lo[2] + 0.3), (hx * 2, hy * 2, 0.6), "stone_dark")                           # a trodden mound
     z0 = lo[2] + 0.6
-    m.solid([_ring((0, 0), 1.0, z0, 8, hx - 0.15, hy - 0.15), _ring((0, 0), 1.0, top - 1.3, 8, 0.12, 0.1)], "hide")
-    for i in range(4):  # patches of darker hide
-        a = i * pi / 2 + 0.4
-        m.box((cos(a) * hx * 0.55, sin(a) * hy * 0.55, z0 + 1.6), (1.1, 0.9, 1.7), "hide_dark", rot=(0, 0, a * 180 / pi))
-    for a in (0.3, 1.9, 3.4, 5.0):  # crossed poles through the top
-        post(m, (cos(a) * 0.6, sin(a) * 0.5, top - 3.2), 0.1, 3.0, "timber_light", n=4, tip=0.0)
+    base_r, tip_r, height = hx - 0.15, 0.12, top - 1.3 - z0
+    turn = lambda rx, ry, z: [V((rx * cos(2 * pi * (i + 0.5) / 8), ry * sin(2 * pi * (i + 0.5) / 8), z)) for i in range(8)]
+    m.solid([turn(base_r, hy - 0.15, z0), turn(tip_r, 0.1, top - 1.3)], "hide")  # a flat side to the door at -x
+    face_x = lambda z: -cos(pi / 8) * (base_r + (tip_r - base_r) * (z - z0) / height)
+    lean = degrees(atan2(cos(pi / 8) * (base_r - tip_r), height))
+    low, high = turn(base_r, hy - 0.15, z0), turn(tip_r, 0.1, top - 1.3)
+    for face, (u0, u1, v0, v1) in ((1, (0.2, 0.7, 0.12, 0.45)), (3, (0.3, 0.85, 0.3, 0.55)), (5, (0.15, 0.65, 0.2, 0.5)), (7, (0.25, 0.75, 0.08, 0.34))):
+        # patches of darker hide, sewn flat on a side of the tent (as blocks they stood out of it)
+        l0, l1, h0, h1 = low[face - 1], low[face % 8], high[face - 1], high[face % 8]
+        out = (l1 - l0).cross(h0 - l0).normalized()
+        quad = [l0.lerp(l1, u).lerp(h0.lerp(h1, u), v) for u, v in ((u0, v0), (u1, v0 + 0.05), (u1 - 0.08, v1), (u0 + 0.05, v1 - 0.04))]
+        m.solid([[q - out * 0.02 for q in quad], [q + out * 0.04 for q in quad]], "hide_dark")
+    for a in (0.3, 1.9, 3.4, 5.0):  # crossed poles through the top: each leans out to its own side
+        m.solid([[V((cos(a) * r + dx, sin(a) * r + dy, z)) for dx, dy in ((0.07, 0), (0, 0.07), (-0.07, 0), (0, -0.07))]
+                for r, z in ((-0.12, top - 2.4), (0.55, top - 0.2))], "timber_light")
     cone(m, (0, 0, top - 1.4), 0.12, 1.4, "timber_light", n=4)
-    m.box((-hx + 0.25, 0, z0 + 1.2), (0.12, 1.5, 2.2), "dark")                                  # the flap, open
-    skull(m, (-hx - 0.0, 0, z0 + 2.5), 0.4)
+    m.box((face_x(z0 + 1.1) - 0.02, 0, z0 + 1.1), (0.12, 1.3, 2.2 / cos(rad(lean))), "dark", rot=(0, lean, 0))   # the flap, open
+    skull(m, (face_x(z0 + 2.5) - 0.1, 0, z0 + 2.5), 0.4)
 
 
 @styled("beasts", "keep", replace=True)
