@@ -1457,3 +1457,10 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **Raiding reaches 5 cells** round a foe or neutral town (was 3), and the nearest town is the one raided. The map marks this land in red round every town the person has seen
   while a horde army of his is selected. The Cult's own land and a besieger's supply keep 3 cells under a number of their own, `LAND_REACH`.
 - The computer's Beasts use the same reach and raid only when the town that would be struck is one they have seen.
+
+## Refilling in camp and the sign on the cards (owner note 28, 2026-12-24)
+
+- **A horde's regiments refill in the camp of their own encamped army** by the rule of the towns: `REFILL_SHARE` (25 %) of the full size a turn at the hire price a man, if the
+  camp has the building that hires them. Before, the Beasts never got a man back; nobody had decided that. The camp has the switch "Refill: on / off" of a town. The computer's Beasts do the same.
+- **The sign:** a regiment below full carries "+N" on its card in the town, the camp and the army panel: the men it gains next turn; a grey "+0" when none, the tooltip says why. Rule and sign read one
+  plan (`Campaign.refill_plan`; `refill_forecast` counts with the gold the round will find), so the number shown is the number that comes, unless the gold is spent first.

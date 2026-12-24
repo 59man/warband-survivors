@@ -94,6 +94,7 @@ var _priced := false
 var _title: Label # a priced card has the troop's name where the others have the bar of men
 var _boned := false
 var _tab: Label
+var _refill: Label # "+30": the men it gains next turn (set_refill)
 
 
 func _init() -> void:
@@ -333,6 +334,54 @@ func set_doing(what: String, winning: int) -> void:
 
 func morale_share() -> float:
 	return morale
+
+
+## The sign in the picture's lower right corner (owner note 28): the men this regiment gains next turn, green; a grey "+0" when it gains none, and the
+## tooltip says why. `row` is its entry of Campaign.refill_forecast; { } (a full regiment) shows no sign.
+func set_refill(row: Dictionary) -> void:
+	if _refill == null:
+		if row.is_empty():
+			return
+		_refill = Label.new()
+		_refill.name = "Refill"
+		_refill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_refill.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_refill.add_theme_font_override("font", UiTheme.font("bold"))
+		_refill.add_theme_font_size_override("font_size", 18)
+		_refill.add_theme_color_override("font_color", Color.WHITE)
+		add_child(_refill)
+	_refill.visible = not row.is_empty()
+	if row.is_empty():
+		return
+	_refill.text = "+%d" % row.men
+	var box := StyleBoxFlat.new()
+	box.bg_color = GOOD if row.men > 0 else STEADY
+	box.set_corner_radius_all(3)
+	box.content_margin_left = 3.0
+	box.content_margin_right = 3.0
+	_refill.add_theme_stylebox_override("normal", box)
+	_refill.anchor_left = 1.0 # against the card's right edge, growing to the left with the number
+	_refill.anchor_right = 1.0
+	_refill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_refill.offset_left = -4.0
+	_refill.offset_right = -4.0
+	_refill.offset_top = 9.0 if compact else 30.0
+	_refill.offset_bottom = _refill.offset_top
+	tooltip_text += "\n" + refill_words(row)
+
+
+## A refill row in words, for the tooltip.
+static func refill_words(row: Dictionary) -> String:
+	if row.men <= 0:
+		return "No new men next turn: %s." % row.why
+	var price: String = "%d gold" % row.gold if row.gold > 0 else "no gold"
+	if row.bones > 0:
+		price += " and %d bones" % row.bones
+	return "Next turn +%d men for %s, full in %d %s." % [row.men, price, row.turns, "turn" if row.turns == 1 else "turns"]
+
+
+func refill_text() -> String:
+	return _refill.text if _refill != null and _refill.visible else ""
 
 
 ## Shows the loss line "-n" (n >= 0; "-0" reads as nothing lost); a negative `n` hides it and the card is its plain size.

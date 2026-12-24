@@ -188,7 +188,9 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   a battle card's tooltip adds the spell's `short` line (`GameData.SPELLS`), what the spell has done (`Battle.spell_sums`, filled by
   `count_spell`, worded by `UnitStats.spell_done`) and each effect on the regiment (`UnitStats.effect_words`); `BattleSim.ladder_of` and
   `way_along` (where order lines run: to the ladder, over the crossing); `BattleSim._caller` (one regiment of casters calls one
-  regiment); `Minimap` has y down, as the 3D view; `Campaign.meat_due`; `no_refill` in a city's block (the refill switch);
+  regiment); `Minimap` has y down, as the 3D view; `Campaign.meat_due`; `no_refill` in a city's or a camp's block (the refill switch);
+  `Campaign.refill_plan` (what each regiment below full gains, for how much, or why not), applied by `refill` and shown by `refill_forecast` as the +N on
+  the cards (`UnitCard.set_refill`);
   `MapView._build_beyond` (dark land round the map), `PIN_FIGURE` (banners of one size), `army_in_town` / `town_foot` (the plate leaves
   the army's number free); `MapScreen.ZOOM_OUT`.
 - Trees and the Captain (2026-12-23): `view/tree.gdshader` on every tree of a battle; `BattleView.see_through(pos)` thins what stands

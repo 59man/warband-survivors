@@ -122,7 +122,7 @@ func show_army(camp: Campaign, id: int, city := -1) -> void:
 	var men: int = Regiments.men(regs)
 	var up: int = _c.army_upkeep(id)
 	_line.text = "%d / %d regiments, %d men, %d upkeep" % [n, CampaignData.ARMY_CAP, men, up]
-	_fill_cards(regs, col)
+	_fill_cards(regs, col, a.faction if a.faction == me else -1)
 	var horde: bool = a.faction == me and _c.is_horde(a.faction)
 	_hide_orders()
 	_exchange_update(a)
@@ -174,7 +174,7 @@ func show_town(camp: Campaign, city: int, viewer := -1) -> void:
 	if own:
 		var regs: Array = ct.garrison_regiments as Array
 		_line.text = "%d / %d regiments, %d men, garrison" % [regs.size(), CampaignData.ARMY_CAP, Regiments.men(regs)]
-		_fill_cards(regs, _c.faction_colour(ct.owner))
+		_fill_cards(regs, _c.faction_colour(ct.owner), v)
 	elif known.is_empty(): # never seen: neither its owner nor its garrison (fog)
 		_line.text = "Not yet seen"
 	else:
@@ -293,10 +293,14 @@ static func rough(n: int) -> int:
 	return maxi(step, roundi(n / float(step)) * step)
 
 
-func _fill_cards(regs: Array, col: Color) -> void:
+## `own` = the faction whose regiments these are when it is the one playing: its cards show what each gains next turn.
+func _fill_cards(regs: Array, col: Color, own := -1) -> void:
 	_clear(_cards)
+	var refills := _c.refill_forecast(own) if own >= 0 else { }
 	for r: Dictionary in regs:
-		_cards.add_child(_regiment_card(r.key, r.men, col))
+		var card := _regiment_card(r.key, r.men, col)
+		card.set_refill(refills.get(r.id, { }))
+		_cards.add_child(card)
 
 
 func _hide_orders() -> void:

@@ -973,52 +973,108 @@ func _own_troop(faction: int, key: String) -> bool:
 	return String(GameData.UNITS.get(key, { }).get("faction", "")) == state.factions[faction].key
 
 
-## Each regiment of `faction` below full that stands in one of its cities where its key is hired gains
-## ceil(full x REFILL_SHARE) men, capped at full, at the hire price per man while gold lasts (a bones faction also pays
-## bones a man and stays under its binding cap); none in a besieged city or one with `no_refill` (the owner's switch on the
-## hiring panel).
-## Regiment id order.
+## Phase E Task 14, Ruling 11, and owner note 28: each round a regiment below full gains a quarter of its full size where it can be hired: in an own town
+## with the building (a garrison, or an army standing there) and, for a horde, in the camp of its own encamped army. What it
+## gains and pays is refill_plan's; the regiments' signs read the same plan (refill_forecast).
 func refill(faction: int) -> void:
-	var homes: Array = []
+	var joined := 0
+	var paid := 0
+	var plan := refill_plan(faction, state.factions[faction].gold, bones(faction))
+	for id: int in plan:
+		var row: Dictionary = plan[id]
+		row.reg.men += row.men
+		joined += row.men
+		paid += row.gold
+		state.factions[faction].gold -= row.gold
+		if row.bones > 0:
+			state.factions[faction].bones = bones(faction) - row.bones
+	if joined > 0:
+		_tell(faction, "%d men join your regiments%s." % [joined, ": %d gold" % paid if paid > 0 else ""], NO_CELL, "up")
+
+
+## What refill would do with `gold` and `bone_store` in hand, for every regiment of `faction` below full: id -> { reg, men, gold, bones (what it
+## gains and pays), turns (until it is full at this pace), why ("" or the reason it gains nothing) }. The oldest regiment is served first:
+## ceil(full x REFILL_SHARE) men at the hire price a man while the gold lasts; a bones faction also pays bones and stays under its binding cap.
+func refill_plan(faction: int, gold: int, bone_store: int) -> Dictionary:
+	var rows: Array[Dictionary] = []
 	for a: Dictionary in state.armies:
-		if a.faction != faction:
-			continue
-		var city := state.city_at_cell(a.cell)
-		if city >= 0 and state.cities[city].owner == faction:
+		if a.faction == faction:
 			for reg: Dictionary in a.regiments:
-				if _own_troop(faction, reg.key): # a mixed army's foreign regiment does not refill at home
-					homes.append({ reg = reg, city = city })
+				rows.append({ reg = reg, why = _refill_in_army(a, reg.key) })
 	for city in state.cities.size():
 		if state.cities[city].owner == faction:
 			for reg: Dictionary in state.cities[city].garrison_regiments:
-				if _own_troop(faction, reg.key):
-					homes.append({ reg = reg, city = city })
-	homes.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.reg.id < y.reg.id)
-	var joined := 0
-	var paid := 0
-	for home: Dictionary in homes:
-		var reg: Dictionary = home.reg
+				rows.append({ reg = reg, why = _refill_in_town(city, reg.key) })
+	rows.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.reg.id < y.reg.id)
+	var needs_bones: bool = CampaignData.economy(faction_kind(faction)).get("bones", false)
+	var room := binding(faction) - bound(faction) if needs_bones else 1 << 30
+	var out := { }
+	for row in rows:
+		var reg: Dictionary = row.reg
 		var full := Regiments.size_of(reg.key)
-		if reg.men >= full or state.cities[home.city].get("no_refill", false) or not state.cities[home.city].siege.is_empty() or _hires(home.city, reg.key) != "":
+		if reg.men >= full:
 			continue
-		var want := mini(ceili(full * CampaignData.REFILL_SHARE), full - reg.men)
+		var share := ceili(full * CampaignData.REFILL_SHARE)
+		row.men = 0
+		row.gold = 0
+		row.bones = 0
+		row.turns = ceili((full - reg.men) / float(share))
+		out[reg.id] = row
+		if row.why == "" and not _own_troop(faction, reg.key):
+			row.why = "Troops of another faction do not refill"
+		if row.why != "":
+			continue
 		var price: int = GameData.UNITS[reg.key].cost
-		var men := mini(want, state.factions[faction].gold / price) if price > 0 else want
-		var bone: int = int(GameData.UNITS[reg.key].get("bones", 0))
-		if CampaignData.economy(faction_kind(faction)).get("bones", false): # bones and the binding cap, as a hire
-			if bone > 0:
-				men = mini(men, bones(faction) / bone)
-			men = mini(men, binding(faction) - bound(faction))
-		if men <= 0:
-			continue
-		state.factions[faction].gold -= men * price
-		joined += men
-		paid += men * price
-		if CampaignData.economy(faction_kind(faction)).get("bones", false):
-			state.factions[faction].bones = bones(faction) - bone * men
-		reg.men += men
-	if joined > 0:
-		_tell(faction, "%d men join your regiments%s." % [joined, ": %d gold" % paid if paid > 0 else ""], NO_CELL, "up")
+		var bone: int = int(GameData.UNITS[reg.key].get("bones", 0)) if needs_bones else 0
+		var men := mini(share, full - reg.men)
+		if price > 0 and gold / price < men:
+			men = gold / price
+			row.why = "Not enough gold"
+		if bone > 0 and bone_store / bone < men:
+			men = bone_store / bone
+			row.why = "Not enough bones"
+		if room < men:
+			men = maxi(room, 0)
+			row.why = "The binding is at its limit"
+		if men > 0:
+			row.why = ""
+		row.men = men
+		row.gold = men * price
+		row.bones = men * bone
+		gold -= row.gold
+		bone_store -= row.bones
+		room -= men
+	return out
+
+
+## refill_plan as the next round will find the purse if nothing else is bought: today's gold and bones and what the round adds to them.
+func refill_forecast(faction: int) -> Dictionary:
+	return refill_plan(faction, maxi(state.factions[faction].gold + income(faction) - upkeep(faction), 0), bones(faction) + bones_income(faction))
+
+
+## "" when a regiment of `key` in the garrison of `city` (or in an own army there) refills, else the reason.
+func _refill_in_town(city: int, key: String) -> String:
+	var ct: Dictionary = state.cities[city]
+	if ct.get("no_refill", false):
+		return "Refilling is switched off here"
+	if not ct.siege.is_empty():
+		return "The town is under siege"
+	return _hires(city, key)
+
+
+## "" when a regiment of `key` in army `a` refills where the army stands, else the reason.
+func _refill_in_army(a: Dictionary, key: String) -> String:
+	var city := state.city_at_cell(a.cell)
+	if city >= 0 and state.cities[city].owner == a.faction:
+		return _refill_in_town(city, key)
+	var camp: Dictionary = a.get("camp", { })
+	if camp.is_empty():
+		return "Refills only in a town of yours that hires it"
+	if not camp.get("encamped", false):
+		return "Encamp to refill"
+	if camp.get("no_refill", false):
+		return "Refilling is switched off here"
+	return _hires_in(faction_kind(a.faction), camp.buildings, key)
 
 
 ## Notes something for faction `f` to read when it next looks at the map (take_news): where it was (NO_CELL: nowhere) and its

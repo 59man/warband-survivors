@@ -118,3 +118,61 @@ func test_a_town_can_stop_its_refill() -> void:
 	c.state.cities[0].no_refill = false
 	c.refill(0)
 	T.eq(reg.men, 45, "and on again")
+
+
+## Owner note 28: the Beasts hold no towns, so their regiments never filled up. They do in the camp of their own encamped army, by the same rule.
+func _beasts() -> Campaign:
+	var plan: Array[Dictionary] = [
+		{ key = "beasts", controller = "human", hero = "" },
+		{ key = "humans", controller = "ai", hero = "" },
+	]
+	var c := Campaign.from_state(Campaign.setup(1, "small", plan, "normal"))
+	c.state.factions[0].gold = 5000
+	return c
+
+
+func test_a_horde_refills_in_its_camp() -> void:
+	var c := _beasts()
+	var a: Dictionary = c.state.armies.filter(func(x: Dictionary) -> bool: return x.faction == 0)[0]
+	var key := ""
+	for k: String in GameData.FACTIONS.beasts.recruits[0]:
+		key = k
+		break
+	var full := Regiments.size_of(key)
+	a.regiments = c.state.new_regiments({ key: full })
+	var reg: Dictionary = a.regiments[0]
+	var need: Dictionary = GameData.UNITS[key].recruit
+	a.camp.buildings[need.building] = need.level
+	reg.men = 1
+	a.camp.encamped = false
+	c.refill(0)
+	T.eq(reg.men, 1, "on the march nobody joins")
+	T.eq(c.refill_forecast(0)[reg.id].why, "Encamp to refill", "and the sign says what to do")
+	c.encamp(a.id)
+	var gold: int = c.state.factions[0].gold
+	c.refill(0)
+	var gained := ceili(full * CampaignData.REFILL_SHARE)
+	T.eq(reg.men, 1 + gained, "a quarter of the regiment joins in the camp")
+	T.eq(gold - c.state.factions[0].gold, gained * GameData.UNITS[key].cost, "for the hire price a man")
+	a.camp.no_refill = true
+	T.eq(c.refill_forecast(0)[reg.id].men, 0, "the camp's own switch holds it back")
+	a.camp.no_refill = false
+	a.camp.buildings[need.building] = 0
+	T.ok(c.refill_forecast(0)[reg.id].why.begins_with("Needs"), "without the building nobody joins")
+
+
+## The sign and the rule read one plan: what the card says today is what the round brings.
+func test_the_sign_says_what_the_round_brings() -> void:
+	for gold: int in [100000, 90, 0]:
+		var c := _camp(gold)
+		var one := _garrison(c, 0, "recruit", 10)
+		var two := _to_army(c, "recruit", 59)
+		c.state.armies[0].cell = c.state.cities[0].cell
+		var signs := c.refill_forecast(0)
+		var before := { one.id: one.men, two.id: two.men }
+		c._new_round()
+		for reg: Dictionary in [one, two]:
+			var now: int = reg.men
+			T.eq(now - int(before[reg.id]), int(signs[reg.id].men), "%d gold: regiment %d gains what its sign said" % [gold, reg.id])
+			T.ok(signs[reg.id].men > 0 or signs[reg.id].why != "", "or it says why not")
+	T.eq(UnitCard.refill_words({ men = 15, gold = 45, bones = 0, turns = 3, why = "" }), "Next turn +15 men for 45 gold, full in 3 turns.", "the words")

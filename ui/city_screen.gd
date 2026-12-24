@@ -80,7 +80,8 @@ var _merge := { } # regiment id to the small Merge plate under its card (shown w
 var _gar_strip: HFlowContainer
 var _army_strip: HFlowContainer
 var _army_head: Label
-var _refill: Button # "Refill: on" / "off", the town's `no_refill`
+var _refill: Button # "Refill: on" / "off", the place's `no_refill`
+var _camp_flow: HFlowContainer # the cards of the camp's own regiments
 var _raise: Button # the "Raise an army" plate beside the army heading
 var _hire: Control # the hire panel: 2-3 hero cards to choose from when raising an army (phase D Part 2 Task 7)
 var _hire_row: HFlowContainer
@@ -663,7 +664,10 @@ func _add_camp_recruits() -> void:
 			card.pressed.connect(_recruit_pressed.bind(key))
 			flow.add_child(card)
 			_recruit[key] = card
-	UiTheme.heading(box, "Its regiments")
+	var own := HBoxContainer.new()
+	box.add_child(own)
+	UiTheme.heading(own, "Its regiments").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_add_refill_button(own)
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -672,11 +676,30 @@ func _add_camp_recruits() -> void:
 	armyflow.add_theme_constant_override("h_separation", 8)
 	armyflow.size_flags_horizontal = Control.SIZE_EXPAND_FILL # else the cards stand in one column
 	sc.add_child(armyflow)
-	for r: Dictionary in _camp_army_regs():
-		var card := _card(r.key, fac)
-		card.set_troop(r.key, r.men, r.men / float(Regiments.size_of(r.key)), 0, fac)
-		card.disabled = true
-		armyflow.add_child(card)
+	armyflow.name = "Regiments"
+	_camp_flow = armyflow
+
+
+## The switch "Refill: on / off" of this place, a town's or a camp's `no_refill`.
+func _add_refill_button(parent: Control) -> void:
+	_refill = UiTheme.button(parent, "", Vector2(0, 40))
+	_refill.name = "Refill"
+	_refill.pressed.connect(
+		func() -> void:
+			_ct().no_refill = not _ct().get("no_refill", false)
+			refresh()
+	)
+
+
+func _update_refill() -> void:
+	var stopped: bool = _ct().get("no_refill", false)
+	_refill.text = "Refill: off" if stopped else "Refill: on"
+	_refill.tooltip_text = (
+		"Regiments here stay as they are and cost only their upkeep. Click to fill them up again."
+		if stopped
+		else "Regiments here below full gain up to %d %% of their size a turn, for the hire price a man%s. Click to keep the gold."
+		% [roundi(CampaignData.REFILL_SHARE * 100.0), ", while the army is encamped" if is_camp() else ""]
+	)
 
 
 ## The camp army's regiments (the horde itself).
@@ -703,6 +726,19 @@ func _refresh_camp() -> void:
 	_lay_out()
 	_style_rows()
 	_update_detail()
+	_update_refill()
+	for card in _camp_flow.get_children():
+		_camp_flow.remove_child(card)
+		card.queue_free()
+	var refills := c.refill_forecast(_owner())
+	for r: Dictionary in _camp_army_regs(): # the men change by the turn and by a hire
+		var card := _card(r.key, c.faction_colour(_owner()))
+		var full := Regiments.size_of(r.key)
+		card.set_troop(r.key, r.men, r.men / float(full), 0, card.colour)
+		card.tooltip_text = "%s: %d of %d men" % [GameData.UNITS[r.key].name, r.men, full]
+		card.set_refill(refills.get(r.id, { }))
+		card.disabled = true
+		_camp_flow.add_child(card)
 	for key: String in _recruit:
 		var card: UnitCard = _recruit[key]
 		var reason := _can_recruit(key)
@@ -980,12 +1016,7 @@ func _build_panel_body() -> void:
 	_place = UiTheme.button(head, "Place converts", Vector2(0, 40))
 	_place.name = "PlaceConverts"
 	_place.pressed.connect(_place_pressed)
-	_refill = UiTheme.button(head, "", Vector2(0, 40))
-	_refill.pressed.connect(
-		func() -> void:
-			c.state.cities[city].no_refill = not c.state.cities[city].get("no_refill", false)
-			_update_panel()
-	)
+	_add_refill_button(head)
 	UiTheme.label(
 		_panel_box,
 		"Recruit (a regiment, or as many of it as your gold pays for)",
@@ -1141,14 +1172,8 @@ func _update_panel() -> void:
 	var ct: Dictionary = c.state.cities[city]
 	_panel_gold.text = "Gold %d" % _gold()
 	_update_place()
-	var stopped: bool = ct.get("no_refill", false)
-	_refill.text = "Refill: off" if stopped else "Refill: on"
-	_refill.tooltip_text = (
-		"Regiments here stay as they are and cost only their upkeep. Click to fill them up again."
-		if stopped
-		else "Regiments here below full gain up to %d %% of their size a turn, for the hire price a man. Click to keep the gold."
-		% roundi(CampaignData.REFILL_SHARE * 100.0)
-	)
+	_update_refill()
+	var refills := c.refill_forecast(ct.owner) if ct.owner >= 0 else { }
 	var army := _army_here()
 	for key: String in _recruit:
 		var card: UnitCard = _recruit[key]
@@ -1198,9 +1223,11 @@ func _update_panel() -> void:
 	_sync_strip(_army_strip, _army_cards, army_regs, false)
 	for r: Dictionary in ct.garrison_regiments:
 		_set_troop_card(_gar_cards[r.id], r, army >= 0, true)
+		_gar_cards[r.id].set_refill(refills.get(r.id, { }))
 		_update_merge(r, ct.garrison_regiments)
 	for r: Dictionary in army_regs:
 		_set_troop_card(_army_cards[r.id], r, true, false)
+		_army_cards[r.id].set_refill(refills.get(r.id, { }))
 		_update_merge(r, army_regs)
 	var by_id := { } # regiment id -> regiment, once for all the plates (OPT-36)
 	for r: Dictionary in ct.garrison_regiments:
