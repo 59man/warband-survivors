@@ -197,3 +197,6 @@ Added 2026-12-24 ("do every note, in order"):
   edge of the skull. Recommendation: root the horns inside the skull in `beast_head` itself, so that every horned beast is right at once; look at all of them afterwards (see 47 and 48).
 - [ ] **57. The Bramblehide's antlers float as well** (owner, 2026-12-24: "bramblehide same", right after note 56). Looked up: `bramblehide(m)` uses the same `beast_head`, and the loose-part check finds two pieces
   of 0.18 m in the air beside his shoulders and two of 0.20 m at his back (thorns). Recommendation: with 56; root those thorns in the bark armour too.
+- [ ] **58. The Archer's model `archer_v2_ss` has three hands; check whether that comes from the weapon switching** (owner, 2026-12-24). Looked up: every shooter's model holds two sets of arms, one with the bow and one with
+  the sword or axe (`Model.gear`), and the game's shader folds away the set not in use, so a model viewer shows both. To check: in the game itself, in both states and on the cards, that no
+  hand is left over, for all shooters and their variants.

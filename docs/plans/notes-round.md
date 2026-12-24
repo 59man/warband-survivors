@@ -38,6 +38,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [ ] 55. The Brute's loose bone below the hand removed.
 - [ ] 56. The Brood Chief's antlers on his head; all horned beasts checked.
 - [ ] 57. The Bramblehide's antlers and thorns, with 56.
+- [ ] 58. Shooters: no third hand in the game, in both weapon states and on the cards.
 - [x] 22. Bow or blade: key R and a button; the computer uses it too.
 - [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
 
