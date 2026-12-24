@@ -196,6 +196,7 @@ func _burn(city: int, faction: int) -> void:
 		var gold := roundi(city_worth(city) * CampaignData.BURN_SHARE)
 		var spoils := "%d gold" % gold
 		state.factions[faction].gold += gold
+		state.factions[faction].burnt = int(state.factions[faction].get("burnt", 0)) + 1
 		if CampaignData.economy(faction_kind(faction)).get("meat", false):
 			state.factions[faction].meat = meat(faction) + CampaignData.BURN_MEAT
 			spoils += " and %d meat" % CampaignData.BURN_MEAT
@@ -2412,6 +2413,8 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	var pb := state.pending_battle
 	var parts := _battle_sides()
 	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
+	if winner_faction >= 0: # what the end of the campaign tells (EndingScreen)
+		state.factions[winner_faction].won = int(state.factions[winner_faction].get("won", 0)) + 1
 	var stores := [converts_of(winner_faction), bones(winner_faction)] # before the battle, for the winner's gains
 	# which armies went in with troops: a hero-only army that wins keeps its champion and gear (its side was not beaten)
 	var had_men := { } # army id -> it had regiments before the losses came back
@@ -3048,6 +3051,8 @@ func _try_battle(out: Array[Dictionary], kind: String, army: int, target: int, c
 
 ## The current faction is done: its armies with nobody in them (no troops and no champion) disband.
 func end_turn() -> void:
+	var towns := state.cities.filter(func(c: Dictionary) -> bool: return c.owner == state.current).size()
+	state.factions[state.current].peak_towns = maxi(towns, int(state.factions[state.current].get("peak_towns", 0)))
 	_disband_empty(state.current)
 	state.factions[state.current].erase("told")
 	if is_human(state.current):

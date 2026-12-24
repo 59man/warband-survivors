@@ -445,6 +445,12 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 		_rock_flying.clear()
 
 
+## The winners throw up their arms (see UnitRenderer.cheer).
+func cheer(side: int) -> void:
+	if renderer.has_method(&"cheer"): # a stand-in renderer may not have it
+		renderer.cheer(side)
+
+
 ## Draws the units where the sim put them now, without the slide of a step (see UnitRenderer.snap).
 func snap_units() -> void:
 	if renderer.has_method(&"snap"): # a stand-in renderer may not have it

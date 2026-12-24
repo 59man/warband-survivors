@@ -52,7 +52,7 @@ func _ready() -> void:
 	_street.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_street)
 	_picture("street", Rect2(Vector2.ZERO, _street.size))
-	_live(places)
+	live(_street, places)
 	_write_title(_rect(places.title))
 	_main = Control.new()
 	_main.size = _street.size
@@ -232,7 +232,7 @@ func _write_title(at: Rect2) -> void:
 
 ## What moves in the picture: flames in the braziers and torches with their light, smoke, the glow of the fires further off,
 ## embers and ash, in the faction's colours.
-func _live(places: Dictionary) -> void:
+static func live(on: Control, places: Dictionary, air := 0.4) -> void:
 	var light := _colour(places.light)
 	var fires: Array = places.fires
 	var smooth := NoiseTexture2D.new()
@@ -244,7 +244,7 @@ func _live(places: Dictionary) -> void:
 	for i in fires.size():
 		var foot := _vec(fires[i])
 		var w: float = fires[i][2]
-		_glow(foot - Vector2(0, w * 0.6), w * 7.0, light, 0.32, 0.9 + i * 0.23)
+		glow(on, foot - Vector2(0, w * 0.6), w * 7.0, light, 0.32, 0.9 + i * 0.23)
 		var flame := ColorRect.new()
 		var m := ShaderMaterial.new()
 		m.shader = load(UiTheme.MENU_PICTURES + "flame.gdshader")
@@ -255,14 +255,14 @@ func _live(places: Dictionary) -> void:
 		flame.size = Vector2(w * 2.2, w * 2.6)
 		flame.position = foot - Vector2(flame.size.x * 0.5, flame.size.y * 0.94)
 		flame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_street.add_child(flame)
+		on.add_child(flame)
 	for s: Array in places.smoke:
 		var smoke := TownPicture.puffs(Vector2(s[0], s[1]), s[2])
-		smoke.modulate.a = 0.4 # thin: the signs and their names are read through this air
-		_street.add_child(smoke)
-	_glow(_street.size * Vector2(0.5, 0.6), _street.size.y * 0.75, light, 0.3, 1.7)
-	_drift(60, _colour(places.embers), 5.0, Vector2(30, -70), true)
-	_drift(110, _colour(places.ash), 6.0, Vector2(-25, 45), false)
+		smoke.modulate.a = air # thin in the menu: the signs and their names are read through this air
+		on.add_child(smoke)
+	glow(on, on.size * Vector2(0.5, 0.6), on.size.y * 0.75, light, 0.3, 1.7)
+	drift(on, 60, _colour(places.embers), 5.0, Vector2(30, -70), true)
+	drift(on, 110, _colour(places.ash), 6.0, Vector2(-25, 45), false)
 
 
 static func _round(px: int, colours: Array[Color], at: Array[float]) -> GradientTexture2D:
@@ -279,7 +279,7 @@ static func _round(px: int, colours: Array[Color], at: Array[float]) -> Gradient
 
 
 ## A round light that flickers, `strong` at its height.
-func _glow(at: Vector2, across: float, colour: Color, strong: float, pace: float) -> void:
+static func glow(on: Control, at: Vector2, across: float, colour: Color, strong: float, pace: float) -> void:
 	var g := _round(64, [colour, colour * Color(0.35, 0.22, 0.14), Color.BLACK], [0.0, 0.45, 1.0])
 	var t := Sprite2D.new()
 	t.texture = g
@@ -288,21 +288,21 @@ func _glow(at: Vector2, across: float, colour: Color, strong: float, pace: float
 	t.material = CanvasItemMaterial.new()
 	t.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	t.modulate = Color(strong, strong, strong)
-	_street.add_child(t)
+	on.add_child(t)
 	var tw := t.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 	for f in [0.72, 0.95, 0.6, 1.0, 0.8, 0.9]:
 		tw.tween_property(t, "modulate", Color(strong * f, strong * f, strong * f), 0.16 / pace + 0.05)
 
 
 ## Small specks over the whole picture: embers that rise and glow, or ash that falls.
-func _drift(n: int, colour: Color, px: float, wind: Vector2, glows: bool) -> void:
+static func drift(on: Control, n: int, colour: Color, px: float, wind: Vector2, glows: bool) -> void:
 	var p := CPUParticles2D.new()
 	p.amount = n
 	p.lifetime = 14.0
 	p.preprocess = 14.0
-	p.position = _street.size * Vector2(0.5, 0.65 if glows else 0.35)
+	p.position = on.size * Vector2(0.5, 0.65 if glows else 0.35)
 	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	p.emission_rect_extents = _street.size * Vector2(0.5, 0.35)
+	p.emission_rect_extents = on.size * Vector2(0.5, 0.35)
 	p.gravity = Vector2.ZERO
 	p.direction = wind.normalized()
 	p.spread = 25.0
@@ -318,7 +318,7 @@ func _drift(n: int, colour: Color, px: float, wind: Vector2, glows: bool) -> voi
 	if glows:
 		p.material = CanvasItemMaterial.new()
 		p.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_street.add_child(p)
+	on.add_child(p)
 
 
 ## A sign: a button that looks like its picture, its name written on the board. Pointing at it takes the focus, so only
