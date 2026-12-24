@@ -823,11 +823,16 @@ def beast_house(m):
     m.solid([turn(base_r, hy - 0.15, z0), turn(tip_r, 0.1, top - 1.3)], "hide")  # a flat side to the door at -x
     face_x = lambda z: -cos(pi / 8) * (base_r + (tip_r - base_r) * (z - z0) / height)
     lean = degrees(atan2(cos(pi / 8) * (base_r - tip_r), height))
-    for i in range(4):  # patches of darker hide
-        a = i * pi / 2 + 0.4
-        m.box((cos(a) * hx * 0.55, sin(a) * hy * 0.55, z0 + 1.6), (1.1, 0.9, 1.7), "hide_dark", rot=(0, 0, a * 180 / pi))
-    for a in (0.3, 1.9, 3.4, 5.0):  # crossed poles through the top
-        post(m, (cos(a) * 0.6, sin(a) * 0.5, top - 3.2), 0.1, 3.0, "timber_light", n=4, tip=0.0)
+    low, high = turn(base_r, hy - 0.15, z0), turn(tip_r, 0.1, top - 1.3)
+    for face, (u0, u1, v0, v1) in ((1, (0.2, 0.7, 0.12, 0.45)), (3, (0.3, 0.85, 0.3, 0.55)), (5, (0.15, 0.65, 0.2, 0.5)), (7, (0.25, 0.75, 0.08, 0.34))):
+        # patches of darker hide, sewn flat on a side of the tent (as blocks they stood out of it)
+        l0, l1, h0, h1 = low[face - 1], low[face % 8], high[face - 1], high[face % 8]
+        out = (l1 - l0).cross(h0 - l0).normalized()
+        quad = [l0.lerp(l1, u).lerp(h0.lerp(h1, u), v) for u, v in ((u0, v0), (u1, v0 + 0.05), (u1 - 0.08, v1), (u0 + 0.05, v1 - 0.04))]
+        m.solid([[q - out * 0.02 for q in quad], [q + out * 0.04 for q in quad]], "hide_dark")
+    for a in (0.3, 1.9, 3.4, 5.0):  # crossed poles through the top: each leans out to its own side
+        m.solid([[V((cos(a) * r + dx, sin(a) * r + dy, z)) for dx, dy in ((0.07, 0), (0, 0.07), (-0.07, 0), (0, -0.07))]
+                for r, z in ((-0.12, top - 2.4), (0.55, top - 0.2))], "timber_light")
     cone(m, (0, 0, top - 1.4), 0.12, 1.4, "timber_light", n=4)
     m.box((face_x(z0 + 1.1) - 0.02, 0, z0 + 1.1), (0.12, 1.3, 2.2 / cos(rad(lean))), "dark", rot=(0, lean, 0))   # the flap, open
     skull(m, (face_x(z0 + 2.5) - 0.1, 0, z0 + 2.5), 0.4)
