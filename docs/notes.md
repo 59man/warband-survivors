@@ -1,6 +1,6 @@
 # Open owner notes
 
-What the owner asked for and is not built yet, in his numbering (notes of 2026-12-23 and 2026-12-24). A new note gets the next number (40), with
+What the owner asked for and is not built yet, in his numbering (notes of 2026-12-23 and 2026-12-24). A new note gets the next number (42), with
 what was looked up about it. When a note is built, its entry and its picture in `docs/refs/` are deleted and its numbers go to `docs/decisions.md`; the notes built
 so far are in git: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 
@@ -149,3 +149,12 @@ Added 2026-12-24 ("do every note, in order"):
   ("Audit of all our clips"). Worst: crossbows are swung overhead, five lance riders use the lance as a sword, thrusts tear the arm off, walk and run limp.
   The five cheap ones are fixed (2026-12-23: lance riders, crossbow, limp, horse's face plate, horse's walk; the mounts that were modelled in mid-gallop too).
   Open: everything that needs the new weapon part (pole weapons, flail, two-handed weapons, javelin), climbing and the sling.
+- [ ] **40. The crossbowman must reach into his case of bolts and put the bolt into the crossbow** (owner, 2026-12-24). Looked up: the bolt case is modelled on his hip
+  (`quiver` in `crossbowman`, `tools/blender/units.py`), but in the clip `crossbow` (`GameData.ANIM`) the hand only swings past it (`arm_l`, about 0.58 to 0.86 of the clip)
+  and the bolt appears by itself near the weapon. Recommendation: the hand goes to the mouth of the case, takes hold of a bolt, lifts it out,
+  lays it in the groove, and only then the crossbow comes up; the bolt is seen in the hand all the way. The same for the Bone Crossbow and the third troop with this clip.
+- [ ] **41. Archers and centaurs still reach wrongly into their quivers: the hand reaches horizontally, which makes no sense** (owner, 2026-12-24). Looked up: foot archers and riders share
+  one set of keys (`BOW_LOOSE`), though their quivers do not stand alike: on the back with the arrows over the right shoulder, or on the
+  centaur's flanks with the points up. Recommendation: a quiver on the back is reached over the shoulder with the elbow up, the hand comes down on the arrows and draws them
+  up and out along the quiver, then forward to the string; a quiver on the flank is reached downwards and the javelin or arrow drawn upwards. The hand's path follows
+  the direction of the quiver of each model, not one path for all.
