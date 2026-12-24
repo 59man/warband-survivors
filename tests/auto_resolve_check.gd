@@ -285,6 +285,7 @@ static func setup(m: Dictionary, seed: int) -> BattleSetup:
 		var wall_hp: float = CampaignData.BUILDINGS.wall.gate_hp[WALL]
 		st.add_city(CityLayouts.BY_SIZE[m.city], 1, WALL, wall_hp, m.get("towers", TOWERS))
 		st.ladders = m.get("ladders", 0)
+		st.fronts = true # as the campaign: the computer attacks several sides
 		st.sides[1].hungry = m.get("hungry", false)
 	else:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)

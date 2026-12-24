@@ -195,6 +195,7 @@ static func _run(c: Dictionary, seed: int) -> Dictionary:
 	st.add_city(CityLayouts.TOWN, 0, c.wall, CampaignData.BUILDINGS.wall.gate_hp[c.wall] * gate_share, c.towers)
 	st.section_hp *= gate_share
 	st.ladders = ladders
+	st.fronts = true # as the campaign: the computer attacks several sides (SideAI.deploy_siege)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	st.terrain = BattleSetup.random_terrain(rng, st.arena, 12, st.sides[0].at)
