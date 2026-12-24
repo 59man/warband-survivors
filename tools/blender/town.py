@@ -64,7 +64,7 @@ def corners(objs, shadow=False):
     pts = [o.matrix_basis @ v.co for o in objs if o.type == "MESH" for v in o.data.vertices]
     if shadow:
         d = bpy.data.objects["sun"].rotation_euler.to_matrix() @ V((0, 0, -1))
-        pts = [p - d * (max(0, p.z - land(p.x, p.y)) / d.z) for p in pts[::3]]
+        pts = [p - d * (max(0, p.z - land(p.x, p.y)) / d.z) for p in pts]
     return [px(p) for p in pts]
 
 
