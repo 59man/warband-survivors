@@ -276,6 +276,8 @@ def farm(lv):
         for k in range(12):
             if R.random() < .68 + lv * .08:
                 x, y = .2 + k * .78, -5.4 + i * .95
+                if abs(x - 4.05) < 1 and y > .5:  # free before the farmhouse door
+                    continue
                 cyl((x, y, .05), (x + R.uniform(-.1, .1), y, .7 + R.uniform(-.15, .15)), .16, CROP, .24, 6)
     fence([(-9, -6), (9.4, -6), (9.4, 4)])
     beam((6.8, -1.9, 0), (6.8, -1.9, 2.2), .1), beam((6.0, -1.9, 1.7), (7.6, -1.9, 1.7), .08), cyl((6.8, -1.9, .9), (6.8, -1.9, 1.8), .3, CANVAS, .2, 8)  # the scarecrow in the field

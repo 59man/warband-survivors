@@ -1,0 +1,1 @@
+Source: https://github.com/gamedev-skills/awesome-gamedev-agent-skills (Apache-2.0, see LICENSE), skills/godot/godot-3d-essentials, commit 2edd54a, copied unchanged 2026-12-25.

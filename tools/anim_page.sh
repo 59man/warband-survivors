@@ -10,7 +10,7 @@ tmp="$(mktemp -d)"
 trap 'rm -r "$tmp"' EXIT
 mkdir -p "$out"
 rm -f "$out"/*.gif # of clips that are gone or part of another picture now
-xvfb-run -a -s "-screen 0 1920x1680x24" godot --path . --resolution 1920x1680 -s tools/anim_page.gd -- --out="$tmp" --speed="$speed" 2>/dev/null | grep ANIM_PAGE
+xvfb-run -a -s "-screen 0 1920x1920x24" godot --path . --resolution 1920x1920 -s tools/anim_page.gd -- --out="$tmp" --speed="$speed" 2>/dev/null | grep ANIM_PAGE
 # one gif per clip, cut out of the sheets
 while IFS=$'\t' read -r clip n x y; do
 	printf '%s\0' "$clip" "$n" "$x" "$y"

@@ -6,14 +6,8 @@ One PART line per model: the gap in metres of each loose group, and how many par
 import bpy, bmesh, sys
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-for path in sys.argv[sys.argv.index("--")+1:]:
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=path)
-    bm=bmesh.new()
-    for o in bpy.data.objects:
-        if o.type=="MESH":
-            me=o.data.copy(); me.transform(o.matrix_world); bm.from_mesh(me)
-    bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5)
+def loose_parts(bm):
+    """(number of parts, a text for each loose group, how many parts are wholly inside another). Doubles already merged."""
     seen=set(); parts=[]
     for f in bm.faces:
         if f in seen: continue
@@ -56,8 +50,25 @@ for path in sys.argv[sys.argv.index("--")+1:]:
     for g in groups.values():
         if g is main: continue
         co=[v for a in g for v in P[a][0]]; c=sum(co,Vector())/len(co)
-        if min(v.z for v in co) < min(v.z for p in P for v in p[0]) + .06: continue  # it stands on the ground
+        if min(v.z for v in co) < max(0., min(v.z for p in P for v in p[0])) + .06: continue  # it stands on the ground (z 0; a building's footing goes below)
         d=min((P[b][2].find_nearest(v)[3] or 9) for b in main for v in co[:12])
         out.append("%d part(s) size %.2f at (%.2f %.2f %.2f) gap %.3f"%(len(g),max(P[a][5] for a in g),*c,d))
-    name=path.split("models/")[1].replace("_ss.glb","").replace(".glb","")
-    print("PART %-22s parts=%d floating=%d buried=%d %s"%(name,n,len(out),len(set(buried))," | ".join(out[:5])))
+    return n, out, len(set(buried))
+
+
+def main():
+    for path in sys.argv[sys.argv.index("--")+1:]:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=path)
+        bm=bmesh.new()
+        for o in bpy.data.objects:
+            if o.type=="MESH":
+                me=o.data.copy(); me.transform(o.matrix_world); bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5)
+        n, out, buried = loose_parts(bm)
+        name=path.split("models/")[1].replace("_ss.glb","").replace(".glb","")
+        print("PART %-22s parts=%d floating=%d buried=%d %s"%(name,n,len(out),buried," | ".join(out[:5])))
+
+
+if __name__ == "__main__":
+    main()

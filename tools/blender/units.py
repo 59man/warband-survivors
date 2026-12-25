@@ -152,6 +152,32 @@ STRING, LOAD, FORE, UPPER, POLE, FORE_LEFT, UPPER_LEFT, BALL, SPARE = 1, 2, 3, 4
 FAR, NEAR = -1.0, -2.0  # Model.gear: values of the flame layer (a flame's are over 1), exported as UV.y .25 and .4
 
 
+def _outward(bm):
+    """Turns round any closed part that recalc_face_normals left inside out (thin notched plates: pennons, banners)."""
+    seen = set()
+    for f in bm.faces:
+        if f in seen:
+            continue
+        st, comp = [f], []
+        seen.add(f)
+        while st:
+            g = st.pop()
+            comp.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h not in seen:
+                        seen.add(h)
+                        st.append(h)
+        o = comp[0].verts[0].co.copy()
+        vol = 0.0
+        for g in comp:
+            vs = [v.co - o for v in g.verts]
+            for k in range(1, len(vs) - 1):
+                vol += vs[0].dot(vs[k].cross(vs[k + 1]))
+        if vol < -1e-9 and all(len(e.link_faces) == 2 for g in comp for e in g.edges):
+            bmesh.ops.reverse_faces(bm, faces=comp)
+
+
 class Model:
     """One model under construction: all parts are written into a single bmesh, material index per face."""
 
@@ -378,6 +404,7 @@ class Model:
     def finish(self):
         bm = self.bm
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        _outward(bm)
         if self.scale != 1.0:
             bmesh.ops.scale(bm, vec=(self.scale,) * 3, verts=bm.verts[:], space=Matrix.Identity(4))
         zmin = min(v.co.z for v in bm.verts)
@@ -419,12 +446,13 @@ RZ = Matrix.Rotation(pi / 2, 4, "Z")  # turns a plate so its u axis runs along Y
 
 
 def legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "leather"), shin=None, stance=.16,
-         fy=(-.12, .10), r=.075, boot_h=.30):
-    """Both legs in a battle stance. Per-leg materials are (left, right) pairs so the two legs can differ."""
+         fy=(-.12, .10), r=.075, boot_h=.30, bone=.46):
+    """Both legs in a battle stance. Per-leg materials are (left, right) pairs so the two legs can differ.
+    bone: length of thigh and shin, shorter = straighter knees (under a long robe)."""
     for i, sx in enumerate((L, R)):
         hip = V((sx * .10, 0, .92))
         ank = V((sx * stance, fy[i], .11))
-        knee, _ = ik(hip, ank, .46, .46, (0, -1, 0))
+        knee, _ = ik(hip, ank, bone, bone, (0, -1, 0))
         top = ank + V((0, 0, boot_h))
         with m.part(LEG_L if sx == L else LEG_R, hip):
             m.limb(hip, knee, r * 1.15, r * .85, trousers[i])
@@ -483,7 +511,7 @@ def cult_shield(m, c, w=.27, h=.44, yaw=0.0):
     M = X(c, (0, 0, yaw))
     m.plate([(-w, h * .8), (0, h), (w, h * .8), (w, -h * .55), (0, -h), (-w, -h * .55)], .045, ("team", "wood", "char"), M)
     for sx in (L, R):
-        m.plate([(sx * w, h * .8), (sx * (w - .045), h * .8), (sx * (w - .045), -h * .55), (sx * w, -h * .55)][::sx], .06, "char", M)
+        m.plate([(sx * (w + .004), h * .8), (sx * (w - .045), h * .8), (sx * (w - .045), -h * .55), (sx * (w + .004), -h * .55)][::sx], .06, "char", M)
     m.plate([(-w, .035), (w, .035), (w, -.035), (-w, -.035)], .058, "char", M)
     m.plate([(-w * .96, -h * .56), (0, -h * .98), (w * .96, -h * .56), (w * .5, -h * .42), (.02, -h * .60), (-w * .45, -h * .38)][::1], .052, "char", M)
     m.blob(M @ V((0, -.045, 0)), .085, "ember", n=8, flat=.35)
@@ -495,7 +523,9 @@ def cult_shield(m, c, w=.27, h=.44, yaw=0.0):
 def belt(m, mat_="leather", z=.99, w=.34, d=.23):
     m.belt = (w, d, z)  # side_arm hangs from it
     m.box((0, 0, z), (w, d, .07), mat_)
-    m.box((.02, -d / 2 - .008, z), (.065, .02, .075), "steel")  # buckle
+    f = d / 2 + .016  # its face: never in the plane of a tabard's front (.1525), there the two flicker
+    f = .160 if abs(f - .1525) < .006 else f
+    m.box((.02, -f + .01, z), (.065, .02, .075), "steel")  # buckle
     m.box((-w * .36, -d / 2 - .02, z - .045), (.085, .055, .10), mat_, taper=.8)  # pouch
 
 
@@ -584,7 +614,7 @@ def spare(m, hand, length, r=.010, head=.024):
     with m.part(BODY, h), m.swing(h), m.loose(SPARE):
         m.limb(h - d * .03, h + d * (length - .10), r, r, "wood", n=3)
         m.limb(h + d * (length - .10), h + d * length, head, 0, "steel", n=4, wide=(1, .4))
-        m.limb(h, h + d * .13, r * 3.2, r * 1.8, "bone", n=4, wide=(.2, 1))
+        m.limb(h, h + d * .13, r * 3.2, r * 1.8, "bone", n=4, wide=(.45, 1))
 
 
 def face(m, z, mat_, s=1.0, y=0.0):
@@ -599,9 +629,9 @@ def face(m, z, mat_, s=1.0, y=0.0):
         m.box((0, f + .012, z - .07 * s), (.075 * s, .04, .045 * s), "bone", taper=1.2)
         m.box((0, f + .008, z - .06 * s), (.06 * s, .04, .010 * s), "hair")
         return
-    m.limb((0, f, z + .03 * s), (0, f - .028 * s, z - .025 * s), .010 * s, .018 * s, mat_, n=3)  # nose
+    m.limb((0, f + .012 * s, z + .03 * s), (0, f - .028 * s, z - .025 * s), .010 * s, .018 * s, mat_, n=3)  # nose
     m.box((0, f + .016, z - .072 * s), (.08 * s, .05, .05 * s), mat_, taper=1.25)  # jaw
-    m.box((0, f + .004, z - .05 * s), (.045 * s, .03, .009 * s), dark)  # mouth
+    m.box((0, f - .008 * s, z - .044 * s), (.045 * s, .03, .009 * s), dark)  # mouth
 
 
 def head(m, z=1.61, mat_="skin", s=1.0):
@@ -627,7 +657,9 @@ def kettle(m, z=1.66, s=1.0, mat_="steel", dome="steel"):
         if VARIANT == 1:  # nasal bar
             m.limb((0, -.115, z + .02), (0, -.125, z - .10), .014, .011, mat_, n=4)
         else:  # ridge crest of rust-red cloth front to back
-            m.limb((0, -.12, z + .165), (0, .12, z + .15), .03, .02, "rust", n=4, wide=(.4, 1))
+            top = (0, -.01, z - .02 + .225 * s)  # it follows the dome, a straight bar showed only its two ends
+            m.limb((0, -.13 * s, z - .02 + .16 * s), top, .022, .03, "rust", n=4, wide=(.4, 1))
+            m.limb(top, (0, .12 * s, z - .02 + .16 * s), .03, .016, "rust", n=4, wide=(.4, 1))
 
 
 def cap(m, z=1.66, mat_="cloth_dark", s=1.0):
@@ -654,8 +686,9 @@ def hood(m, mat_="cloth_dark", z=1.61, peak=-1, veiled=False):
         m.varied = True
         if VARIANT == 1:  # a cowl over the shoulders
             m.blob((0, .0, z - .20), (.23, .15, .08), mat_, n=6)
-        else:  # a knotted scarf
-            m.limb((-.09, -.08, z - .12), (.09, -.08, z - .12), .045, .045, "padded", n=4)
+        else:  # a scarf wound round the neck, one end down the chest (a bar across the throat read as a bow tie)
+            m.lathe([(.11, -.145), (.142, -.11), (.118, -.075)], 6, "padded", X((0, -.012, z)))
+            m.limb((.04, -.135, z - .11), (.085, -.205, z - .34), .036, .026, "padded", n=4, wide=(1, .35))
 
 
 @held
@@ -672,7 +705,7 @@ def shield_heater(m, c, face="team", rim="steel", w=.20, h=.32, yaw=-.20, notch=
     for u, v in ((-w * .82, h * .72), (w * .82, h * .72), (-w * .82, h * .2), (w * .82, h * .2), (0, -h * .82)):
         m.blob(M @ V((u, -.028, v)), .018, "steel", n=4)  # rivets
     m.plate([(w * .15, -h * .05), (w * .22, -h * .05), (w * .62, -h * .32), (w * .55, -h * .34)], .052, "wood", M)  # a blade's scar
-    m.plate([(-w, h), (w, h), (w, h - .035), (-w, h - .035)], .06, rim, M)
+    m.plate([(-w - .004, h + .004), (w + .004, h + .004), (w + .004, h - .035), (-w - .004, h - .035)], .06, rim, M)  # proud of the board: in one plane they flicker
 
 
 @held
@@ -743,7 +776,7 @@ def bow(m, grip, h=1.2, bulge=.18, mat_="wood", d=(0, -1, 0), up=(0, 0, 1), arro
         with m.loose(LOAD):
             m.limb(nock, nock + d * .74, .010, .010, "wood", n=3)
             m.limb(nock + d * .74, nock + d * .84, .024, 0, "steel", n=4, wide=(1, .4))
-            m.limb(nock + d * .03, nock + d * .17, .032, .018, "bone", n=4, wide=(.2, 1))
+            m.limb(nock + d * .03, nock + d * .17, .032, .018, "bone", n=4, wide=(.45, 1))
     return nock
 
 
@@ -766,7 +799,7 @@ def quiver(m, a, b, r=.055, arrows=3, mat_="leather"):
     for i in range(arrows):
         s = V(((i - 1) * .025, (i % 2) * .02, 0))
         m.limb(b + s - d * .02, b + s + d * .24, .008, .008, "wood", n=3)
-        for w in ((.034, .004), (.004, .034)):  # the feathers stand on top, narrow towards the head down in the quiver
+        for w in ((.034, .010), (.010, .034)):  # the feathers stand on top, narrow towards the head down in the quiver (.010: clear of the shaft's faces)
             m.limb(b + s + d * .08, b + s + d * .21, .25, 1, "bone", n=4, wide=w)
 
 
@@ -810,7 +843,7 @@ def short_sword(mat_="steel", blade=.55):
         d = V((.05, .42, -.90)).normalized()  # sheathed: the guard just over the belt, the scabbard slants back past the thigh
         g = g - d * .15
         sword(m, g, d, blade=blade * .8, mat_=mat_)
-        m.limb(g + d * .115, g + d * (.26 + blade * .8), 1, .7, "leather", n=6, wide=(.024, .042))
+        m.limb(g + d * .115, g + d * (.26 + blade * .8), 1, .7, "leather", n=6, wide=(.042, .022))  # wide the way the blade is
     return build
 
 
@@ -865,7 +898,7 @@ def horse(m, hide="hide", mane="cloth_dark", poll=(-1.05, 1.88), muzzle=(-1.40, 
         hd, mz = V((0, poll[0], poll[1])), V((0, muzzle[0], muzzle[1]))
         m.limb(hd + V((0, .04, .03)), mz, .105, .06, hide, n=4)
         dm = (mz - hd).normalized()
-        m.limb(mz - dm * .10, mz + dm * .04, .066, .058, "cloth_dark", n=4)  # muzzle
+        m.limb(mz - dm * .10, mz + dm * .04, .074, .066, "cloth_dark", n=4)  # muzzle
         for sx in (L, R):
             m.limb(hd + V((sx * .07, .05, .02)), hd + V((sx * .09, .08, .20)), .035, 0, hide, n=3)  # ears
         # ragged mane along the top of the neck
@@ -877,7 +910,7 @@ def horse(m, hide="hide", mane="cloth_dark", poll=(-1.05, 1.88), muzzle=(-1.40, 
             up = -up
         def pt(t, h):
             return ((nb.y + dn.x * ln * t + up.x * h), (nb.z + dn.y * ln * t + up.y * h))
-        poly = [pt(0, .0), pt(.0, .16), pt(.2, .30), pt(.32, .15), pt(.5, .32), pt(.66, .14), pt(.85, .27), pt(1.0, .12), pt(1.0, .0)]
+        poly = [pt(0, .0), pt(.0, .16), pt(.2, .30), pt(.32, .15), pt(.5, .32), pt(.66, .14), pt(.85, .27), pt(.97, .12), pt(.97, .0)]
         m.plate(poly, .06, mane, RZ)
     # legs: front legs bend forward at the knee, hind legs bend backward at the hock
     for i, (fx, fy, fz) in enumerate(STAND):
@@ -900,6 +933,8 @@ def barrel_cloth(m, mat_, y0, y1, k=1.12, n=8, drops=(.05, .22, .08, .27, .12, .
     rings = []
     for i in range(steps):
         y = y0 + (y1 - y0) * i / (steps - 1)
+        if i in (0, steps - 1):  # its ends lie over the horse's own end faces, not in them
+            y += .012 if (i == 0) == (y0 > y1) else -.012
         zc, rx, rz = barrel_at(y)
         pts = ring_xz(y, zc, rx, rz, n, k)
         d = drops[i % len(drops)]
@@ -920,7 +955,7 @@ def seat(m, z0=.66, sx_leg=.34, foot_y=-.08, trousers="cloth_dark", boots="leath
             m.limb(ank + V((0, 0, .26)), ank, r * .95, r * .88, boots)
             m.box(ank + V((0, -.07, -.04)), (.12, .30, .10), "mud")
             m.box(ank + V((0, -.07, .02)), (.115, .26, .06), boots)
-    m.box((0, .02, .86), (.34, .30, .12), "leather")  # saddle cantle
+    m.box((0, .02, .86), (.31, .30, .12), "leather")  # saddle cantle
 
 
 
@@ -1024,7 +1059,7 @@ def recruit(m):
     skirt(m, "padded", .98, .60, .15, .11, flare=1.25)
     skirt(m, "team", 1.53, 1.27, .17, .12, flare=1.55, mud=None, jit=(0, .06, .02, .09, .0, .05, .08, .03))  # rag mantle
     head(m, 1.60)
-    cap(m, 1.64, "padded")  # quilted arming cap
+    cap(m, 1.69, "padded")  # quilted arming cap
     # right fist holds the axe up, forearm bandaged; the left hand hangs empty by the knife on the belt
     hand = arm(m, R, (-.28, -.18, 1.12), "padded", "bone", "skin", r=.05)
     hatchet(m, hand)
@@ -1103,7 +1138,7 @@ def hero(m):
     head(m, 1.65)
     # battered great bascinet with a team-colour crest
     m.lathe([(.135, -.08), (.145, .05), (.12, .13), (0, .19)], 6, "steel", X((0, -.01, 1.66)))
-    m.box((0, -.148, 1.64), (.15, .02, .03), "mud")
+    m.box((0, -.136, 1.64), (.15, .02, .03), "mud")
     m.plate([(-.17, 0), (.17, 0), (.19, .20), (.08, .26), (-.04, .19), (-.12, .29), (-.19, .14)], .035, "team", X((0, 0, 1.80)) @ RZ)
     m.blob((.05, -.11, 1.70), (.03, .03, .03), "rust", n=4)
     # heavy cloak over the back, hem in strips of unequal length
@@ -1157,7 +1192,7 @@ def squire(m):
         belt(m, "leather", w=.31, d=.21)
         skirt(m, "team", 1.53, 1.26, .17, .12, flare=1.6, mud=None)
         head(m, 1.60)
-        cap(m, 1.64, "leather")
+        cap(m, 1.69, "leather")
         arm(m, L, (.12, -.50, 1.14), "padded", "cloth_dark", "leather", r=.048, hint=(0, .2, -1))
         hand = arm(m, R, (-.26, -.20, 1.16), "padded", "bone", "leather", r=.048)
         polearm(m, hand, V((0, -.94, .32)), back=.9, front=2.4, head="spear")
@@ -1172,7 +1207,7 @@ def rider(m):
         m.limb((0, -1.10, 1.70), (0, -1.55, 1.50), .125, .075, "steel", n=4, wide=(.95, 1.0))  # chanfron
         m.box((0, -.80, 1.76), (.20, .28, .10), "steel", rot=(-.5, 0, 0))                        # crinet plate
         m.plate([(-.04, 0), (.04, 0), (.06, .22), (-.02, .30)], .03, "team", X((0, -1.03, 1.90)) @ RZ)  # plume
-    m.box((0, .08, 1.55), (.34, .52, .10), "leather")
+    m.box((0, .08, 1.55), (.36, .52, .10), "leather")
     with m.at((0, 0, .70)):
         seat(m, sx_leg=.39, foot_y=-.06, trousers="cloth_dark", boots="steel")
         torso(m, ["mail", "steel", "steel"], bulk=1.12, d=.13)
@@ -1208,12 +1243,12 @@ def ghoul(m):
     m.loft([ring(0, .14, .64, .11, .09, 6), ring(0, .04, .84, .12, .09, 6), ring(0, -.12, 1.04, .18, .11, 6), ring(0, -.26, 1.10, .15, .09, 6)],
            ["rot", "bone", "flesh_dead"])
     m.blob((0, -.08, 1.09), (.17, .16, .13), "rot", n=6)                 # hump, grown into the shoulders
-    m.blob((0, -.38, 1.01), (.085, .105, .09), "flesh_dead", n=5)    # head, low between the shoulders
-    m.lathe([(.04, 0), (.03, .07)], 4, "bone", X((0, -.47, .95), (-.3, 0, 0), (1, 1.6, 1)))  # jaw
+    m.blob((0, -.35, 1.01), (.085, .105, .09), "flesh_dead", n=5)    # head, low between the shoulders
+    m.lathe([(.04, 0), (.03, .07)], 4, "bone", X((0, -.44, .95), (-.3, 0, 0), (1, 1.6, 1)))  # jaw
     skirt(m, "team", .78, .50, .11, .09, cy=.10, n=6, flare=1.3, mud=None, jit=(0, .12, .03, .09, .05, .1))  # rag loincloth
     m.limb((.15, -.22, 1.12), (-.12, .03, .74), .035, .035, "team", wide=(1, .4))  # rag sash across the chest
     for sx, hx in ((L, .27), (R, -.31)):
-        sh = V((sx * .21, -.20, 1.05))
+        sh = V((sx * .18, -.20, 1.05))
         el, hand = ik(sh, V((hx * 1.1, -.50, .52)), .32, .34, (sx * .9, .5, -.6))
         with m.part(ARM_L if sx == L else ARM_R, sh):
             m.limb(sh, el, .065, .045, "flesh_dead")
@@ -1245,9 +1280,10 @@ def charger(m):
             m.limb(hb + V((sx * .26, -.28, .20)), hb + V((sx * .16, -.95, .26)), .048, 0, "bone")
             m.limb(hb + V((sx * .07, -.40, -.12)), hb + V((sx * .10, -.82, -.34)), .04, 0, "bone", n=3)  # tusk
     for i, y in enumerate((-.35, .05, .45, .85)):  # spine spikes
-        m.limb((0, y, 1.45), (0, y + .06, 1.62 + (i % 2) * .12), .05, 0, "bone", n=3)
+        m.limb((0, y, 1.40), (0, y + .06, 1.62 + (i % 2) * .12), .05, 0, "bone", n=3)
     with m.at((0, -.20, .70)):  # the dead rider, hunched forward over the neck
         m.loft([ring(0, .05, 1.0, .15, .10, 6), ring(0, -.08, 1.25, .17, .11, 6), ring(0, -.22, 1.40, .14, .09, 6)], ["bone", "cloth_dark"])
+        m.limb((0, -.20, 1.37), (0, -.34, 1.44), .055, .04, "bone", n=5)  # his neck
         m.blob((0, -.36, 1.44), (.08, .09, .10), "bone", n=6)
         m.box((0, -.43, 1.38), (.07, .05, .05), "bone")
         for sx in (L, R):
@@ -1273,7 +1309,7 @@ def hexer(m):
     m.loft([bot, mid, top, sh, nk], ["mud", robe, robe, robe])
     m.box((0, -.16, 1.0), (.14, .02, .85), "team", rot=(.1, 0, 0))   # sash panel hanging down the front
     m.limb((-.14, -.16, 1.40), (.18, -.15, .96), .04, .04, "team", wide=(1, .4))
-    skirt(m, "team", 1.40, 1.08, .20, .14, cy=-.12, n=8, flare=1.5, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))  # mantle
+    skirt(m, "team", 1.41, 1.08, .20, .14, cy=-.12, n=8, flare=1.5, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))  # mantle
     # hood, deep and pointed, face a black hollow with a bone beak mask
     m.lathe([(.14, -.12), (.14, 0), (.10, .12), (0, .27)], 6, robe, X((0, -.30, 1.50), (-.45, 0, 0)))
     m.blob((0, -.37, 1.47), (.075, .06, .09), "mud", n=5)
@@ -1375,8 +1411,8 @@ def longbowman(m):
     skirt(m, "leather", 1.0, .64, .15, .11, flare=1.25, jit=(0, .08, .02, .06, .1, .01, .05, .09))
     skirt(m, "team", 1.53, 1.20, .18, .13, flare=1.65, mud=None, jit=(0, .1, .03, .12, .05, .09, .02, .07))  # mantle
     head(m, 1.61)
-    cap(m, 1.65, "leather")
-    m.limb((.06, -.01, 1.68), (.12, .10, 1.93), .016, 0, "bone", n=3)  # feather
+    cap(m, 1.70, "leather")
+    m.limb((.06, -.01, 1.72), (.12, .10, 1.97), .016, 0, "bone", n=3)  # feather
     quiver(m, (.12, .18, .78), (-.12, .19, 1.40), r=.06, arrows=6)
     m.limb((.20, -.10, .93), (.22, -.14, .66), .03, .02, "leather")  # arrows sheaf on the hip
     with m.gear("far"):
@@ -1457,14 +1493,14 @@ def lamp_sister(m):
     lantern_pole(m, hand, d, back=.95, front=1.30)
     arm(m, L, (.24, -.42, 1.24), "cloth", "cloth", "skin", r=.046, hint=(0, .3, -1))  # open hand
     m.box((.14, -.16, .96), (.12, .04, .16), "leather")  # prayer book at the belt
-    m.limb((-.14, -.16, 1.04), (-.10, -.18, .86), .02, .015, "bone", n=3)  # beads
+    m.limb((-.14, -.135, 1.04), (-.10, -.145, .86), .02, .015, "bone", n=3)  # beads
 
 
 @unit("chaplain", "Lantern Chaplain", "player")
 def chaplain(m):
     m.scale = FOOT * 1.02
     # a chaplain: dark cassock, mail and a steel cap, a long team surcoat, a censer swung on chains, a book
-    legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "leather"), stance=.16, fy=(-.11, .11))
+    legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "leather"), stance=.13, fy=(-.078, .078), bone=.412)
     torso(m, ["cloth_dark", "mail", "mail"], bulk=1.10)
     skirt(m, "cloth_dark", 1.02, .12, .17, .13, n=8, flare=1.5, jit=(0, .08, .02, .1, .04, .09, .0, .06))
     tabard(m, "team", zt=1.47, zb=.34, w=.17)
@@ -1491,7 +1527,7 @@ def ram_crew(m, off):
         skirt(m, "padded", .98, .62, .16, .12, flare=1.25)
         tabard(m, "team", zt=1.46, zb=.70, w=.15)
         head(m, 1.60)
-        cap(m, 1.64, "padded")
+        cap(m, 1.69, "padded")
         arm(m, R, (-.26, -.40, 1.06), "padded", "cloth_dark", "leather", r=.05)
         arm(m, L, (.26, -.40, 1.06), "padded", "cloth_dark", "leather", r=.05)
 
@@ -1524,7 +1560,7 @@ def ram(m):
         m.box(c, (ln, 3.5, .07), "team", rot=(0, sx * ang, 0))
         for y in (-1.7, -.9, -.1, .7, 1.5):
             m.box((c[0], y, c[2] + .05), (ln, .07, .06), "wood", rot=(0, sx * ang, 0))
-    m.limb((0, -1.85, 2.40), (0, 1.65, 2.40), .06, .06, "wood", n=4)         # ridge
+    m.limb((0, -1.87, 2.40), (0, 1.67, 2.40), .06, .06, "wood", n=4)         # ridge
     for y in (-1.85, 1.65):
         m.plate([(-run, 1.83), (run, 1.83), (0, 2.38)], .05, "wood", X((0, y, 0)))
     # the beam on chains, an iron-shod ram's head and bands of rust
@@ -1841,7 +1877,7 @@ def barrow_rider(m):
         m.box((0, -.80, 1.76), (.20, .28, .10), "rust", rot=(-.5, 0, 0))                       # crinet plate
         for sx in (L, R):  # horse horns
             m.limb((sx * .07, -1.08, 1.90), (sx * .18, -1.12, 2.12), .035, 0, "bone", n=3)
-    m.box((0, .08, 1.55), (.34, .52, .10), "leather")
+    m.box((0, .08, 1.55), (.36, .52, .10), "leather")
     with m.at((0, 0, .70)):
         seat(m, sx_leg=.39, foot_y=-.06, trousers="rot", boots="rust")
         torso(m, ["mail", "rust", "rust"], bulk=1.12, d=.13)
@@ -1900,7 +1936,7 @@ def corpse_candle(m):
             m.blob(pt + V((0, 0, .16)), (.10, .10, .17), "glow", n=6)
         for a in (0, 2.1, 4.2):
             m.limb(pt + V((.09 * cos(a), .09 * sin(a), .10)), pt + V((.15 * cos(a), .15 * sin(a), .28)), .02, 0, "rust", n=3)
-    m.blob((.14, -.13, .88), (.05, .045, .055), "bone", n=5)  # skull on the belt
+    m.blob((.13, -.11, .90), (.05, .045, .055), "bone", n=5)  # skull on the belt
 
 
 @unit("rot_cantor", "Rot Cantor", "enemy")
@@ -1916,10 +1952,10 @@ def rot_cantor(m):
     nk = ring(0, -.18, 1.40, .09, .08, n)
     m.loft([bot, mid, top, sh, nk], ["mud", "cloth", "rot", "cloth"])
     m.box((0, -.15, .98), (.15, .02, .82), "team", rot=(.1, 0, 0))
-    skirt(m, "team", 1.40, 1.04, .21, .15, cy=-.10, n=8, flare=1.55, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
+    skirt(m, "team", 1.41, 1.04, .21, .15, cy=-.10, n=8, flare=1.55, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
     head(m, 1.58, "bone")
-    m.box((0, -.145, 1.56), (.11, .02, .035), "mud")
-    m.blob((0, -.145, 1.505), (.05, .015, .03), "mud", n=4)  # open mouth, chanting
+    m.box((0, -.118, 1.56), (.11, .02, .035), "mud")
+    m.blob((0, -.112, 1.505), (.05, .015, .03), "mud", n=4)  # open mouth, chanting
     m.lathe([(.13, 0), (.12, .10), (.075, .30), (.03, .46), (0, .50)], 6, "bone", X((0, -.14, 1.66), (-.2, 0, 0)))  # tall mitre
     m.box((0, -.205, 1.76), (.07, .02, .16), "team", rot=(-.2, 0, 0))
     # right arm swings the censer on its chain, a green reek rising from it
@@ -1997,7 +2033,7 @@ def deathless_guard(m):
     head(m, 1.62, "bone")
     m.box((0, -.095, 1.59), (.10, .02, .03), "mud")
     m.lathe([(.15, -.08), (.16, .05), (.13, .13), (0, .18)], 6, "rust", X((0, -.01, 1.64)))  # heavy helm
-    m.box((0, -.16, 1.62), (.14, .02, .03), "glow")  # a slit of grave light
+    m.box((0, -.147, 1.62), (.14, .02, .03), "glow")  # a slit of grave light
     for sx in (L, R):
         m.blob((sx * .34, 0, 1.47), (.16, .14, .10), "rust", n=6)
         m.limb((sx * .38, 0, 1.54), (sx * .44, 0, 1.76), .045, 0, "bone", n=4)  # a bone spike each side
@@ -2091,7 +2127,7 @@ def doom_rider(m):
         for sx in (L, R):  # long bone horns
             m.limb((sx * .07, -1.08, 1.92), (sx * .24, -1.14, 2.20), .045, .03, "bone", n=3)
             m.limb((sx * .24, -1.14, 2.20), (sx * .20, -1.26, 2.40), .03, 0, "bone", n=3)
-    m.box((0, .08, 1.55), (.34, .52, .10), "leather")
+    m.box((0, .08, 1.55), (.39, .52, .10), "leather")
     with m.at((0, 0, .70)):
         seat(m, sx_leg=.40, foot_y=-.06, trousers="rot", boots="rust")
         torso(m, ["rust", "rust", "steel"], bulk=1.2, d=.14)
@@ -2103,7 +2139,7 @@ def doom_rider(m):
         m.limb((0, 0, 1.47), (0, 0, 1.60), .19, .15, "rust", n=6)
         head(m, 1.62, "bone")
         m.lathe([(.15, -.08), (.16, .06), (.13, .15), (0, .20)], 6, "rust", X((0, -.01, 1.65)))  # great helm
-        m.box((0, -.16, 1.65), (.16, .02, .03), "glow")
+        m.box((0, -.147, 1.65), (.16, .02, .03), "glow")
         for sx in (L, R):  # antler crest
             m.limb((sx * .09, 0, 1.82), (sx * .26, -.02, 2.06), .035, .022, "bone", n=3)
             m.limb((sx * .18, -.01, 1.96), (sx * .32, -.05, 2.02), .022, 0, "bone", n=3)
@@ -2147,8 +2183,10 @@ def bone_catapult(m):
     for sx in (L, R):
         m.box((sx * .86, 2.05, .95), (.06, .06, .55), "bone")                 # its handles
     m.limb((0, 2.05, .95), (0, 2.55, 1.28), .015, .015, "cloth", n=3)         # the pull rope
-    ram_crew(m, (-1.25, 2.30, 0))
-    ram_crew(m, (1.25, 2.30, 0))
+    for sx in (L, R):  # a handspike through the windlass, in both of a man's hands
+        m.limb((sx * .78, 2.05, .95), (sx * 1.44, 2.05, 1.07), .03, .025, "bone", n=4)
+    ram_crew(m, (-1.12, 2.45, 0))
+    ram_crew(m, (1.12, 2.45, 0))
 
 
 # ---------------- The Cult (phase 7 Task 13c)
@@ -2190,8 +2228,8 @@ def cult_chain(m, a, b, sag=.10, n=7, r=.012, mat_="steel"):
     """A chain hanging between a and b: short links along a sagging curve."""
     a, b = V(a), V(b)
     pts = [a + (b - a) * (i / n) - V((0, 0, sag * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
-    for p, q in zip(pts, pts[1:]):
-        m.limb(p, q, r, r, mat_, n=4)
+    for i, (p, q) in enumerate(zip(pts, pts[1:])):  # flat links turned in turn, or it reads as a rod
+        m.limb(p, q, r * 1.5, r * 1.5, mat_, n=4, wide=(1, .4) if i % 2 else (.4, 1))
 
 
 def cult_robe(m, robe="sallow", hem=.30, waist=.15, sh=.20, stoop=0.0, hemmat="ash", n=8, top=1.42):
@@ -2287,8 +2325,8 @@ def flagellant(m):
     torso(m, ["sallow_dark", "skin", "skin"], bulk=1.02)
     for z, a in ((1.18, .2), (1.30, -.2), (1.40, .15)):  # scars
         m.box((0, -.125, z), (.24, .02, .02), "demon", rot=(0, a, 0))
-    cult_chain(m, (.18, -.12, 1.44), (-.16, -.13, 1.04), sag=.0, n=5, r=.016)
-    cult_chain(m, (-.18, -.12, 1.44), (.16, -.13, 1.04), sag=.0, n=5, r=.016)
+    cult_chain(m, (.18, -.128, 1.44), (-.16, -.14, 1.04), sag=.0, n=5, r=.016)
+    cult_chain(m, (-.18, -.128, 1.44), (.16, -.14, 1.04), sag=.0, n=5, r=.016)
     belt(m, "steel", w=.34, d=.23)
     skirt(m, "team", 1.00, .52, .16, .12, flare=1.35, jit=(0, .10, .03, .15, .05, .12, .0, .08))  # loincloth
     skirt(m, "team", 1.54, 1.34, .16, .11, flare=1.5, mud=None, jit=(0, .05, .02, .08, .0, .04, .06, .02))
@@ -2309,7 +2347,7 @@ def flagellant(m):
         m.shoulder = 0.0
     arm(m, L, (.30, -.22, 1.12), "skin", "steel", "steel", r=.052, hint=(.5, .2, -1))
     with m.carry(V((.30, -.22, 1.12))):
-        m.limb((.20, -.15, 1.05), (.34, -.12, .55), .012, .012, "steel", n=3)  # a loose chain from the left fist
+        cult_chain(m, (.30, -.23, 1.11), (.34, -.14, .55), sag=.0, n=7, r=.012)  # a loose chain from the left fist
 
 
 @unit("ashguard", "Ashguard", "enemy")
@@ -2418,7 +2456,7 @@ def pyre_priest(m):
     # a tall robed priest: a charred hem, a team mantle, a staff with a roaring brazier held high, a flame in the free palm
     cult_robe(m, "sallow", .31, .16, .21, stoop=.04, hemmat="char")
     m.box((0, -.150, .74), (.16, .02, .64), "team", rot=(.06, 0, 0))
-    skirt(m, "team", 1.42, 1.04, .22, .15, cy=-.05, n=8, flare=1.6, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
+    skirt(m, "team", 1.43, 1.04, .22, .15, cy=-.05, n=8, flare=1.6, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
     with m.at((0, -.04, 0)):
         head(m, 1.60)
         hood(m, "char", 1.61)
@@ -2431,7 +2469,7 @@ def pyre_priest(m):
     hl = V((.26, -.44, 1.34))
     arm(m, L, hl, "sallow", "ash", "skin", r=.05, hint=(.5, .4, -1))
     with m.carry(hl):
-        cult_flame(m, hl + V((0, -.02, .08)), h=.26, r=.06)
+        cult_flame(m, hl + V((0, -.01, .045)), h=.26, r=.06)
     m.blob((.14, -.115, .90), (.05, .045, .055), "bone", n=5)
 
 
@@ -2473,8 +2511,8 @@ def ember_mother(m):
         m.lathe([(.12, -.05), (.125, .02), (.09, .09), (0, .12)], 6, "ash", X((0, -.01, 1.60)))  # grey hair
         m.plate([(-.10, .0), (.10, .0), (.09, -.42), (0, -.34), (-.09, -.44)], .02, "ash", X((0, .09, 1.58)))
     hl, hr = V((.15, -.44, 1.08)), V((-.15, -.44, 1.08))
-    arm(m, L, hl, "sallow", "skin", "skin", r=.048, hint=(.5, .4, -1))
-    arm(m, R, hr, "sallow", "skin", "skin", r=.048, hint=(-.5, .4, -1))
+    arm(m, L, hl, "team", "skin", "skin", r=.048, hint=(.5, .4, -1), sw=.18)  # the shawl covers the upper arms
+    arm(m, R, hr, "team", "skin", "skin", r=.048, hint=(-.5, .4, -1), sw=.18)
     with m.carry(hl):
         m.lathe([(.04, -.07), (.12, -.03), (.15, .03), (.13, .05)], 8, "rust", X((0, -.46, 1.10)))
         m.blob((0, -.46, 1.14), (.12, .12, .06), "ember", n=6)
@@ -2527,7 +2565,7 @@ def horror_binder(m):
     m.box((0, -.15, 1.62), (.13, .02, .03), "ember")
     for a in range(7):  # the iron crown
         ca = a * 2 * pi / 7
-        m.limb((.14 * cos(ca), -.01 + .14 * sin(ca), 1.76), (.17 * cos(ca), -.01 + .17 * sin(ca), 1.98), .03, 0, "rust", n=3)
+        m.limb((.11 * cos(ca), -.01 + .11 * sin(ca), 1.74), (.16 * cos(ca), -.01 + .16 * sin(ca), 1.98), .03, 0, "rust", n=3)
     sx_hands = ((R, (-.46, -.48, 1.12)), (L, (.46, -.48, 1.12)))
     for sx, h in sx_hands:
         arm(m, sx, h, "char", "rust", "rust", r=.058, hint=(sx * .5, .4, -1))
@@ -2654,7 +2692,7 @@ def martyr_ram(m):
             m.box((c[0], y, c[2] + .05), (ln, .07, .06), "char", rot=(0, sx * ang, 0))
         for y, w in ((-1.2, .7), (.3, .9), (1.3, .5)):  # scorch patches on the hide
             m.box((c[0] + sx * .1, y, c[2] + .045), (ln * .5, w, .03), "char", rot=(0, sx * ang, 0))
-    m.limb((0, -1.85, 2.40), (0, 1.65, 2.40), .06, .06, "char", n=4)
+    m.limb((0, -1.87, 2.40), (0, 1.67, 2.40), .06, .06, "char", n=4)
     for y in (-1.85, 1.65):
         m.plate([(-run, 1.83), (run, 1.83), (0, 2.38)], .05, "char", X((0, y, 0)))
     for y, s in ((-1.2, .9), (-.3, 1.15), (.5, .8), (1.3, 1.0)):  # fire along the ridge
@@ -3179,8 +3217,10 @@ def mangonel(m):
     for sx in (L, R):
         m.box((sx * .86, 2.05, .95), (.06, .06, .55), "wood")                # its handles
     m.limb((0, 2.05, .95), (0, 2.55, 1.28), .015, .015, "cloth", n=3)        # the pull rope
-    ram_crew(m, (-1.25, 2.30, 0))
-    ram_crew(m, (1.25, 2.30, 0))
+    for sx in (L, R):  # a handspike through the windlass, in both of a man's hands
+        m.limb((sx * .78, 2.05, .95), (sx * 1.44, 2.05, 1.07), .03, .025, "wood", n=4)
+    ram_crew(m, (-1.12, 2.45, 0))
+    ram_crew(m, (1.12, 2.45, 0))
 
 
 
@@ -3286,7 +3326,7 @@ def veil_mother(m):
     hood(m, "sallow_dark", 1.63, veiled=True)
     m.plate([(-.14, .14), (.14, .14), (.20, -.34), (.10, -.38), (0, -.30), (-.10, -.39), (-.20, -.32)], .02, "team", X((0, -.14, 1.59)))
     m.plate([(-.22, .0), (.22, .0), (.30, -.50), (0, -.40), (-.30, -.48)], .02, "team", X((0, .09, 1.52)))
-    cult_horns(m, (0, 0, 1.78), sx_out=.12, up=.22, mat_="bone")
+    cult_horns(m, (0, 0, 1.73), sx_out=.12, up=.25, mat_="bone")
     hand = V((-.28, -.32, 1.12))
     arm(m, R, hand, "sallow_dark", "bone", "bone", r=.05, hint=(-.5, .4, -1))
     with m.carry(hand):
@@ -3318,7 +3358,7 @@ def cairn_lord(m):
     m.limb((0, 0, 1.47), (0, 0, 1.58), .18, .14, "rust", n=6)
     head(m, 1.63, "flesh_dead")
     m.lathe([(.14, -.08), (.15, .05), (.12, .13), (0, .17)], 6, "rust", X((0, -.01, 1.66)))
-    m.box((0, -.15, 1.64), (.15, .02, .03), "glow")  # a green slit of light
+    m.box((0, -.140, 1.64), (.15, .02, .03), "glow")  # a green slit of light
     for sx in (L, R):  # two great horns
         m.limb((sx * .13, 0, 1.76), (sx * .26, -.04, 1.88), .04, .03, "bone", n=4)
         m.limb((sx * .26, -.04, 1.88), (sx * .24, -.14, 2.06), .03, 0, "bone", n=4)
@@ -3345,7 +3385,7 @@ def pale_herald(m):
     m.box((0, -.16, 1.0), (.14, .02, .90), "team", rot=(.08, 0, 0))
     skirt(m, "team", 1.46, 1.10, .22, .16, cy=-.06, n=8, flare=1.6, mud=None, jit=(0, .09, .02, .12, .05, .1, .0, .07))  # mantle
     head(m, 1.60, "bone")
-    m.box((0, -.145, 1.58), (.11, .02, .035), "mud")
+    m.box((0, -.118, 1.58), (.11, .02, .035), "mud")
     m.lathe([(.135, 0), (.12, .12), (.07, .36), (.02, .56), (0, .62)], 6, "bone", X((0, -.14, 1.67), (-.18, 0, 0)))  # taller mitre
     m.box((0, -.21, 1.84), (.06, .02, .20), "team", rot=(-.18, 0, 0))
     hr = arm(m, R, (-.28, -.36, 1.42), "bone", "bone", "bone", r=.048, hint=(-.5, .4, -1))
@@ -3449,8 +3489,8 @@ def stone_seer(m):
     with m.carry(hand):
         m.limb(V(hand) - d * 1.0, V(hand) + d * .95, .026, .022, "wood", n=5)  # the staff
         boulder(m, V(hand) + d * 1.06, .14)
-    m.limb((.17, -.10, .98), (.30, -.14, .78), .01, .01, "leather", n=3)
-    boulder(m, (.30, -.14, .73), .07)
+    m.limb((.17, -.10, 1.00), (.27, -.13, .82), .01, .01, "leather", n=3)  # it hangs down the hip
+    boulder(m, (.28, -.13, .77), .07)
 
 
 @unit("howl_mother", "Howl Mother", "enemy")
@@ -3571,7 +3611,7 @@ def sky_reader(m):
     for row, (z0, r0) in enumerate(((1.56, .18), (1.36, .21), (1.14, .24))):  # three rows of feathers over the shoulders and back
         for k in range(7):
             a = -.35 + k * (pi + .70) / 6
-            c = V((r0 * cos(a), .02 + r0 * .74 * sin(a), z0))
+            c = V((r0 * cos(a), .02 + r0 * .74 * sin(a) + row * .007, z0))  # each row a little behind the one above
             out = V((cos(a), sin(a), 0))
             tip = c + out * .09 + V((0, 0, -.36))
             m.limb(c, tip, .070, .012, "team" if (k + row) % 3 == 0 else ("grey" if row % 2 else "fur_pale"), wide=(1, .32), n=4)
@@ -3640,4 +3680,5 @@ def chain_warden(m):
             m.limb(c + V((.09 * cos(u), 0, .09 * sin(u))), c + V((.09 * cos(v), 0, .09 * sin(v))), .020, .020, "rust", n=4)
 
 
-main()
+if __name__ == "__main__":
+    main()

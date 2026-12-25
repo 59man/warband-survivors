@@ -1464,3 +1464,47 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
   camp has the building that hires them. Before, the Beasts never got a man back; nobody had decided that. The camp has the switch "Refill: on / off" of a town. The computer's Beasts do the same.
 - **The sign:** a regiment below full carries "+N" on its card in the town, the camp and the army panel: the men it gains next turn; a grey "+0" when none, the tooltip says why. Rule and sign read one
   plan (`Campaign.refill_plan`; `refill_forecast` counts with the gold the round will find), so the number shown is the number that comes, unless the gold is spent first.
+
+## Asset check (owner note 60, 2026-12-24)
+
+- Result per asset: `docs/refs/2026-12-24_asset_check.md`. Silhouettes and designs unchanged, faults only.
+- A hit of the checker is a fault only if it shows in the game. Same-plane overlaps under about 110 cm2 between near colours stay.
+- Townsfolk: a coat longer than 0.4 of its wearer's height unit gets legs 0.07 off the middle (else 0.1) and 80 % as thick.
+
+## A menu picture for each faction and the gate (owner notes 20 and 32, 2026-12-24)
+
+- **Four pictures**, one drawn by lot at each start and kept until the game closes, also dimmed behind the other menu screens: the Lantern Holds'
+  street, the Hollow Host's avenue of crypts and ribs up to the black spires, the Briarhorn Kin's war camp up to the den, the Sallow Covenant's
+  brick street with shrines, gibbets and pyres up to the temple. A new faction needs a place in `menu_scenes.py`, a night in `menu.py` (`NIGHTS`)
+  and a look for its signs; a test fails without them.
+- **The six signs hang at the same places in all four** (the Options sign moved a little inwards for the horns). The Lantern Holds' hang on iron arms
+  from the houses, the others' on arms from posts beside the way, crowned with skulls, horned skulls or iron spikes.
+- **The gate:** an arch of cut stones, 4.2 m wide and 5.2 m high, in a wall 3 m deep; a grille of timber and iron (9 uprights with points,
+  3 crossbars) that hangs out of a slot in the arch and runs in grooves down both sides; arched leaves of planks open 145 degrees against the wall;
+  the road and open land through it. The torches sit on the gate wall above the leaves.
+- Stored as WebP (quality 92): 2.3 MB for all four, the one picture before was 6.5 MB. Full size takes about 30 s each on the graphics card.
+
+## The two lessons (owner note 21, 2026-12-24)
+
+- **Battle, 17 steps:** 60 spearmen, 40 archers and 30 riders against 120 skeleton swarm on a 200 x 130 field, no heroes. The foe waits until the step "Win".
+- **Campaign, 14 steps:** 2000 gold, an army of 120 spearmen, 60 archers and a ram, an empty village one turn away, a walled fort with 60 swarm one turn past it. The foe takes no turns.
+- The ram is there so the siege can be assaulted in the turn the army arrives; the last step says that without one you wait for ladders.
+- **Only "offered" is remembered** (`game/tutorial_offered`). A finished lesson needs no mark: nothing reads it.
+- The way in is a small oak button "Lessons" in the top right corner, not a new street sign: the menu pictures were being redrawn at the same time.
+
+## Weapons that lead, bow or blade, morale signs (owner notes 17 to 19, 22, 23 and 33, 2026-12-24)
+
+- **A long weapon leads its arms**, not the other way round: the clip moves the weapon, the arms follow. An arm that swings stiff from the shoulder pulls the second hand off the shaft.
+- **Flail:** the ball comes a quarter of the blow behind the hand, on its chain.
+- **Bow or blade is a player's order** and stays until he gives the other one. With blades a shooter counts as melee in everything, `melee_dmg` every `BLADE_TIME` 1.0 s, about half a Recruit's blows for an Archer.
+- **The computer** draws blades when a regiment has no shot left or half its men fight hand to hand (`BLADES_CLOSE` 0.5), and takes the bows again with no foe within `BLADES_FAR` 20 m.
+- **Wavering and routing have a shape of their own**, not only a colour: an exclamation mark, a torn white flag that flashes, cracks for the Dead, who crumble.
+- **One click on the Captain's portrait selects him**, Shift adds him, a second click brings the camera to him.
+
+## Roads one cell wide, ways that are the cheapest (owner note 61, 2026-12-24)
+
+- **Cause of the double roads:** `AStarGrid2D` guesses 1 a cell for the way still to go, a road cost 0.6, so its answer was often not the cheapest way. Links then took different ways side by side.
+  The path grid's weights are now counted in roads (`MapGrid._weight`), so no cell weighs less than the guess; and a road cell no link uses in the end is land again (`_settle_roads`).
+- **Counted on 120 maps** (`tests/map_check.gd`, 40 seeds a size): maps with double roads 79 before, 0 after; road cells no link uses 1886 before, 0 after.
+- **Armies walk better too**, all factions alike: of 1776 town pairs the way was dearer than the cheapest in 1306, by 8 to 11 % on average and 62 % at most; now in none. A search takes 0.08 to 0.16 ms instead of 0.04 to 0.11.
+- Some neutral towns change their size on the same seed: it follows the length of the way to the nearest home. The balance of a campaign was not measured again.

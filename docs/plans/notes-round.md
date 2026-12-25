@@ -42,23 +42,44 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 58. Shooters: no third hand in the game, in both weapon states and on the cards.
 - [x] 22. Bow or blade: key R and a button; the computer uses it too.
 - [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
+- [ ] 62. Ctrl + A selects all regiments, more keys and icon buttons for each kind of troop.
+- [ ] 63. One click on the Captain's portrait selects him and brings the camera (17 did it with the second click).
+- [ ] 64. A button Clear beside Random in the quick battle's army builder, for each side.
+- [ ] 65. The charge's bonus damage; asked what he means (show it on the cards, make it stronger, or show it when it lands).
+- [ ] 66. In a melee the whole regiment fights: idle men of a line come up too, and a regiment in a formation breaks out when it attacks; only one that holds its place in a formation keeps its ranks.
+- [ ] 67. The right button shows every man's place in the formation as it will stand, not only a line.
+- [ ] 68. One height map for the battlefield: hills as part of the land, varied fields, slopes with rules. Big: its own design and plan first.
+- [ ] 69. More units for the Briarhorn Kin (11) and the Covenant (14), about 16 like the other two; first a list for him to choose from.
 
 ## Part 3: the campaign
 
 - [x] 26. One bridge for each road crossing, along the road, bank to bank.
 - [x] 28. The Beasts refill in camp; a sign on each card with the men it gets next turn.
 - [x] 30. Raiding reach 5 cells with its own number, the area shown on the map, nearest town counts.
+- [ ] 61. A skill `map-check` for the faults of the campaign map and the battle map, with a command that counts them over many maps; first fault: roads several cells wide. (Roads fixed and counted on `notes-mapcheck`; the skill and the battle map part are open.)
 
 ## Part 4: pictures
 
-- [ ] 59. A check of whole scenes, then the four town pictures corrected. First in this part, because 20, 32 and 31 use the same check.
-- [ ] 60. Every asset made in Blender checked again with the skill pack, the MCP server and our own list of mistakes; faults corrected, a table for the owner. After 59, with the same check.
-- [ ] 20. The menu's gate.
-- [ ] 32. A main menu picture for each faction, one drawn by lot at each start.
+- [x] 59. A check of whole scenes, then the four town pictures corrected. Built 2026-12-24, pictures in `docs/refs/2026-12-24_town_screen_*.jpg`. First in this part, because 20, 32 and 31 use the same check.
+- [x] 60 (built 2026-12-24, table `docs/refs/2026-12-24_asset_check.md` on `town-screen`). Every asset made in Blender checked again with the skill pack, the MCP server and our own list of mistakes; faults corrected, a table for the owner. After 59, with the same check.
+- [x] 20. The menu's gate.
+- [x] 32. A main menu picture for each faction, one drawn by lot at each start.
 - [ ] 31. Victory and defeat: eight scenes, two music tracks, a short ending on the battlefield.
+- [ ] 70. The battle map and the campaign map look alike and get more detail. After the merge of this round; step 1 (one look) first, with before and after pictures for him; the battlefield's ground after 68.
+- [ ] 76. The new campaign screen: a hand-drawn map with its land, and faction cards with story, strong and weak sides, playstyle and heroes. A picture of the layout for him first.
 
 ## Part 5: last
 
 - [ ] 29. Prices measured at equal cost; clear cases corrected; table for the owner.
 - [ ] 21. Two playable lessons, battle and campaign.
 - [ ] Full self-check, handoff, push to GitHub (his OK given for this one push).
+
+## After this round
+
+Each is too big for a note task: a short design with his answers (in `docs/notes.md`) first, then its own plan. Order chosen by him, 2026-12-25.
+
+- [ ] 72. New faction: conquistadors with steam machines and guns; the ribauldequin first of all.
+- [ ] 73. More varied land on the generated map: jungle, deep forest, mountains, plains. Together with 68 and 70.
+- [ ] 74. Dead bodies stay on the battlefield. Before 71, whose people eat them.
+- [ ] 75. Baked skeletons for animals: first a test with one horse and one snake, he chooses from the result. Before 71.
+- [ ] 71. New faction: the cannibal snake people of the jungle, with spider riders.

@@ -144,21 +144,38 @@ func test_pause_menu_text_is_readable() -> void:
 	T.eq(vp.gui_get_focus_owner(), resume, "Resume has the focus")
 
 
+func test_every_faction_has_its_menu_picture_and_places() -> void:
+	for kind: String in GameData.FACTIONS:
+		var dir: String = UiTheme.MENU_PICTURES + kind + "/"
+		for key in ["street", "new", "continue", "load", "quick", "options", "quit"]:
+			T.ok(ResourceLoader.exists(dir + key + ".webp"), "%s: the picture %s" % [kind, key])
+		T.ok(ResourceLoader.exists(dir + "places.json"), "%s: places.json" % kind)
+		var places: Dictionary = (load(dir + "places.json") as JSON).data
+		for field in ["size", "title", "signs", "fires", "smoke", "flame", "light", "embers", "ash"]:
+			T.ok(places.has(field), "%s: places.json has %s" % [kind, field])
+		T.ok(not places.get("fires", []).is_empty(), "%s: something burns" % kind)
+
+
 func test_every_sign_is_inside_the_window_and_none_overlap() -> void:
 	SaveGame.save(Campaign.create(1).state, "slot1", DIR) # Continue hangs too
-	var m := _menu()
-	var places: Dictionary = (load(MainMenu.PICTURES + "places.json") as JSON).data
-	var boards: Array[Rect2] = []
-	for key in ["new", "continue", "load", "quick", "options", "quit"]:
-		var b := m.button(key)
-		T.ok(b.is_visible_in_tree() and b.text != "", "%s hangs with its name" % key)
-		T.ok(SCREEN.encloses(b.get_global_rect()), "%s: the whole sign is in a 16:10 window: %s" % [key, b.get_global_rect()])
-		var words := m._street.get_global_transform() * MainMenu._rect(places.signs[key].words)
-		var wide := b.get_theme_font(&"font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size(&"font_size")).x
-		T.ok(wide <= places.signs[key].words[2], "%s: the name fits on its board (%d of %d)" % [key, wide, places.signs[key].words[2]])
-		for other in boards:
-			T.ok(not other.intersects(words), "%s: its board is free" % key)
-		boards.append(words)
+	for kind: String in GameData.FACTIONS:
+		UiTheme.menu_kind = kind
+		var m := _menu()
+		var places: Dictionary = (load(UiTheme.menu_folder() + "places.json") as JSON).data
+		var boards: Array[Rect2] = []
+		for key in ["new", "continue", "load", "quick", "options", "quit"]:
+			var what := "%s, %s" % [kind, key]
+			var b := m.button(key)
+			T.ok(b.is_visible_in_tree() and b.text != "", "%s hangs with its name" % what)
+			T.ok(SCREEN.encloses(b.get_global_rect()), "%s: the whole sign is in a 16:10 window: %s" % [what, b.get_global_rect()])
+			var words := m._street.get_global_transform() * MainMenu._rect(places.signs[key].words)
+			var wide := b.get_theme_font(&"font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size(&"font_size")).x
+			T.ok(wide <= places.signs[key].words[2], "%s: the name fits on its board (%d of %d)" % [what, wide, places.signs[key].words[2]])
+			for other in boards:
+				T.ok(not other.intersects(words), "%s: its board is free" % what)
+			boards.append(words)
+		m.free()
+	UiTheme.menu_kind = ""
 
 
 func test_pointing_at_a_sign_lights_only_that_one() -> void:
