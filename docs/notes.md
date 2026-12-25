@@ -252,3 +252,11 @@ Added 2026-12-24 ("do every note, in order"):
   ash fiend and the bound horror), Briarhorn Kin 11. The Kin have no third rank on foot, one engine and no foot shooters but the rock thrower; the Covenant have no third rank of shooters and one engine. Recommendation: bring
   both to about 16 with kinds of their own, never copies of the Humans' tree: the Kin stay without mages, the Covenant without cavalry (his rule). First a list of proposed units with their role for him to choose from, then models
   (skill `blender-asset-check`), animations, cards, prices (with note 29) and a balance measurement.
+- [ ] **70. Better graphics and more detail on the battle map and the campaign map, and the two should look alike** (owner, 2026-12-25). Looked up on `main`: the two share almost nothing. The battle has a pale warm sun, shadows and
+  filmic tone mapping; the map a cold blue sun, no shadows (`sun.shadow_enabled = false` in `view/map_view.gd`, a limit from the integrated GPU that is gone) and no tone mapping. The ground colours differ (`view/ground.gdshader`
+  brown mud and olive grass, `view/map_terrain.gdshader` brighter green) and the map's trees are plain cones. A battle takes only the ground type, river yes or no and the weather from the map, never a road, a town near by or
+  the slope. Steps, in this order: (1) one look: the same sun, tone mapping, ground colours and tree shapes on both, shadows on the map, soft contact shadows (SSAO; Godot's docs list it for the present renderer, not tried
+  here); (2) more detail: thicker grass in clumps, pebbles and worn ground in battle; mixed forests, rocks on hills, fields round towns and a softer edge on the map; (3) the battlefield matches its place on the map: its road,
+  a town or hills on the horizon, the same kind of forest; (4) perhaps the Forward+ renderer: both scenes draw with it on the RX 9060 XT, but all lights need setting again and the frame rate is not measured. No photo
+  textures (`docs/design.md`: low-poly, readable from above). Step 1 can go before note 68; the battlefield's ground in steps 2 and 3 comes after 68, which replaces that ground. Build after the notes round is merged, its
+  branches change both view files. Start step 1 with before and after pictures for him.

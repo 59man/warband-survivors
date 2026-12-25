@@ -65,6 +65,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 20. The menu's gate.
 - [x] 32. A main menu picture for each faction, one drawn by lot at each start.
 - [ ] 31. Victory and defeat: eight scenes, two music tracks, a short ending on the battlefield.
+- [ ] 70. The battle map and the campaign map look alike and get more detail. After the merge of this round; step 1 (one look) first, with before and after pictures for him; the battlefield's ground after 68.
 
 ## Part 5: last
 
