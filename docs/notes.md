@@ -311,3 +311,7 @@ Added 2026-12-24 ("do every note, in order"):
   head and feathers. The game hides it except while he loads, but there it is an arrow too. Corrected on the branch `sun-forged-crown` while the Musketeer is built (note 72, step 3).
 - [ ] **81. A belt across the Musketeer's chest is there only in front, not on the back** (owner, 2026-12-26). Looked up: the bandolier with the powder charges in `musketeer` (`tools/blender/units.py`) was built on the chest
   only; the sash goes all the way round. Corrected on the branch `sun-forged-crown` with note 80. The other troops' straps across the chest are looked at too.
+- [ ] **82. The unit models sorted into folders by faction** (owner, 2026-12-26: easier to search and to look through the models). His sentence was garbled ("please not to split the asset models of units by factions
+  for on main"); read as "please note: split them", on `main`. Looked up: 254 `.glb` files lie side by side in `assets/models/`, each troop twice or more (`<key>.glb` to look at, `<key>_ss.glb` and its variants `_v1`, `_v2` for the game);
+  only `city/` has a folder. The path is written out in about 25 places (`view/unit_renderer.gd`, `view/map_view.gd`, the tools and the tests), so first one function `GameData.model_path(key)`, then the move with `git mv` together
+  with the `.import` files; `units.py`, `tools/build_units.sh` and `tools/view_model.sh` must write and find the same folders. Models that several factions share go into a folder `shared`. Best done after the Crown is merged, or its new models clash with the move.
