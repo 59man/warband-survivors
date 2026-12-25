@@ -68,7 +68,7 @@ func test_flank_by_band() -> void:
 	T.eq(Combat.hit_side(att, man), Combat.FRONT, "a loose man facing his attacker takes it in front")
 
 
-## True when `u` stands in an outer file of his band and `t` is on that side of it.
+## True when `u` stands in an outer file of his band and `t` is on that side of it (or was when he chose him, up to 0.2 s ago).
 func outer(s: BattleSim, u: SimUnit, t: SimUnit) -> bool:
 	var b: Dictionary = s.sides[u.side].bands[u.band]
 	var n: int = b.ranks.size()
@@ -76,10 +76,10 @@ func outer(s: BattleSim, u: SimUnit, t: SimUnit) -> bool:
 	var count := w if u.rank < (n - 1) / w else n - (n - 1) / w * w
 	var across: Vector2 = b.facing.orthogonal()
 	var d := (t.pos - u.slot).dot(across)
-	return (u.file == 0 and d < 0.0) or (u.file == count - 1 and d > 0.0)
+	return (u.file == 0 and d < 0.3) or (u.file == count - 1 and d > -0.3)
 
 
-## In a shape that holds its ranks (an attack puts the halberdiers back in a line: only the wall is judged; a loose line breaks into a melee: owner 2026-12-22, test_melee_contact.gd).
+## In a shape that holds its ranks and is attacked (the halberdiers attack, so they fight man to man: owner note 66, test_melee_contact.gd): only the wall is judged.
 func test_only_front_ranks_strike() -> void:
 	var s := battle({ swordsman = 40 }, { halberdier = 40 })
 	for side in 2:

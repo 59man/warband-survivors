@@ -1263,6 +1263,7 @@ func _new_band(side: int, key: String, rid: int, order: int, at: Vector2, facing
 		burst = -1, # the target its cavalry charge has landed on: the riders break ranks (_brawl_target) ...
 		over = Vector2.ZERO, # ... and this moves their slots onto the foe's block (_aim)
 		away = 0, # the step until which its riders break off from a melee at most (_break_off); 0: they do not
+		melee = -1, # the step one of its men last stood in contact with a foe: then the men with no foe come up (_join_target)
 		near_at = -1, # _brawl_target: the step `near` was found at; near: a foe within reach of its block then
 		near = false,
 		ride = 0.0, # metres its landed charge still carries it on into the foe (GameData.RIDE_IN, _ride_in, _march)
@@ -1861,6 +1862,7 @@ func _update(u: SimUnit) -> void:
 		if u.rank >= 0 and not u.ranged and dist <= rch + t.radius + slack and not t.routed:
 			var mine: Dictionary = sides[u.side].bands[u.band]
 			mine.fight += t.pos - u.pos # its band halts towards the fight (_march)
+			mine.melee = _step_index
 			if u.cls == "cav" and u.brawl and t.band >= 0 and mine.burst != band_key(t) and (band_key(t) == mine.target or (mine.target < 0 and mine.burst < 0)):
 				mine.burst = band_key(t)
 				mine.over = Vector2.ZERO # until the next _aim
@@ -3870,7 +3872,7 @@ func _think(u: SimUnit) -> void:
 		var t := u.target
 		if u.rank >= 0: # phase E Task 3: in ranks he strikes from his slot (_rank_target), or breaks out to fight (brawl)
 			u.target = _rank_target(u, s.bands[u.band])
-			u.brawl = u.target != null and not GameData.SHAPES[u.shape].get("holds_ranks", false)
+			u.brawl = u.target != null and not _keeps_ranks(u, s.bands[u.band])
 			if u.brawl and u.ranged: # a shooter leaves his slot only for a foe too near to shoot at; a mage and a mounted shooter never do
 				u.brawl = (
 					not u.mage and u.kite <= 0.0 and hits_melee(u, u.target)
@@ -3951,8 +3953,9 @@ func _rank_target(u: SimUnit, b: Dictionary) -> SimUnit:
 		return t
 	if b.away > 0: # breaking off: no foe holds him but one of the regiment he is sent at
 		return _band_man(b.target, u.pos, rch) if b.target >= 0 else null
-	if not GameData.SHAPES[u.shape].get("holds_ranks", false):
-		return _brawl_target(u, b)
+	if not _keeps_ranks(u, b):
+		var foe := _brawl_target(u, b)
+		return foe if foe != null else _join_target(u, b)
 	var out := 0.0 # the side of the band an outer file's man may strike to: -1 file 0, 1 the last file, 0 any
 	var fig: bool = u.shape != "line" and GameData.SHAPES[u.shape].has("figure") # a wedge, square or ring: no files
 	if not fig and (u.rank > 1 or (u.rank == 1 and u.reach < GameData.SECOND_RANK_REACH)):
@@ -3978,6 +3981,23 @@ func _rank_target(u: SimUnit, b: Dictionary) -> SimUnit:
 	if u.rank >= 1 and out != 0.0 and (t.pos - u.slot).dot(b.facing.orthogonal()) * out <= 0.0:
 		return null # an outer file's man turns only to his own side
 	return t
+
+
+## True when the men of `u`'s band `b` fight from their slots: a shield wall, square, ring or wedge that holds or walks. One
+## sent to attack breaks out at contact like a line and forms up again when it is told to hold (owner note 66).
+func _keeps_ranks(u: SimUnit, b: Dictionary) -> bool:
+	return b.order != Order.CHARGE and GameData.SHAPES[u.shape].get("holds_ranks", false)
+
+
+## Owner note 66: the whole regiment fights. The foe man `u` comes up to when none is near his slot and his band is in a melee: the
+## nearest of the band it is sent at, else of any, within MELEE_JOIN_R of where he stands; null when none.
+func _join_target(u: SimUnit, b: Dictionary) -> SimUnit:
+	if b.melee < 0 or (_step_index - b.melee) * STEP > GameData.MELEE_JOIN_TIME:
+		return null
+	var t: SimUnit = _band_man(b.target, u.pos, GameData.MELEE_JOIN_R) if b.target >= 0 else null
+	if t == null or t.routed:
+		t = _nearest(u, u.pos, GameData.MELEE_JOIN_R)
+	return t if t != null and not t.routed else null
 
 
 ## The nearest foe inside the min_reach of shooter `u` (hits_melee), whoever his band shoots at; null when none. He is too

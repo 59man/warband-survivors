@@ -1547,3 +1547,10 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **Three men on a ladder, and the men on the wall push it off by themselves.** A push succeeds by chance, `LADDER_PUSH_WORK` 9 man-seconds on average with at most four pushing. A fixed count had an edge: below the climbing time nobody ever got up, just above it everybody did.
 - **A ladder breaks at its third fall** (`LADDER_FALLS`) and its file goes to the gate. Before, the computer sent men up to the same guards until the 900 s were out.
 - **Measured** (`test_ladders_cost_no_siege`, a storm on a town with four ladders, losses in men's worth, seeds 1 and 2): 506 and 527 and the siege lost before; 186 and 192 and won now. Without ladders 170 and 172.
+
+## The whole regiment fights (owner note 66, 2026-12-25)
+
+- **Once one man of a regiment is in contact, every man of it without a foe near his slot comes up** to the nearest foe within `MELEE_JOIN_R` 16 m of where he stands, first of the regiment it is sent at (`BattleSim._join_target`); it counts as in a melee until `MELEE_JOIN_TIME` 1 s after the last contact. `MELEE_ENGAGE_R` stays 6.
+- **A shield wall, square, ring or wedge keeps its ranks only while it holds or walks** (`_keeps_ranks`). Sent to attack, it breaks out at contact like a line.
+- **Measured** (armies of 300 to 340 a side, 90 s, seed 1; men without a foe in the foot regiments that fight, before and after): Cult against Dead 33 % and 0, Humans against Dead 24 % and 1, Cult against Cult 16 % and 3, Humans against Humans 3 % and 0. The worst single regiment had 10 % fighting before and 43 % now. A step cost about 3 % more in the same four battles, measured on a busy machine: to be measured again on a quiet one.
+- **The blocks do not walk through each other:** nobody is deeper than 5 m in the foe's block in the first 6 s; later at most 15 % of a side are, men who went round the ends. `test_melee_contact.gd` allows 20 %.

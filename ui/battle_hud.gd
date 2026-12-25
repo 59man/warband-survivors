@@ -1230,8 +1230,8 @@ static func _regiments_help() -> String:
 	t += "Regiments that do not fit on the field yet wait in the last strip and march in from your back edge, one a second,\n"
 	t += "as men fall; in deployment drag a waiting card to change the order.\n"
 	t += "RANKS: a regiment marches in ranks and stops where it meets a foe regiment. Then the men with a foe within %d m (a giant: %d m) of their\n" % [roundi(GameData.MELEE_ENGAGE_R), roundi(GameData.GIANT_ENGAGE_R)]
-	t += "place break ranks and fight man to man, the rest wait and come up as the front falls; when no foe is near they form up again.\n"
-	t += "A shield wall, square, ring or wedge keeps its ranks (only its front strikes, spears the second rank too).\n"
+	t += "place break ranks and fight man to man, and the rest come up into the gaps and round the ends of the fight; when no foe is near they form up again.\n"
+	t += "A shield wall, square, ring or wedge that holds its place keeps its ranks (only its front strikes, spears the second rank too); sent to attack, it breaks ranks at contact like a line.\n"
 	t += "A hit is front, flank or rear by the regiment's facing: the front is the way it faces, so take the foe on\n"
 	t += "the flank (x%.2f) or from behind (x%.2f) with a second regiment while the first holds it.\n" % [GameData.FLANK_DMG, GameData.REAR_DMG]
 	t += "CHARGE: a Charge orders the regiment in ranks at the nearest foe regiment. The first blow gets the charge bonus only after a\n"

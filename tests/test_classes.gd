@@ -25,12 +25,12 @@ extends RefCounted
 ## 2026-12-25, on purpose: sieges by the ladder and gate rules (52e7ff3, 26c82f1, GATE_HP_SCALE 2.75 in 11daebb), mirror by "bow or blade" (9edc512), and
 ## last_stand and mirror by the stronger charge (CHARGE_MIGHT, note 65); with that factor at 1.0 last_stand gave its old number again.
 const HASHES := {
-	skirmish = 670945378,
-	last_stand = 2177716381, # owner notes 37 to 39, 2026-12-24 (riders who meet a foe under any order break ranks, and break off when sent away) changed it on purpose
-	mirror = 2868213387,
+	skirmish = 3865609041, # the whole regiment fights (note 66, 2026-12-25) changed it on purpose, from 670945378
+	last_stand = 1329186728, # the whole regiment fights (note 66, 2026-12-25), from 2177716381
+	mirror = 3275414514, # note 66 changed it on purpose, from 2868213387
 	field = 2621383067,
-	siege = 1100193228, # walls all round and the square field (note 12, 2026-12-24) changed it on purpose, from 3424374685
-	defence = 2795023074, # the same change, from 1323634096
+	siege = 3442354696, # the ladder and gate rules (F and 27, 2026-12-25) changed it on purpose, from 1100193228
+	defence = 4278188797, # the same change, from 2795023074
 	crossing = 1127780903,
 }
 
