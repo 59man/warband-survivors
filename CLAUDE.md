@@ -54,8 +54,9 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
 - City kit (wall, gate, tower, keep, stair door, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
-- Main menu pictures and oak buttons: `blender -b -P tools/blender/menu.py -- street [--only street,new,..] [--percent 60] [--samples 16]`
-  writes `assets/ui/menu/*.png` and `places.json` (full size about 6 min, a draft 1 min), `-- oak` writes `assets/ui/oak_*.png`; then `--import`.
+- Main menu pictures and oak buttons: `blender -b -P tools/blender/menu.py -- <humans|dead|beasts|cult> [--only street,new,..] [--percent 60] [--samples 16]`
+  writes `assets/ui/menu/<kind>/*.webp` and `places.json` (full size about 6 min, a draft 1 min), `-- oak` writes `assets/ui/oak_*.png`; then `--import`.
+- End of a campaign, the scenes behind victory and defeat: `blender -b -P tools/blender/endings.py -- <kind> --look victory|defeat` writes `assets/ui/endings/<kind>/`; then `--import`.
 - Town screen (one painted scene for each faction, cut into layers for each building and level, by day and by lamplight):
   `blender -b -P tools/blender/town.py -- humans|dead|cult|beasts [--only keep_3,market_work] [--percent 40] [--samples 48]`
   writes `assets/ui/town/<kind>/*.webp` and `places.json`; `--view 3 --hour day|night --out <file>` draws one whole picture of the town at that level instead;
