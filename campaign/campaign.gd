@@ -75,6 +75,7 @@ static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: 
 			bones = CampaignData.start_bones(key),
 			meat = int(start.get("meat", 0)), # the Beasts' second store (phase 8 Part 3 Task 2): taken by raiding and burning
 			converts = 0, # the Cult's pool (phase 8 Part 4 Task 1)
+			coal = CampaignData.start_coal(key), # the Crown's machines (note 72)
 		}
 		if entry.has("name"):
 			f.merge({ name = entry.name, colour = entry.colour })
@@ -444,9 +445,64 @@ func _nearest_own_town(faction: int, cell: Vector2i) -> int:
 
 ## The movement points an army has each turn: CampaignData.ARMY_POINTS plus its champion's `points` effect.
 func army_points(a: Dictionary) -> float:
-	if a.get("champion", { }).is_empty():
-		return CampaignData.ARMY_POINTS
-	return CampaignData.ARMY_POINTS + float(Heroes.effect(a.champion).get("points", 0.0))
+	var n: float = CampaignData.ARMY_POINTS
+	if not a.get("champion", { }).is_empty():
+		n += float(Heroes.effect(a.champion).get("points", 0.0))
+	return n * 0.5 if short_of_coal(a.faction) and _burn_of(a) > 0 else n
+
+
+## The coal a coal faction (the Crown, note 72) has in store; 0 for any other.
+func coal(faction: int) -> int:
+	return int(state.factions[faction].get("coal", 0)) if faction >= 0 else 0
+
+
+## The coal its mines give a coal faction each round.
+func coal_income(faction: int) -> int:
+	var kind := faction_kind(faction)
+	if not CampaignData.economy(kind).get("coal", false):
+		return 0
+	var n := 0
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			n += int(CampaignData.building(kind, "coal_mine").coal_income[c.buildings.get("coal_mine", 0)])
+	return n
+
+
+## The coal the machines of army `a` burn in a turn on the march.
+static func _burn_of(a: Dictionary) -> int:
+	var n := 0
+	for g: Dictionary in a.regiments:
+		n += int(GameData.UNITS[g.key].get("burn", 0)) * int(g.men)
+	return n
+
+
+## What all machines in the faction's armies burn if every one of them marches: with less in store they march at half speed (army_points).
+func coal_need(faction: int) -> int:
+	var n := 0
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			n += _burn_of(a)
+	return n
+
+
+func short_of_coal(faction: int) -> bool:
+	return faction >= 0 and CampaignData.economy(faction_kind(faction)).get("coal", false) and coal(faction) < coal_need(faction)
+
+
+## The coal `men` machines of `key` cost: 0 for troops, and for a faction that has no coal rule.
+func coal_price(faction: int, key: String, men: int) -> int:
+	return int(GameData.UNITS[key].get("coal", 0)) * men if CampaignData.economy(faction_kind(faction)).get("coal", false) else 0
+
+
+## A round's coal: what the armies that marched have burnt, then what the mines give.
+func _coal_round(faction: int) -> void:
+	if not CampaignData.economy(faction_kind(faction)).get("coal", false):
+		return
+	var burnt := 0
+	for a: Dictionary in state.armies:
+		if a.faction == faction and a.points < army_points(a):
+			burnt += _burn_of(a)
+	state.factions[faction].coal = maxi(coal(faction) - burnt, 0) + coal_income(faction)
 
 
 ## The cells an army's champion adds to its sight (the `sight` effect), 0 without a hero.
@@ -632,6 +688,8 @@ func can_recruit(city: int, key: String, men := 0) -> String:
 			return "Not enough bones"
 		if eco.get("binding", false) and bound(c.owner) + n > binding(c.owner):
 			return "Binding full"
+	if coal(c.owner) < coal_price(c.owner, key, n):
+		return "Not enough coal"
 	if state.factions[c.owner].gold < GameData.UNITS[key].cost * n:
 		return "Not enough gold"
 	return ""
@@ -666,6 +724,7 @@ func recruit(city: int, key: String, men := 0) -> bool:
 	state.factions[c.owner].gold -= GameData.UNITS[key].cost * n
 	if CampaignData.economy(faction_kind(c.owner)).get("bones", false):
 		state.factions[c.owner].bones = bones(c.owner) - bone_price(key, n)
+	state.factions[c.owner].coal = coal(c.owner) - coal_price(c.owner, key, n)
 	c.garrison_regiments.append_array(state.new_regiments({ key: n }))
 	recruited[c.owner] = recruited.get(c.owner, 0) + n
 	return true
@@ -3526,6 +3585,7 @@ func _new_round() -> void:
 			var earned := bones_income(i) # a bones faction's graveyards (phase 8 Part 2): nothing for the others
 			if earned > 0:
 				state.factions[i].bones = bones(i) + earned
+			_coal_round(i) # what the Crown's machines burnt and its mines gave (note 72)
 			refill(i)
 			_eat(i) # a horde feeds on its meat, free in foe land (phase 8 Part 3 Task 2)
 	for c: Dictionary in state.cities:

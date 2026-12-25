@@ -206,6 +206,11 @@ func refresh() -> void:
 	_bar_bone_icon.visible = bones >= 0
 	_bar_bones.visible = bones >= 0
 	_bar_bones.text = "Bones %d" % bones if bones >= 0 else ""
+	if _burns_coal(): # the Crown's machines (note 72): the same place on the bar
+		_bar_bone_icon.kind = "coal"
+		_bar_bone_icon.visible = true
+		_bar_bones.visible = true
+		_bar_bones.text = "Coal %d" % c.coal(_owner())
 	var converts := _converts()
 	_bar_converts_icon.visible = converts >= 0
 	_bar_converts.visible = converts >= 0
@@ -1185,7 +1190,11 @@ func _update_panel() -> void:
 		if bones <= 0:
 			bones = -1
 		var nm: String = GameData.UNITS[key].name
-		card.set_price(price, _gold() >= price, bones)
+		var burnt: int = c.coal_price(_owner(), key, batch) if _owner() >= 0 else 0
+		if burnt > 0:
+			card.set_price(price, _gold() >= price and c.coal(_owner()) >= burnt, burnt, "coal")
+		else:
+			card.set_price(price, _gold() >= price, bones)
 		card.disabled = reason != ""
 		card.modulate = DIM if reason != "" else Color.WHITE
 		if reason != "":
@@ -1195,7 +1204,7 @@ func _update_panel() -> void:
 		else:
 			card.tooltip_text = (
 				"%s: hire %s (upkeep %.1f g a turn per ten)"
-				% [nm, _hired_words(key, batch, "%d g" % price), GameData.UNITS[key].get("upkeep", 0.0)]
+				% [nm, _hired_words(key, batch, "%d g" % price if burnt <= 0 else "%d g and %d coal" % [price, burnt]), GameData.UNITS[key].get("upkeep", 0.0)]
 			)
 		card.tooltip_text += "\n" + UnitStats.facts(key)
 	var army_regs: Array = [] if army < 0 else c.state.armies[c.army_index(army)].regiments
@@ -1520,6 +1529,11 @@ func _upkeep_text() -> String:
 func _gold() -> int:
 	var owner: int = _owner()
 	return c.state.factions[owner].gold if owner >= 0 else 0
+
+
+## Whether the place's owner has machines that need coal (the Crown, note 72).
+func _burns_coal() -> bool:
+	return _owner() >= 0 and CampaignData.economy(c.faction_kind(_owner())).get("coal", false)
 
 
 ## The bones the place's owner holds; -1 when its economy has none (its bar shows gold and upkeep alone). Phase 8 Part 2.

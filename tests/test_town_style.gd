@@ -36,7 +36,7 @@ func _drawn() -> Mesh:
 
 
 func test_owner_change_redraws() -> void:
-	for style: String in ["", "dead", "beasts", "cult"]:
+	for style: String in ["", "dead", "beasts", "cult", "crown"]:
 		view.set_towns([_town(style)] as Array[Dictionary])
 		T.ok(_drawn() == view._city_mesh("keep", style), "a '%s' town draws that style's keep" % style)
 	T.ok(view._city_mesh("keep", "dead") != view._city_mesh("keep", ""), "the Dead's keep is not the Humans'")
@@ -49,7 +49,7 @@ func test_neutral_and_ruin_use_base() -> void:
 	T.eq(GameData.town_style(""), "", "no faction, the base kit")
 	T.eq(GameData.town_style("humans"), "", "the Humans use the base kit")
 	T.eq(GameData.town_style("nonsense"), "", "an unknown kind uses the base kit")
-	for k: String in ["dead", "beasts", "cult"]:
+	for k: String in ["dead", "beasts", "cult", "crown"]:
 		T.eq(GameData.town_style(k), k, "%s has its own kit" % k)
 	view.set_towns([_town("")] as Array[Dictionary])
 	T.ok(_drawn() == view._city_mesh("keep"), "a neutral town draws the base keep")
@@ -68,7 +68,7 @@ func test_picture_fallback() -> void:
 func test_siege_view_uses_the_defenders_kit() -> void:
 	var blocks: Array[Dictionary] = [{ rect = Rect2(0, 0, 20, 20), piece = "keep" }]
 	var meshes := { }
-	for kind: String in ["humans", "dead", "beasts", "cult"]:
+	for kind: String in ["humans", "dead", "beasts", "cult", "crown"]:
 		var cv := CityView.new()
 		cv.setup(blocks, Rect2(-50, -50, 100, 100), PackedVector2Array(), kind)
 		meshes[kind] = cv._mesh_of("keep")

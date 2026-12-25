@@ -33,6 +33,7 @@ const START_BONES := 400 # bones a bones faction starts a campaign with (Campaig
 ## `converts` pool until placed (Campaign.place_converts) as free regiments of ECONOMY.convert_unit. First guess.
 const CONVERT_SHARE := 0.15
 const CONVERT_TOWN := { village = 40, town = 80, city = 140 }
+const START_COAL := 80 # coal a coal faction (the Crown, note 72) starts a campaign with: two steam carts
 const CITY_BONES := 20 # bones every city of a bones faction gives each round before its graveyard (its own dead; without it
 # a Dead faction that has not fought yet could never hire: a Ghoul regiment costs 120 bones)
 ## The Beasts' horde camp (phase 8 Part 3 Task 1): an army that encamps carries a camp whose buildings, recruits and growth
@@ -462,6 +463,52 @@ static var FACTION_BUILDINGS := {
 		},
 		"farm": { removed = true }, # the Dead eat nothing: binding, not food, caps them
 	},
+	# The Sun-Forged Crown (note 72): the base set under its own names, and a mine for the coal its machines are built with and burn.
+	"crown": {
+		"barracks": {
+			name = "Drill Yard",
+			promotes = true,
+			levels = [
+				{ cost = 150, turns = 2, effect = "Hires {troops}" },
+				{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
+			],
+		},
+		"range": {
+			name = "Shooting Ground",
+			levels = [
+				{ cost = 150, turns = 2, effect = "Hires {troops}" },
+			],
+		},
+		"stable": {
+			name = "Riding School",
+			levels = [
+				{ cost = 200, turns = 3, effect = "Hires {troops}" },
+			],
+		},
+		"sanctum": {
+			name = "Engineers' Hall",
+			levels = [
+				{ cost = 250, turns = 3, effect = "Hires {troops}" },
+				{ cost = 450, turns = 4, effect = "Hires {troops}" },
+			],
+		},
+		"workshop": {
+			name = "Foundry",
+			levels = [
+				{ cost = 250, turns = 3, effect = "Hires {troops}" },
+				{ cost = 400, turns = 3, effect = "Hires {troops}" },
+			],
+		},
+		"coal_mine": {
+			name = "Coal Mine",
+			coal_income = [0, 12, 24, 40],
+			levels = [
+				{ cost = 120, turns = 2, effect = "{coal_income} coal a turn" },
+				{ cost = 220, turns = 3, effect = "{coal_income} coal a turn" },
+				{ cost = 320, turns = 3, effect = "{coal_income} coal a turn" },
+			],
+		},
+	},
 	# The Beasts hold no towns (design D): every army carries its own camp, and its buildings are the Beasts' own set,
 	# laid over the base one. `den` is the camp's core (a Keep's role: it caps the others, its levels gated by the camp's
 	# growth); `pens` hires and promotes the troops (a Barracks' role, the faction's `promotes` building); `run`, `stone_pit`
@@ -640,6 +687,7 @@ static func effect_text(key: String, level: int, kind := "") -> String:
 			level = level,
 			income = _at(b.get("income", []), level),
 			bones_income = _at(b.get("bones_income", []), level),
+			coal_income = _at(b.get("coal_income", []), level),
 			binding = _at(b.get("binding", []), level),
 			support = _at(b.get("support", []), level),
 			armour = _at(b.get("armour", []), level),
@@ -659,6 +707,9 @@ static func _at(values: Array, level: int) -> int:
 ## `bones` price, Campaign.bone_price), `binding` = the faction's men are capped by its buildings' `binding` lists,
 ## `horde` = the faction holds no towns and its armies carry a camp (phase 8 Part 3), `meat` = it raided and eats meat.
 const ECONOMY := {
+	"crown": {
+		coal = true, # its machines cost coal (`coal` in GameData.UNITS) and burn it on the march (`burn`); a coal mine gives it
+	},
 	"dead": {
 		food = false,
 		upkeep = false,
@@ -691,6 +742,11 @@ static func camp_level(growth: int) -> int:
 ## The bones a faction of `kind` starts a campaign with: START_BONES for a faction whose economy runs on bones, else 0.
 static func start_bones(kind: String) -> int:
 	return START_BONES if economy(kind).get("bones", false) else 0
+
+
+## The coal a faction of `kind` starts a campaign with: START_COAL for one whose machines need it, else 0.
+static func start_coal(kind: String) -> int:
+	return START_COAL if economy(kind).get("coal", false) else 0
 
 
 ## The economy of faction `kind`, its rules as switches; a kind with no block is the Humans' (`{ food = true }`).
@@ -833,6 +889,12 @@ const HOME := {
 		buildings = { keep = 1, pyre_yard = 1, penitent_hall = 1, market = 1, wall = 1 },
 		garrison = { zealot = 60, slinger = 40 },
 		army = { zealot = 120, slinger = 60, pyre_priest = 4 },
+	},
+	"crown": { # few, dear men and one steam cart
+		gold = 400,
+		buildings = { keep = 1, barracks = 1, range = 1, market = 1, wall = 1, coal_mine = 1 },
+		garrison = { pikeman = 60, musketeer = 30 },
+		army = { pikeman = 60, musketeer = 60, pistoleer = 20, ribauldequin = 1 },
 	},
 }
 

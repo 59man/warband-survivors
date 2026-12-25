@@ -2,7 +2,7 @@ extends RefCounted
 ## The town kits per faction (phase 8 Part 5 Task 1): every style has every piece of the Humans' kit at the same size
 ## (the sim and the siege code never change for a kit). The painted towns: tests/test_city_screen.gd.
 
-const STYLES := ["dead", "beasts", "cult"]
+const STYLES := ["dead", "beasts", "cult", "crown"]
 const PIECES := [
 	"wall", "wall_broken", "gate", "gate_open", "gate_broken", "tower", "tower_broken", "keep", "door", "house",
 	"barracks", "market", "range", "stable", "smithy", "farm", "sanctum", "workshop",

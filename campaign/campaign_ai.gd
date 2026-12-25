@@ -1045,9 +1045,9 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 			var b: String = GameData.UNITS[k].get("recruit", { }).get("building", "")
 			if b != "" and b not in keys:
 				keys.append(b)
-	var fields: Array[String] = ["income", "bones_income", "support", "armour", "gate_hp"]
+	var fields: Array[String] = ["income", "bones_income", "coal_income", "support", "armour", "gate_hp"]
 	if _near_support(c, faction):
-		fields = ["support", "income", "bones_income", "armour", "gate_hp"]
+		fields = ["support", "income", "bones_income", "coal_income", "armour", "gate_hp"]
 	var set := CampaignData.buildings_of(c.state.factions[faction].key)
 	for field: String in fields:
 		for key: String in set:
@@ -1073,7 +1073,7 @@ static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
 		return false
 	if hired > 0:
 		return level < hired
-	if b.has("support") or b.has("armour") or b.has("bones_income"):
+	if b.has("support") or b.has("armour") or b.has("bones_income") or b.has("coal_income"):
 		for ct: Dictionary in c.state.cities:
 			if ct.owner == faction and ct.building.get("key", "") == key:
 				return false
@@ -1256,7 +1256,7 @@ static func _cycle(c: Campaign, city: int) -> Array[String]:
 	var keys: Array[String] = []
 	for tier: Array in GameData.FACTIONS[c.state.factions[c.state.cities[city].owner].key].recruits:
 		for k: String in tier:
-			if c.can_recruit(city, k) in ["", "Not enough gold", "Not enough bones", "Binding full"]:
+			if c.can_recruit(city, k) in ["", "Not enough gold", "Not enough bones", "Not enough coal", "Binding full"]:
 				keys.append(k)
 	if not keys.is_empty():
 		keys.insert(0, keys[0])

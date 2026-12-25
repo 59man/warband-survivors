@@ -38,7 +38,7 @@ func test_defaults() -> void:
 	T.eq(n.rows[0].controller, "human", "the first faction is the person's")
 	T.eq(n.rows[0].hero, NewCampaign._default_hero(n.rows[0].key), "at its starting hero")
 	for i in range(1, n.rows.size()):
-		T.eq(n.rows[i].controller, "ai", "the rest are the computer's")
+		T.eq(n.rows[i].controller, "ai" if i < n._top() else "absent", "the rest are the computer's, as many as the map takes")
 	T.ok(n.can_start(), "two factions present and a person: Start is on")
 
 
@@ -74,7 +74,8 @@ func test_rows_step_and_the_start_guard() -> void:
 	T.eq(n.rows[0].controller, "human", "Absent steps back to Person")
 	T.ok(n.can_start(), "Start is on again")
 	for r in range(1, n.rows.size()): # every other faction: Computer steps to Absent
-		n._step_row(r, 1)
+		if n.rows[r].controller == "ai":
+			n._step_row(r, 1)
 	T.eq(n.rows[1].controller, "absent", "the second faction steps to Absent")
 	T.eq(n.present_count(), 1, "one faction present")
 	T.ok(not n.can_start(), "at least two factions are needed")
@@ -119,7 +120,7 @@ func test_preview_and_start_follow_the_choices() -> void:
 	var m: Dictionary = n._preview._map
 	T.eq(m.seed, 42, "the preview is the map of the seed")
 	T.eq(m.size, "medium", "... and the size")
-	T.eq(m.homes.size(), n.rows.size(), "... with a home for every row")
+	T.eq(m.homes.size(), n.plan().size(), "... with a home for every row that has a seat")
 	T.eq(n._legend.get_child_count(), n.present_count(), "the legend lists the present factions")
 	var s := n.make()
 	T.eq(s.factions.size(), n.present_count(), "Start: one faction a present row")

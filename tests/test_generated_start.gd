@@ -192,8 +192,8 @@ func test_rivals_come_from_the_other_kinds_first() -> void:
 			func(f: Dictionary) -> String:
 				return f.key,
 		),
-		["humans", "dead", "beasts", "cult", "dead"],
-		"five: every kind once, then the Dead's rival before a second human faction",
+		["humans", "dead", "beasts", "cult", "crown"],
+		"five: every kind once",
 	)
 
 

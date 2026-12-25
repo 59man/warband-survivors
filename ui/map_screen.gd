@@ -55,8 +55,8 @@ const END_TURN := 92.0 # diameter of the round End turn button, over the minimap
 const ARMY_W := 700.0 # width of the army panel (it stays this wide on a wide screen: only the map widens)
 const HERO_W := 250.0
 const EVENT_W := 60.0 # width of the right-edge event-button strip
-const RESOURCES := ["food", "bones", "meat", "converts"] # economy stores shown after gold, in this order
-const RES_SYMBOL := { "gold": "coin", "food": "food", "bones": "bone", "meat": "meat", "converts": "convert" }
+const RESOURCES := ["food", "bones", "coal", "meat", "converts"] # economy stores shown after gold, in this order
+const RES_SYMBOL := { "gold": "coin", "food": "food", "bones": "bone", "coal": "coal", "meat": "meat", "converts": "convert" }
 
 var c: Campaign
 var selected := -1 # army id, -1 = none
@@ -213,15 +213,17 @@ func refresh() -> void:
 			label.text = str(roundi(c.support(cur)))
 		elif key == "bones":
 			label.text = str(c.bones(cur))
+		elif key == "coal":
+			label.text = str(c.coal(cur))
 		elif key == "meat":
 			label.text = str(c.meat(cur))
 		elif key == "converts":
 			label.text = str(c.converts_of(cur))
-		var eaten := c.meat_due(cur) if key == "meat" else 0
+		var eaten := c.meat_due(cur) if key == "meat" else c.coal_need(cur) if key == "coal" else 0
 		var change := _stat_slot[key].get_node("Row/Income") as Label
 		change.visible = eaten > 0
 		change.text = "-%d" % eaten
-		change.add_theme_color_override("font_color", UiTheme.DIM if c.meat(cur) >= eaten else UiTheme.BLOOD)
+		change.add_theme_color_override("font_color", UiTheme.DIM if int(label.text) >= eaten else UiTheme.BLOOD)
 	_refresh_view()
 	_sync_marks()
 	_update_panels()
@@ -867,6 +869,8 @@ func _stat_tip(key: String) -> String:
 			return "Food: the troops the faction's lands can support each turn."
 		"bones":
 			return "Bones: taken from the fallen and graveyards; they bind the Dead's men instead of gold."
+		"coal":
+			return "Coal: dug in your mines. Machines cost coal and burn it on the march (the number beside it, if all of them march); with less in store, armies with machines march at half speed."
 		"meat":
 			return "Meat: taken by raiding and burning. The horde eats some each turn, none in foe land; with none left its men starve."
 		"converts":

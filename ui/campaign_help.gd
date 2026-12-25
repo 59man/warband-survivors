@@ -216,6 +216,8 @@ static func pages(kind := "") -> Array[String]:
 	)
 	if CampaignData.economy(kind).get("bones", false): # a faction that pays no upkeep plays by its own rule (phase 8 Part 2)
 		rule = _bones_rule(kind)
+	if CampaignData.economy(kind).get("coal", false):
+		rule += "\n" + _coal_rule(kind)
 	t += rule + "\n"
 	t += "Waiting is not safe: from turn %d computer income grows %d %% a turn, up to %s times on Hard, %s on Normal.\n" % [
 		CampaignData.AI.pressure_turn,
@@ -435,6 +437,19 @@ static func _tiers() -> String:
 	for t in range(2, top + 1):
 		lvl.append("level %d for the %s tier" % [t, ["", "first", "second", "third"][t]])
 	return "A promotion needs the barracks at the level of the new type's tier: %s." % ", ".join(lvl)
+
+
+## The Crown's coal (note 72), from the data.
+static func _coal_rule(kind: String) -> String:
+	var machines: Array[String] = []
+	for key: String in GameData.UNITS:
+		var u: Dictionary = GameData.UNITS[key]
+		if u.get("coal", 0) > 0:
+			machines.append("a %s costs %d and burns %d a turn" % [u.name, u.coal, u.burn])
+	var mine: Dictionary = CampaignData.building(kind, "coal_mine")
+	return "Coal: a %s gives %s coal a turn at its levels, and the campaign starts with %d. Machines need it: %s, only in a turn in which their army marches. With less in store than all your machines in armies burn, armies with machines march at half speed. They fight as well without it." % [
+		mine.name, " / ".join(mine.coal_income.slice(1).map(str)), CampaignData.START_COAL, ", ".join(machines),
+	]
 
 
 ## The town page's rule paragraph for a faction whose economy runs on bones (the Dead, phase 8 Part 2), built from the

@@ -30,6 +30,7 @@ const KINDS: Array[String] = [
 	"food",
 	"bone",
 	"meat",
+	"coal",
 	"convert",
 	"ladder",
 	"banner",
@@ -460,6 +461,11 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 					var knob: Vector2 = e + across * 0.13 * s * side
 					ci.draw_circle(knob, 0.12 * s, BONE, true, -1.0, true)
 					Ink.ring(ci, knob, 0.12 * s, Ink.INK, 1.8, seed)
+		"coal": # two black lumps and a third on top, one edge glowing
+			for q: Array in [[0.3, 0.68, 0.2], [0.68, 0.7, 0.19], [0.5, 0.4, 0.2]]:
+				var r: float = q[2]
+				poly.call([p.call(q[0] - r, q[1] + r * 0.3), p.call(q[0] - r * 0.5, q[1] - r * 0.9), p.call(q[0] + r * 0.6, q[1] - r * 0.8), p.call(q[0] + r, q[1] + r * 0.2), p.call(q[0] + r * 0.4, q[1] + r * 0.9), p.call(q[0] - r * 0.6, q[1] + r * 0.9)], Color("#3a3632"))
+			ci.draw_line(p.call(0.42, 0.5), p.call(0.6, 0.5), Color("#c4501c"), 2.4, true)
 		"meat": # a haunch of meat on the bone (the Beasts' own coin, phase 8 Part 3)
 			poly.call(
 				[

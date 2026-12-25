@@ -1,6 +1,6 @@
 """Builds the city kit of Warband Survivors from primitives and exports one .glb per piece into assets/models/city/.
 
-Run:  blender -b -P tools/blender/city.py -- [--style humans|dead|beasts|cult] [--only wall,gate] [--render]
+Run:  blender -b -P tools/blender/city.py -- [--style humans|dead|beasts|cult|crown] [--only wall,gate] [--render]
 Other styles (phase 8 Part 5) write the same pieces to assets/models/city/<style>/ at the Humans' sizes: another palette,
 plus detail added inside the Humans' bounds (STYLED below). The default style, humans, is the plain kit above.
 
@@ -42,7 +42,7 @@ PALETTE = {
     "timber": "#3c2815", "timber_light": "#5a4026", "plaster": "#756a52", "thatch": "#5d4d2b",
     "slate": "#363a40", "tile": "#5a3626", "rust": "#6a3a1b", "iron": "#33353a", "mud": "#2a2017",
     "cloth": "#5f5745", "cloth_dark": "#3a352d", "dark": "#0f0d0b", "team": "#27365a", "bone": "#9a917a",
-    "glow": "#7aa08a", "ember": "#d8722a", "flame": "#e8a03c", "paint": "#8a2f1f", "hide": "#6f5b3c", "hide_dark": "#4a3c28",
+    "glow": "#7aa08a", "brass": "#a87a2c", "coal": "#1b1a1c", "ember": "#d8722a", "flame": "#e8a03c", "paint": "#8a2f1f", "hide": "#6f5b3c", "hide_dark": "#4a3c28",
 }
 
 
@@ -564,7 +564,7 @@ def door(m):
 # The Dead: black barrow stone, bone, crypts. The Beasts: logs, totems, hide. The Cult: dark brick, braziers, iron.
 # Everything a style adds stays inside the Humans' bounds of the piece (the sim never changes for a kit); main() checks it.
 BASE_PALETTE = dict(PALETTE)
-LIGHTEN = {"humans": 1.3, "dead": 1.75, "beasts": 1.25, "cult": 1.4}
+LIGHTEN = {"humans": 1.3, "dead": 1.75, "beasts": 1.25, "cult": 1.4, "crown": 1.25}
 LIT = ("stone", "stone_dark", "stone_wet", "timber", "timber_light", "plaster", "thatch", "slate", "tile", "cloth")
 PALETTES = {
     "humans": {},
@@ -582,6 +582,11 @@ PALETTES = {
         "stone": "#4a2c27", "stone_dark": "#2f1c19", "stone_light": "#6a423a", "stone_wet": "#241513", "timber": "#2a1e17",
         "timber_light": "#46342a", "plaster": "#5a4538", "thatch": "#3a2f26", "slate": "#2a2326", "tile": "#3a2322",
         "rust": "#8a4418", "iron": "#26262b", "cloth": "#6a2a24", "cloth_dark": "#3a1c1a",
+    },
+    "crown": {  # limewash on ochre stone, red tile, brass
+        "stone": "#8f8266", "stone_dark": "#5a4a35", "stone_light": "#a5966f", "stone_wet": "#453a2a", "timber": "#3a2618",
+        "timber_light": "#6a4a2c", "plaster": "#9a8d70", "thatch": "#5c3b28", "slate": "#533325", "tile": "#5f3a27",
+        "rust": "#7a4418", "iron": "#33343a", "cloth": "#6a5a38", "cloth_dark": "#3a3226",
     },
 }
 BASE = dict(PIECES)        # key -> the Humans' function
@@ -658,7 +663,34 @@ def brazier_post(m, x, y, h):
     brazier(m, (x, y, 0), min(h / 1.9, 1.0))
 
 
-POSTS = {"dead": tusk_post, "beasts": totem_post, "cult": brazier_post}
+def lamp_post(m, x, y, h):
+    m.box((x, y, h * 0.45), (0.16, 0.16, h * 0.9), "timber")
+    m.box((x, y, h * 0.9), (0.4, 0.4, 0.3), "brass", taper=0.7)
+    m.pyramid((x, y, h * 0.9 + 0.15), (0.5, 0.5), 0.3, "iron")
+
+
+def sun(m, x, y, z, r):
+    """A brass sun on a wall that looks away from x = 0: a disc and eight rays."""
+    s = 1 if x < 0 else -1
+    disc = lambda q, d: [V((q, y + d * cos(2 * pi * i / 10), z + d * sin(2 * pi * i / 10))) for i in range(10)]
+    m.solid([disc(x + s * 0.25, r * 0.55), disc(x - s * 0.12, r * 0.5)], "brass")  # from inside the wall, which leans back
+    for i in range(8):
+        a = i * pi / 4
+        u, v = V((0, cos(a), sin(a))), V((0, -sin(a), cos(a)))
+        c = V((x, y, z))
+        base = [c + u * r * 0.62 + v * r * 0.14, c + u * r * 0.62 - v * r * 0.14, c + u * r]
+        m.solid([[p + V((s * 0.25, 0, 0)) for p in base], [p + V((-s * 0.09, 0, 0)) for p in base]], "brass")
+
+
+def stack(m, x, y, z, h, r=0.4):
+    """A chimney of riveted iron with brass bands."""
+    m.solid([_ring((x, y), r * 1.1, z, 8), _ring((x, y), r * 0.85, z + h, 8)], "iron")
+    for q in (0.35, 0.96):
+        w = r * (1.1 - 0.25 * q) + 0.05
+        m.solid([_ring((x, y), w, z + h * q - 0.09, 8), _ring((x, y), w, z + h * q + 0.09, 8)], "brass")
+
+
+POSTS = {"dead": tusk_post, "beasts": totem_post, "cult": brazier_post, "crown": lamp_post}
 FOOT = ("house", "barracks", "market", "range", "stable", "smithy", "farm", "sanctum", "workshop")  # get corner posts
 _human = {}
 
@@ -763,6 +795,42 @@ def cult_keep(m):
         brazier(m, (-7.45, s * 2.2, 1.4), 0.9)
         for x, z in ((-7.28, 4.4), (-6.88, 5.6)):  # iron spikes over the door, out of the door and of the wall above
             cone(m, (x, s * 1.0, z), 0.1, 0.5, "iron", n=4, rot=(0, -90, 0))
+
+
+# ---- the Sun-Forged Crown: small brass suns, a chimney over every place where metal is worked
+@styled("crown", "wall")
+def crown_wall(m):
+    for x in (-3.66, 3.66):  # the kit does not know which face is the outer one
+        sun(m, x, 0, 3.4, 0.75)
+    for x in (-2.8, 2.8):  # tiles on the merlons
+        for y in (-1.0, 1.0):
+            m.box((x, y, 6.02), (1.1, 1.3, 0.06), "tile")
+
+
+@styled("crown", "gate")
+@styled("crown", "gate_open")
+def crown_gate(m):
+    sun(m, -3.98, 0, 5.4, 0.8)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.box((sx * 2.2, sy * 2.6, 6.6), (0.36, 0.36, 0.3), "brass", taper=0.6)
+
+
+@styled("crown", "tower")
+def crown_tower(m):
+    sun(m, -2.62, 0, 5.6, 0.8)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.box((sx * 2.4, sy * 2.4, 9.65), (0.3, 0.3, 0.5), "brass", taper=0.5)
+
+
+@styled("crown", "keep")
+def crown_keep(m):
+    sun(m, -4.66, 0, 11.6, 1.35)
+    for s in (-1, 1):
+        stack(m, 2.6, s * 2.6, 12.9, 1.05, 0.55)
+        m.box((-7.2, s * 2.3, 2.2), (0.5, 0.5, 1.7), "stone_light")  # lamps beside the door
+        m.box((-7.2, s * 2.3, 3.2), (0.4, 0.4, 0.4), "brass", taper=0.7)
 
 
 # ---- the Beasts: a log palisade, watch towers, hide tents, a great long hall
@@ -896,7 +964,46 @@ def graveyard(m):
     m.box((-2.2, 3.85, 0.9), (3.6, 0.1, 0.12), "timber")
 
 
-OWN = {"dead": {"graveyard": graveyard}}  # pieces only one style has
+def coal_mine(m):
+    """12 x 8 x 7, the Crown's only (OWN): a hill of spoil at the back (+x) with a timbered mouth, rails out of it with a tub of coal, the
+    winding tower over the shaft with its wheel, heaps of coal and an engine house with a chimney."""
+    m.box((0, 0, 0.0), (12.0, 8.0, 0.16), "mud")
+    m.solid([[V((x, y, 0.05)) for x, y in ((1.2, -3.8), (5.9, -3.8), (5.9, 1.4), (1.2, 1.4))], [V((x, y, 3.0)) for x, y in ((2.6, -2.4), (5.0, -2.6), (5.0, 0.4), (2.6, 0.2))]], "stone_wet")
+    m.box((1.5, -1.2, 1.1), (1.0, 2.6, 2.2), "stone_dark")
+    m.box((0.96, -1.2, 0.95), (0.1, 1.6, 1.7), "dark")  # the mouth
+    for y in (-2.1, -0.3):
+        m.box((0.88, y, 1.0), (0.24, 0.24, 1.9), "timber_light")
+    m.box((0.88, -1.2, 2.0), (0.28, 2.3, 0.26), "timber_light")
+    for y in (-1.6, -0.8):  # rails on sleepers
+        m.box((-2.0, y, 0.2), (5.8, 0.1, 0.1), "iron")
+    for i in range(7):
+        m.box((-4.6 + i * 0.9, -1.2, 0.12), (0.2, 1.3, 0.1), "timber")
+    for x in (-2.1, -1.1):  # a tub on them
+        for y in (-1.6, -0.8):
+            m.box((x, y, 0.38), (0.4, 0.12, 0.4), "iron")
+    m.box((-1.6, -1.2, 0.85), (1.7, 1.0, 0.7), "timber_light", taper=1.15)
+    m.box((-1.6, -1.2, 1.25), (1.5, 0.9, 0.35), "coal", taper=0.5)
+    for x, y in ((-4.4, 1.2), (-4.4, 3.2), (-2.4, 1.2), (-2.4, 3.2)):  # the winding tower: four legs, a deck, a wheel
+        m.solid([[V((x + a, y + b, 0)) for a, b in ((-.14, -.14), (.14, -.14), (.14, .14), (-.14, .14))],
+                 [V((-3.4 + (x + 3.4) * .45 + a, 2.2 + (y - 2.2) * .45 + b, 5.3)) for a, b in ((-.12, -.12), (.12, -.12), (.12, .12), (-.12, .12))]], "timber")
+    m.box((-3.4, 2.2, 5.35), (1.5, 1.5, 0.2), "timber_light")
+    m.box((-3.4, 2.2, 2.6), (1.7, 1.7, 0.16), "timber_light")
+    for s in (-1, 1):
+        m.box((-3.4, 2.2 + s * 0.35, 5.85), (0.2, 0.14, 0.9), "timber")
+    wheel = lambda y, r: [V((-3.4 + r * cos(2 * pi * i / 12), y, 6.2 + r * sin(2 * pi * i / 12))) for i in range(12)]
+    m.solid([wheel(2.1, 0.75), wheel(2.3, 0.75)], "brass")
+    m.box((-3.4, 2.2, 0.3), (1.5, 1.5, 0.5), "stone_dark")  # the shaft's collar
+    m.box((-3.4, 2.2, 0.57), (1.0, 1.0, 0.06), "dark")
+    m.box((-3.4, 2.2, 3.0), (0.06, 0.06, 5.2), "iron")  # the rope
+    m.box((1.6, 2.7, 1.2), (3.0, 2.2, 2.4), "plaster")  # the engine house
+    m.prism_x([(1.4, 2.4), (4.0, 2.4), (2.7, 3.5)], -0.1, 3.3, "tile")
+    m.box((0.06, 2.7, 0.95), (0.1, 0.9, 1.7), "timber")
+    stack(m, 2.4, 2.7, 2.9, 3.0, 0.36)
+    for x, y, r in ((-5.0, -3.0, 0.9), (-3.4, -3.2, 0.7), (4.6, 3.0, 0.9)):  # coal in heaps
+        m.solid([_ring((x, y), r, 0.05, 7), _ring((x, y), r * 0.5, r * 0.75, 7), [V((x, y, r * 0.95))]], "coal")
+
+
+OWN = {"dead": {"graveyard": graveyard}, "crown": {"coal_mine": coal_mine}}  # pieces only one style has
 
 
 def styled_fn(key, style):

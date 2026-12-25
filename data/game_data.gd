@@ -1442,6 +1442,8 @@ const UNITS := {
 		cost = 300,
 		recruit = { building = "workshop", level = 2 },
 		batch = 1,
+		coal = 30, # what one costs a coal faction beside its gold
+		burn = 1, # coal it burns in a turn on the march
 	},
 	"ribauldequin": { # The Sun-Forged Crown (note 72, docs/plans/sun-forged-crown.md): a steam cart that fires all its barrels at once.
 		# A shooter, not an `engine` (those never aim at troops). `volley`: the fan of balls, `boiler`: its end (BattleSim._volley, _die).
@@ -1478,6 +1480,8 @@ const UNITS := {
 		recruit = { building = "workshop", level = 1 },
 		regiment = 1, # each cart is a regiment of its own, as an engine is
 		batch = 1,
+		coal = 40, # what one costs a coal faction beside its gold
+		burn = 2, # coal it burns in a turn on the march
 	},
 	"rock_thrower": { # phase 8 Part 3 Task 3: the Beasts' siege engine, a horned brute that hurls boulders (design D). It shoots
 		# the foe's towers, then its wall sections, then its gate like the Mangonel (BattleSim._engine_mark); `splash` is new:
@@ -2061,18 +2065,6 @@ const FACTIONS := {
 			{ name = "The Stormhoof Herd", colour = Color("#4f7a52") },
 		],
 	},
-	"crown": { # note 72, docs/plans/sun-forged-crown.md
-		name = "The Sun-Forged Crown",
-		colour = Color("#d9a520"),
-		campaign = false, # until its towns are built (step 8)
-		hero = "captain_general",
-		heroes = ["captain_general", "engine_master", "grand_lancer", "navigator"],
-		recruits = [["pikeman", "musketeer"], ["pistoleer"], ["engineer", "powder_master"], ["ribauldequin", "great_cannon"]],
-		rivals = [
-			{ name = "The Bronze Meridian", colour = Color("#b5562b") },
-			{ name = "The Salt Dominion", colour = Color("#2f8a86") },
-		],
-	},
 	"cult": {
 		town_style = "cult",
 		name = "The Sallow Covenant",
@@ -2083,6 +2075,18 @@ const FACTIONS := {
 		rivals = [
 			{ name = "The Cinder Vigil", colour = Color("#b8a23a") },
 			{ name = "The Hollow Litany", colour = Color("#a34a6b") },
+		],
+	},
+	"crown": { # note 72, docs/plans/sun-forged-crown.md
+		town_style = "crown",
+		name = "The Sun-Forged Crown",
+		colour = Color("#d9a520"),
+		hero = "captain_general",
+		heroes = ["captain_general", "engine_master", "grand_lancer", "navigator"],
+		recruits = [["pikeman", "musketeer"], ["pistoleer"], ["engineer", "powder_master"], ["ribauldequin", "great_cannon"]],
+		rivals = [
+			{ name = "The Bronze Meridian", colour = Color("#b5562b") },
+			{ name = "The Salt Dominion", colour = Color("#2f8a86") },
 		],
 	},
 }
