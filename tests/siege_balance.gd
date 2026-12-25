@@ -207,7 +207,7 @@ static func _run(c: Dictionary, seed: int) -> Dictionary:
 	var breach := -1.0
 	while not sim.over():
 		sim.step()
-		if broke < 0.0 and sim.gate != null and sim.gate.dead:
+		if broke < 0.0 and sim.gates.any(func(g: SimUnit) -> bool: return g.dead): # any of them: the attacker comes at several sides (note 12c)
 			broke = sim.time
 		for e in sim.events:
 			if e.kind == "tower_break":
