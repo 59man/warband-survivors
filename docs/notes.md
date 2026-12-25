@@ -262,9 +262,6 @@ Added 2026-12-24 ("do every note, in order"):
   hills, marshes and later the kinds of note 73 as small ink drawings at their true places on the generated map, towns as little houses, homes with the faction's banner; (2) a picture card for each faction; the chosen one opens a panel with a
   picture, a few lines of story, strong and weak sides, playstyle, its special troops and its heroes to choose from; who plays the others stays a small setting. Room for six factions (notes 71, 72). Strong and weak sides
   must be true to the rules and numbers in `data/`. Show him a picture of the layout before building.
-- [ ] **77. The skulls look funny and odd; they should be more realistic, grimmer and more detailed** (owner, 2026-12-25, after looking at the pictures of the finished towns). Looked up: three simple shapes make them all: `skull` in
-  `tools/blender/town_kit.py` (the towns of the Dead, the menu's boards and posts), `beast_skull` in `tools/blender/town_beasts.py` (the Kin's camp and its menu picture) and `skull` in `tools/blender/city.py` (a cube, on the walls and
-  buildings in battle). Correcting these three corrects every place. Then draw the towns of the Dead and the Kin and the menu pictures with skulls again.
 - [ ] **78. Repair the music** (owner, 2026-12-25: later, only noted). **Installed the same day:** the project skills `game-music` (how to order, several takes, how to judge) and `acestep-songwriting` (ACE-Step's own guide), the listening
   check `tools/listen_music.py`, and the MCP server `audio-analyzer`; `tools/make_music.sh` now makes four takes and keeps the best. **Left to do:** 19 of the 27 tracks sound too little like medieval or orchestral music by that check (`fits` under
   0.70 of 1.00), worst the Beasts' tracks, `battle_music_2`, `campaign_music_dead`, `victory_music`. Two were remade as a trial, neither good enough yet: `battle_music` 0.69 (before 0.61), `battle_music_2` 0.68 (before 0.15) with four gaps;

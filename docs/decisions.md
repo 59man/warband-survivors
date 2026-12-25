@@ -1535,3 +1535,9 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **Campaign:** standard raised in 2.6 s or falls after 1.1 s in 1.7 s (`EndingScreen`), then the words fade in; a sentence a line so the longest fits 1280.
 - **Cheer:** loops of 1.2 s (men, beasts), 1.4 s (riders), 1.5 s (giants), `GameData.CHEER`. All 63 clip ids are in use, so it is a second clip texture, not new clips.
 - **Music:** `victory_music.ogg` 51 s and `defeat_music.ogg` 53 s, ACE-Step, looped; spectrograms show notes and beats, not noise. Not yet heard by the owner.
+
+## Skulls (owner note 77, 2026-12-25)
+
+- One man's skull and one horned beast's skull, sculpted once in `tools/blender/skulls.py` (deep sockets under a brow, nose hole, cheekbones, teeth, jaw) and used in towns, menu, end scenes and the battle buildings (420 faces there).
+- Horns grow out of the skull's own brow and a pole goes up into it (`beast_skull(..., horns, stake)`), so they cannot come apart. `town.py -- <kind> --check`: 0 faults for both towns.
+- Look at the two shapes: `blender -b --factory-startup -P tools/blender/skulls.py -- <out.png>`.
