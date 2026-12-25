@@ -26,6 +26,7 @@ from mathutils import Euler, Vector as V
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cycles_gpu import use_gpu  # noqa: E402
+import skulls  # noqa: E402
 
 try:
     ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -613,11 +614,11 @@ def cone(m, c, r, h, col, n=5, rot=(0, 0, 0)):
 
 
 def skull(m, c, s, col="bone"):
-    """A skull cube looking towards -x."""
-    m.box(c, (s, s * 0.9, s * 0.8), col)
-    for e in (-1, 1):
-        m.box((c[0] - s * 0.5, c[1] + e * s * 0.22, c[2] + s * 0.1), (0.05, s * 0.22, s * 0.22), "dark")
-    m.box((c[0] - s * 0.45, c[1], c[2] - s * 0.4), (s * 0.2, s * 0.6, s * 0.18), col)
+    """A man's skull `s` wide (skulls.py, thinned out) looking towards -x, dark in the depths."""
+    me, k = skulls.mesh("man", 420), s * .75
+    at = [m.bm.verts.new((c[0] + v.co.y * k, c[1] - v.co.x * k, c[2] + v.co.z * k)) for v in me.vertices]
+    for f in me.polygons:
+        m._face([at[i] for i in f.vertices], "dark" if skulls.deep("man", f.center) else col)
 
 
 def brazier(m, c, s=1.0, flame="flame"):

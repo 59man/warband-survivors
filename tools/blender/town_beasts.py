@@ -81,14 +81,15 @@ def land_and_roads():
             torch(0, 0, 2.6)
 
 
-def beast_skull(p, r):
-    """The long skull of a bull or a ram, looking to -y; the horns are put on by whoever sets it up."""
+def beast_skull(p, r, horns=None, stake=None):
+    """The long skull of a bull or a ram, looking to -y. `horns`: (rise, length, thickness) of the pair that grows from its brow;
+    `stake`: the wood of the pole it is stuck on, which goes up into it."""
     x, y, z = p
-    ball(p, r, BONE, 12, 8)
-    cyl((x, y - r * .3, z - r * .05), (x, y - r * 1.45, z - r * 1.0), r * .78, BONE, r * .4, 10)
-    for s in (-1, 1):
-        ball((x + s * r * .56, y - r * .78, z + r * .02), r * .25, DARK, 8, 6)
-        ball((x + s * r * .15, y - r * 1.45, z - r * .92), r * .11, DARK, 6, 5)
+    bone_head("beast", p, r)
+    for s in (-1, 1) if horns else ():
+        horn((x + s * r * .56, y + r * .02, z + r * .45), (s, 0, horns[0]), horns[1], horns[2])
+    if stake:
+        cyl((x, y, z - r), (x, y, z), r * .2, stake, r * .16, 8)
 
 
 def tusk(foot, s, h, r):
@@ -100,9 +101,7 @@ def tusk(foot, s, h, r):
 
 def pike(x, y, h=4.4):
     cyl((x, y, -1), (x, y, h), .1, WOOD, .07, 7)
-    beast_skull((x, y, h + .2), .42)
-    for s in (-1, 1):
-        horn((x + s * .3, y, h + .45), (s, 0, .5), 1.2, .11)
+    beast_skull((x, y, h + .2), .42, (.5, 1.2, .11), WOOD)
 
 
 def tent(r, h, door=True, m=None):
@@ -176,9 +175,7 @@ def totem_pole(x, y, h, r=.5):
         for s in (-1, 1):
             ball((x + s * g * .4, y - g * .85, z + h / n * .62), g * .22, BONE, 8, 6), ball((x + s * g * .4, y - g * 1.04, z + h / n * .62), g * .1, DARK, 6, 5)
         box((x, y - g * .92, z + h / n * .28), (g * .9, g * .3, g * .2), BONE if i % 2 else DARK, bev=0)
-    beast_skull((x, y - .1, h + r * .7), r * 1.1)
-    for s in (-1, 1):
-        horn((x + s * r * .7, y, h + r * .9), (s, 0, .35), 1.5 + r, .18)
+    beast_skull((x, y, h + r * .6), r * 1.1, (.35, 1.5 + r, .18), WOOD)
 
 
 def den(lv):
@@ -200,9 +197,7 @@ def den(lv):
         for i in range(7):
             a = pi * (.08 + i * .14)
             horn((cos(a) * 2.45, 1.5, sin(a) * 2.45), (cos(a), -.9, sin(a)), 1.6, .2)  # out of the rim
-        beast_skull((0, 1.3, 3.4), .95)
-        for s in (-1, 1):
-            horn((s * .65, 1.3, 3.85), (s, 0, .4), 2.6, .26)
+        beast_skull((0, 1.3, 2.95), .95, (.4, 2.6, .26))
     if lv > 1:
         for s in (-1, 1):
             with Spot(s * 6.4, 1.8, s * -12, z=0):
