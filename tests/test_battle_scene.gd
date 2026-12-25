@@ -1193,8 +1193,8 @@ func test_banners_equal_the_living_bands() -> void:
 	T.ok(living_bands(b).size() < n, "the band was gone")
 
 
-## PLAY-14: a click on a banner (no man under it) picks its regiment; the drag preview lays one block per regiment.
-func test_banner_click_picks_its_band_and_drag_blocks_match_the_line() -> void:
+## PLAY-14: a click on a banner (no man under it) picks its regiment; the drag preview shows one arrow per regiment.
+func test_banner_click_picks_its_band_and_drag_arrows_match_the_line() -> void:
 	var b := start_field(0.1)
 	b._slow_tick()
 	b.camera.camera.force_update_transform()
@@ -1208,12 +1208,12 @@ func test_banner_click_picks_its_band_and_drag_blocks_match_the_line() -> void:
 	T.ok(not ids.is_empty() and BattleSim.band_key(b.sim.units[ids[0]]) == own[0], "the banner picks its regiment")
 	press(KEY_1)
 	var a := b.sim.units[b.selection[0]].pos
-	var blocks := b.drag_blocks(a, a + Vector2(30, 0))
-	T.ok(not blocks.is_empty(), "a drag over a selection previews blocks")
+	var blocks: Array = b.preview_order(a, a + Vector2(30, 0)).arrows
+	T.ok(not blocks.is_empty(), "a drag over a selection previews the regiments")
 	var bands := { }
 	for id in b.selection:
 		bands[b.sim.units[id].band] = true
-	T.eq(blocks.size(), maxi(bands.size(), 1) if bands.size() > 1 else 1, "one block per regiment")
+	T.eq(blocks.size(), bands.size(), "one arrow per regiment")
 
 
 ## PLAY-15: the battle minimap bakes terrain and the river into its ground picture, once.

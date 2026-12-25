@@ -99,6 +99,11 @@ const ZONE_LINE := 0.35 # metres wide
 const ZONE_LIFT := 0.12 # metres above the ground
 const DRAG_COLOUR := Color("#e6c36a") # the ghost line of a right drag
 const DRAG_LINE := 0.6
+const MARK_COLOUR := Color(0.97, 0.95, 0.86, 0.9) # the formation preview's marks (note 67)
+const MARK_RIM := Color(0.08, 0.07, 0.05, 0.7)
+const MARK_LIFT := 0.14
+const MARK_HOLD := 2.5 # seconds the marks stay after the order, then MARK_FADE
+const MARK_FADE := 1.0
 const ROUTE_COLOUR := Color("#8fd0e8") # the route line of the selected regiments (their waypoints)
 const ATTACK_COLOUR := Color("#d2402e") # the line to the foe a selected regiment was sent at
 const RING_WIDTH := 0.8 # metres: the range rings Space shows
@@ -220,6 +225,10 @@ var _bridges: Array[Rect2] = [] # the sim's bridge gaps: units on them stand at 
 var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at GameData.TOWER_HEIGHT
 var _zone: Node3D # the deployment zone (outline + wash), null when not shown
 var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
+var mark_places := PackedVector2Array() # the formation preview shown now, empty when hidden
+var _marks: MultiMeshInstance3D
+var _arrows: MeshInstance3D
+var _mark_fade: Tween
 var _route_key := 0 # hash of the route drawn, so an unchanged route is not rebuilt
 var _door_ring: MeshInstance3D # PLAY-06: the ring round a Captain at a stair door, null until first shown
 var _rings_key := 0 # hash of the rings drawn
@@ -957,37 +966,104 @@ func deploy_zone_visible() -> bool:
 
 
 ## The ghost line of a right drag from `a` to `b` (sim points), over the ground.
-## `blocks` (Battle.drag_blocks): one {anchor, facing, width} per regiment the drag would lay, drawn as a row of slot dots
-## and a facing arrow each, so the final placement is seen before the button is released.
-func show_drag_line(a: Vector2, b: Vector2, blocks: Array[Dictionary] = []) -> void:
+func show_drag_line(a: Vector2, b: Vector2) -> void:
 	hide_drag_line()
 	_drag_line = _ribbon_node(_sampled(PackedVector2Array([a, b])), DRAG_LINE, DRAG_COLOUR)
-	if not blocks.is_empty():
-		_drag_line.add_child(_blocks_node(blocks))
 	add_child(_drag_line)
 
 
-func _blocks_node(blocks: Array[Dictionary]) -> MeshInstance3D:
+## The formation preview (owner note 67): one mark per man where an order would put him, pointing the way he will look,
+## and an arrow per regiment. `p`: OrderPreview's dictionary. One MultiMesh for the whole battle.
+func show_marks(p: Dictionary) -> void:
+	hide_marks()
+	if _marks == null:
+		_marks = _marks_node()
+		add_child(_marks)
+	var places: PackedVector2Array = p.places
+	var top: PackedVector2Array = p.top
+	var mm := _marks.multimesh
+	if mm.instance_count < places.size() + top.size():
+		mm.instance_count = places.size() + top.size()
+	mm.visible_instance_count = places.size() + top.size()
+	for i in places.size():
+		var at := places[i]
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -p.faces[i].angle()), Vector3(at.x, ground_height_at(at) + MARK_LIFT, at.y)))
+	for i in top.size():
+		var at := top[i]
+		var out: Vector2 = _sim.out_at(at)
+		mm.set_instance_transform(places.size() + i, Transform3D(Basis(Vector3.UP, -out.angle()), Vector3(at.x, wall_top_height_at(at) + MARK_LIFT, at.y)))
+	mark_places = places + top
+	_marks.visible = true
+	if p.arrows.is_empty():
+		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for bl in blocks:
-		var f: Vector2 = bl.facing
-		var side := f.orthogonal()
-		var n := mini(int(bl.width), 60)
-		for i in n: # slot dots along the block, a SPACING apart
-			var c: Vector2 = bl.anchor + side * (float(i) - (n - 1) * 0.5) * BattleSim.SPACING
-			var h := ground_height_at(c) + ZONE_LIFT * 2.0
-			for q in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]:
-				st.add_vertex(Vector3(c.x + q[0] * 0.3, h, c.y + q[1] * 0.3))
-		var tip: Vector2 = bl.anchor + f * 3.5 # the arrow: points the way the regiment will face
-		var h2 := ground_height_at(bl.anchor) + ZONE_LIFT * 2.0
-		for p: Vector2 in [bl.anchor + f * 1.0 + side * 0.9, bl.anchor + f * 1.0 - side * 0.9, tip]:
-			st.add_vertex(Vector3(p.x, h2, p.y))
-	var m := MeshInstance3D.new()
-	m.mesh = st.commit()
-	m.material_override = _flat(DRAG_COLOUR)
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return m
+	for arrow: Array in p.arrows:
+		var at: Vector2 = arrow[0]
+		var f: Vector2 = arrow[1]
+		var across := f.orthogonal()
+		var h := ground_height_at(at) + MARK_LIFT
+		for q: Vector2 in [at + f * 1.0 + across * 0.9, at + f * 1.0 - across * 0.9, at + f * 3.5]:
+			st.add_vertex(Vector3(q.x, h, q.y))
+	_arrows = MeshInstance3D.new()
+	_arrows.mesh = st.commit()
+	_arrows.material_override = _flat(DRAG_COLOUR)
+	_arrows.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_arrows)
+
+
+## The marks stay MARK_HOLD s, then fade away.
+func fade_marks() -> void:
+	if not marks_visible():
+		return
+	_mark_fade = create_tween()
+	_mark_fade.tween_interval(MARK_HOLD)
+	_mark_fade.tween_property(_marks, "transparency", 1.0, MARK_FADE)
+	if _arrows != null:
+		_mark_fade.parallel().tween_property(_arrows, "transparency", 1.0, MARK_FADE)
+	_mark_fade.tween_callback(hide_marks)
+
+
+func hide_marks() -> void:
+	if _mark_fade != null:
+		_mark_fade.kill()
+		_mark_fade = null
+	mark_places = PackedVector2Array()
+	if _marks != null:
+		_marks.visible = false
+		_marks.transparency = 0.0
+	if _arrows != null:
+		remove_child(_arrows)
+		_arrows.queue_free()
+		_arrows = null
+
+
+func marks_visible() -> bool:
+	return _marks != null and _marks.visible
+
+
+## A flat arrowhead pointing +x, light with a dark rim so it reads on grass, snow and stone.
+func _marks_node() -> MultiMeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var shape := PackedVector2Array([Vector2(0.55, 0), Vector2(-0.3, 0.36), Vector2(-0.3, -0.36)])
+	for layer: Array in [[1.0, MARK_RIM, 0.0], [0.7, MARK_COLOUR, 0.01]]:
+		for i in range(1, shape.size() - 1):
+			for q: Vector2 in [shape[0], shape[i], shape[i + 1]]:
+				st.set_color(layer[1])
+				st.add_vertex(Vector3(q.x * layer[0], layer[2], q.y * layer[0]))
+	var mat := _flat(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = st.commit()
+	mm.mesh.surface_set_material(0, mat)
+	var n := MultiMeshInstance3D.new()
+	n.name = "FormationMarks"
+	n.multimesh = mm
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
 
 
 ## The ghost line of a Ctrl + right drag: the route so far (sim points, at least two), over the ground.

@@ -1028,7 +1028,7 @@ static func help_tables() -> Array[Dictionary]:
 				["Aim engines at a tower, wall section or gate", "right click on it with engines selected", [], "ram", "Aim engines", ["right"]],
 				[
 					"Hold along a line",
-					"right drag (each selected regiment takes a share of the line, facing away from it)",
+					"right drag (each regiment takes a share of the line; held, the button shows every man's place)",
 					[], "shape_line", "Form a line", ["right_drag"]],
 				["Follow me", h.call(&"follow"), [&"follow"], "follow", "Follow me", [k.call(&"follow")]],
 				["Charge", h.call(&"charge"), [&"charge"], "charge", "Charge", [k.call(&"charge")]],
@@ -1076,7 +1076,7 @@ static func _counters_help() -> String:
 	o += "Riders whose charge lands throw men back, break ranks and spread over the whole foe regiment.\n"
 	o += "Riders in a melee break off when you send them away (%d m or more) or at another regiment.\n" % roundi(GameData.BREAK_OFF_R)
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
-	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
+	o += "them at the point or right drag a line to place them along it (marks show each man's place); the formation keys and plates work too (with nothing\n"
 	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
 	var wall_names: Array[String] = []
 	for wg: String in GameData.WALL_GROUPS:
