@@ -10,7 +10,8 @@ extends RefCounted
 const BASES := {
 	"helm": ["cap", "spear", "sword", "halberd"], # Humans, foot: a helmed head with its weapon behind
 	"bow": ["short", "quiver", "long", "cross", "musket"], # Humans, shooters
-	"horse": ["plain", "javelin", "lance", "barded"], # Humans, riders: a horse head
+	"hat": ["pike", "sword", "grenade"], # the Crown, foot: a comb helmet with its weapon behind
+	"horse": ["plain", "javelin", "lance", "barded", "pistol", "cuirass"], # Humans, riders: a horse head
 	"skull": ["ghoul", "shield", "spear", "guard"], # the Dead, foot
 	"bonehorse": ["bare", "lance", "hound", "doom"], # the Dead, riders
 	"ribbow": ["hex", "tall", "cross", "wight"], # the Dead, shooters
@@ -65,6 +66,8 @@ static func draw(ci: CanvasItem, rect: Rect2, icon: String, colour := Ink.INK, s
 			_helm(g, d)
 		"bow":
 			_bow(g, d)
+		"hat":
+			_hat(g, d)
 		"horse":
 			_horse(g, d)
 		"skull":
@@ -218,6 +221,26 @@ static func _helm(g: G, d: String) -> void:
 		g.ell(0.72, 0.78, 0.07, 0.07, IRON)
 
 
+static func _hat(g: G, d: String) -> void:
+	match d:
+		"pike":
+			g.ln([Vector2(0.1, 0.98), Vector2(0.92, 0.08)], LEATHER, W + 0.6)
+			g.poly([Vector2(0.99, 0.0), Vector2(0.84, 0.1), Vector2(0.92, 0.18)], IRON)
+		"sword":
+			g.poly([Vector2(0.14, 0.0), Vector2(0.2, 0.1), Vector2(0.2, 0.66), Vector2(0.08, 0.66), Vector2(0.08, 0.1)], IRON)
+			g.ln([Vector2(0.0, 0.68), Vector2(0.28, 0.68)], Ink.INK, W + 0.8)
+	g.poly([Vector2(0.24, 0.66), Vector2(0.28, 0.36), Vector2(0.5, 0.12), Vector2(0.72, 0.36), Vector2(0.76, 0.66)], IRON) # the comb and bowl
+	g.poly([Vector2(0.06, 0.56), Vector2(0.24, 0.66), Vector2(0.76, 0.66), Vector2(0.94, 0.56), Vector2(0.78, 0.78), Vector2(0.22, 0.78)], IRON) # the brim, turned up at its ends
+	g.ln([Vector2(0.28, 0.4), Vector2(0.72, 0.4)], Ink.INK, 1.6)
+	if d == "grenade": # a black ball with a burning fuse
+		g.dot(0.76, 0.76, 0.18, ASH)
+		g.ln([Vector2(0.8, 0.58), Vector2(0.88, 0.46)], Ink.INK, W)
+		g.dot(0.9, 0.42, 0.06, FLAME)
+	if d == "sword":
+		g.ell(0.74, 0.8, 0.2, 0.18, LEATHER)
+		g.ell(0.74, 0.8, 0.06, 0.06, IRON)
+
+
 static func _bow(g: G, d: String) -> void:
 	var long := d == "long"
 	var cx := 0.12 if long else 0.22
@@ -275,7 +298,12 @@ static func _horse(g: G, d: String) -> void:
 			g.ln([Vector2(0.04, 0.98), Vector2(0.86, 0.1)], Ink.FADED, W + 0.8)
 			g.poly([Vector2(0.84, 0.14), Vector2(0.99, 0.28), Vector2(0.66, 0.3)], g.tint if g.tint != Ink.INK else Ink.FRESH)
 			g.poly([Vector2(0.96, 0.0), Vector2(0.82, 0.08), Vector2(0.9, 0.18)], IRON)
+		"cuirass": # a long straight sword
+			g.ln([Vector2(0.06, 0.9), Vector2(0.9, 0.06)], IRON, W + 2.0)
+			g.ln([Vector2(0.62, 0.2), Vector2(0.78, 0.36)], Ink.INK, W)
 	_horse_head(g, IRON if d == "barded" else LEATHER)
+	if d == "pistol":
+		g.poly([Vector2(0.44, 0.86), Vector2(0.56, 0.78), Vector2(0.96, 0.78), Vector2(0.96, 0.86), Vector2(0.62, 0.88), Vector2(0.54, 0.99), Vector2(0.44, 0.99)], IRON)
 	if d == "barded": # plate on the face and a gold plume
 		g.poly([Vector2(0.4, 0.16), Vector2(0.5, 0.2), Vector2(0.78, 0.5), Vector2(0.72, 0.58), Vector2(0.46, 0.42)], Color("#a9a597"))
 		g.poly([Vector2(0.3, 0.14), Vector2(0.34, 0.0), Vector2(0.44, 0.12)], GOLD)

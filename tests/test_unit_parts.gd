@@ -67,7 +67,7 @@ const FAR_BODY := {
 	"brood_chief": "a centaur-bodied chief: the horse half's head and horns are body, the glaive is tagged (bone_spear is @held)",
 }
 const NOT_CHECKED_CLASSES := ["cav", "siege"] # mounts and engines: the horse's head and the engine's frame are body
-const HORSES := ["squire", "rider", "outrider", "knight", "barrow_rider", "doom_rider"] # man on a horse: man parts + 5 to 9
+const HORSES := ["squire", "rider", "outrider", "knight", "barrow_rider", "doom_rider", "pistoleer", "cuirassier"] # man on a horse: man parts + 5 to 9
 
 
 ## {count, ids, uv_ok, uv2_ok, integral, pivots_ok} of one single-surface model.

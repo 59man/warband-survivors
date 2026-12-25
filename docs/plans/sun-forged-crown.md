@@ -44,7 +44,7 @@ Each step ends with its tests, pictures where something is visible, and an entry
 - [x] 1. The ribauldequin in the sim: `volley`, the fan of balls, the burst at its end; the computer keeps it behind its foot. Tests and one battle.
 - [x] 2. Its model (skill `blender-asset-check`), the shot in the view: many flashes, smoke, sound.
 - [x] 3. `powder`: reload, misfire, weather text; the Musketeer and volley by ranks. Test: deep block against thin one, clear and rain.
-- [ ] 4. The other troops: Pikeman, Swordbearer, Grenadier, Pistoleer, Cuirassier, with models, clips (skill `unit-animation`) and portraits.
+- [x] 4. The other troops: Pikeman, Swordbearer, Grenadier, Pistoleer, Cuirassier, with models, clips (skill `unit-animation`) and portraits.
 - [ ] 5. Engineer and Powder Master: repair, reload, grenades. As mage-class data without magic, so a silencing spell does not touch them.
 - [ ] 6. Great Cannon; sieges with it measured by `tests/siege_balance.gd`.
 - [ ] 7. The faction block, four heroes, two rivals, quick battle and army builder. Playable in battle from here.

@@ -39,6 +39,7 @@ var martyr := false # a Zealot-line troop: an ember_mend heal takes its share fr
 var machine := false # an engine or a steam cart (GameData.UNITS machine): no morale, no fear, no effects, no healing, never raised
 var volley := { } # { barrels, spread }: a shot is a fan of balls (BattleSim._volley)
 var boiler := { } # { radius, dmg }: what its end does round it (BattleSim._die)
+var falloff := 0.0 # share of a shot's blow lost at full reach: a pistol seldom hits far off, a hit counts on average (BattleSim._hit)
 var powder := false # a gun: the weather's powder rule instead of the bows' (BattleSim.apply_weather)
 var misfire := 0.0 # chance that a shot does not go off, from the weather
 var salvo := false # his regiment fires rank by rank (BattleSim._ranks_turn)
@@ -148,6 +149,7 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.machine = d.get("machine", u.engine)
 	u.volley = d.get("volley", { })
 	u.turn = d.get("turn", 0.0)
+	u.falloff = d.get("falloff", 0.0)
 	u.powder = d.get("powder", false)
 	u.salvo = d.get("salvo", false)
 	u.boiler = d.get("boiler", { })

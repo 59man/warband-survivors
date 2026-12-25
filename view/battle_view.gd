@@ -1622,6 +1622,8 @@ func _on_missile_landed(info: Dictionary) -> void:
 	renderer.play({ kind = "hit", attacker = -1, target = info.target_id, ranged = true }) # the target flashes as it lands
 	var at := Vector2(info.at.x, info.at.z)
 	noises.append({ clip = GameData.MISSILES[info.kind].lands, at = at })
+	if info.kind == "grenade":
+		_dust(at, _rock_pool, 24, 2.2, 0.8)
 	if info.target_id < _sim.units.size() and _sim.units[info.target_id].structure:
 		_debris(at, info.at.y) # a shot on a wall, gate or tower: chunks and dust
 		if info.kind == "rock":

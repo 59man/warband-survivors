@@ -1878,6 +1878,8 @@ func _update(u: SimUnit) -> void:
 				events.append({ kind = "misfire", attacker = u.id })
 			elif not u.volley.is_empty() and not hits_melee(u, t): # its crew strikes at what stands beside it
 				_volley(u, t)
+			elif u.ranged and not u.splash.is_empty() and not t.structure and not hits_melee(u, t) and _own_near(u, t.pos, u.splash.radius):
+				u.cooldown = GameData.RESHOOT_WAIT # his own men stand where the grenade would burst
 			elif not u.ranged or can_shoot(u, t):
 				_hit(u, t)
 			else:
@@ -2137,6 +2139,14 @@ func _friendly_fire(u: SimUnit, t: SimUnit) -> float:
 	return minf(n * ff.per_man, ff.max) * (ff.arc if u.arc else 1.0)
 
 
+## Does a man of `u`'s side stand within `r` of `at`? (`u` himself does not count.)
+func _own_near(u: SimUnit, at: Vector2, r: float) -> bool:
+	for i in _ids_near(at, r + CELL):
+		if _side[i] == u.side and i != u.id and _dead[i] == 0 and _pos[i].distance_to(at) <= r + _rad[i]:
+			return true
+	return false
+
+
 ## One blow or shot of `u` at `t`. A melee blow of a troop with `cleave` also sweeps up to cleave - 1 foes beside the
 ## target (_cleaved; `swept`: one of those, after the blow, so its charge bonus lands on the target only).
 func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
@@ -2151,6 +2161,7 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 		dmg *= GameData.ARC_DMG
 	if u.ranged and not melee and not t.structure:
 		dmg *= 1.0 - _friendly_fire(u, t)
+		dmg *= 1.0 - u.falloff * minf(u.pos.distance_to(t.pos) / u.reach, 1.0)
 		if u.ammo > 0:
 			u.ammo -= 1
 			if u.ammo == 0:
@@ -2194,7 +2205,9 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 		for o in _cleaved(u, t):
 			if not o.dead:
 				_hit(u, o, true)
-	if not swept and not u.splash.is_empty() and t.structure:
+	if not swept and not melee and not u.splash.is_empty() and u.ranged and not t.structure:
+		_splash(u, t.pos, u.splash, "burst") # a grenade
+	elif not swept and not u.splash.is_empty() and t.structure:
 		_splash(u, t.pos, u.splash) # phase 8 Part 3 Task 3: a boulder bursts where it lands on its mark (_engine_mark)
 
 
@@ -2282,8 +2295,8 @@ func _ride_in(u: SimUnit, t: SimUnit, imp: float) -> void:
 ## within splash.radius of `at`, on the ground or the wall-top (or a ladder), takes splash.dmg (as an area spell:
 ## Combat.spell_damage, so the ground and the live effects count, never armour). Own men near the mark are hit too:
 ## friendly fire is part of it, and the thrower's own band stands out of range (its mark is reach away). Never a structure
-## (the mark itself took the blow in _hit). One `rock` event for the view.
-func _splash(u: SimUnit, at: Vector2, sp: Dictionary) -> void:
+## (the mark itself took the blow in _hit). One event of `kind` for the view (a grenade's `burst` is drawn when it lands).
+func _splash(u: SimUnit, at: Vector2, sp: Dictionary, kind := "rock") -> void:
 	var r: float = sp.radius
 	var power: float = sp.dmg
 	for i in _ids_near(at, r + SPELL_EDGE):
@@ -2294,7 +2307,7 @@ func _splash(u: SimUnit, at: Vector2, sp: Dictionary) -> void:
 			t.hp -= Combat.spell_damage(u, t, power)
 			if t.hp <= 0.0:
 				_die(t)
-	events.append({ kind = "rock", at = at, radius = r, by = u.id, side = u.side })
+	events.append({ kind = kind, at = at, radius = r, by = u.id, side = u.side })
 
 
 ## Up to `u.cleave` - 1 more foes for a melee blow on `t`: living, on u's level (ground, wall-top or ladder), their edge

@@ -3491,6 +3491,156 @@ def musket(m, butt, d, length=1.36):
     m.blob(g + d * .27 + up * .095 + V((-.045, 0, 0)), .013, "lamp", n=4)        # burning match in it
 
 
+def morion(m, z, s=1.0, plume="team"):
+    """The Crown's infantry helmet: a high comb over a brim that rises to a point before and behind."""
+    m.lathe([(.135 * s, .0), (.13 * s, .07), (.09 * s, .15), (0, .18)], 8, "steel", X((0, -.01, z)))
+    m.plate([(-.15 * s, .06), (.15 * s, .06), (.10 * s, .22), (0, .27), (-.10 * s, .22)], .018, "steel", X((0, -.01, z)) @ RZ)  # comb
+    for sy in (-1, 1):
+        m.limb((0, -.01 + sy * .08, z + .005), (0, -.01 + sy * .27 * s, z + .055), .17 * s, .02, "steel", n=6, wide=(.14, 1))  # brim
+    m.limb((.06, .10, z + .06), (.09, .26, z + .13), .030, .012, plume, n=5, wide=(.5, 1))
+
+
+def cuirass(m, z=1.27):
+    """Breast and back plate with a ridge in front, tassets over the thighs."""
+    m.limb((0, 0, z - .20), (0, 0, z + .16), .20, .235, "steel", n=8, wide=(1, .72))
+    m.limb((0, -.155, z - .19), (0, -.185, z + .10), .030, .020, "steel", n=4)
+    for sx in (L, R):
+        m.box((sx * .12, -.13, z - .33), (.19, .035, .24), "steel", rot=(.14, 0, 0))
+
+
+@held
+def pistol(m, grip, d, length=.42):
+    """Wheel-lock pistol: a drooping butt with a round pommel in the fist, the barrel along d."""
+    g, d = V(grip), V(d).normalized()
+    up = V((0, 0, 1)) - d * d.z
+    m.limb(g + d * .06 + up * .03, g - d * .07 - up * .07, .024, .022, "wood", n=5)
+    m.blob(g - d * .08 - up * .08, (.032, .032, .032), "brass", n=5)
+    m.limb(g + d * .04 + up * .035, g + d * (length - .06) + up * .035, .024, .018, "wood", n=4)
+    m.limb(g + d * .06 + up * .058, g + d * length + up * .058, .017, .015, "steel", n=6)
+    m.limb(g + d * .10 + up * .045 + V((-.03, 0, 0)), g + d * .10 + up * .045 + V((-.012, 0, 0)), .034, .034, "steel", n=8)  # the wheel
+
+
+@unit("pikeman", "Pikeman", "player")
+def pikeman(m):
+    m.scale = FOOT
+    # the wall before the guns: morion, breastplate and tassets over a buff coat, a pike of five metres in both hands
+    legs(m, trousers=("cloth_dark", "cloth"), boots=("leather", "leather"), stance=.18, fy=(-.13, .11), r=.075)
+    torso(m, ["padded", "padded", "padded"], bulk=1.04)
+    skirt(m, "team", 1.02, .70, .175, .13, n=8, flare=1.32)
+    cuirass(m)
+    belt(m, "leather", w=.36, d=.25)
+    m.limb((0, 0, 1.44), (0, 0, 1.54), .15, .10, "cloth", n=8)
+    head(m, 1.62)
+    morion(m, 1.70)
+    with wield(m, "pole", ("padded", "padded", "leather"), ("padded", "padded", "leather"), r=.054) as (g, d, edge):
+        polearm(m, g, d, back=1.15, front=3.45, head="spear", r=.024)
+
+
+@unit("swordbearer", "Swordbearer", "player")
+def swordbearer(m):
+    m.scale = FOOT
+    # sword and target: goes under the pikes; morion, cuirass, a steel-rimmed round shield in the band's colour
+    legs(m, trousers=("cloth", "cloth_dark"), boots=("leather", "leather"), stance=.18, fy=(-.13, .11), r=.075)
+    torso(m, ["padded", "padded", "padded"], bulk=1.06)
+    skirt(m, "cloth_dark", 1.02, .70, .175, .13, n=8, flare=1.32)
+    cuirass(m)
+    belt(m, "team", w=.37, d=.26)
+    m.limb((0, 0, 1.44), (0, 0, 1.54), .15, .10, "cloth", n=8)
+    head(m, 1.62)
+    morion(m, 1.70, 1.04)
+    hand = arm(m, R, (-.27, -.30, 1.20), "padded", "padded", "leather", r=.054)
+    sword(m, hand, V((0, -.45, .90)), blade=.92)
+    arm(m, L, (.28, -.30, 1.10), "padded", "padded", "leather", r=.054)
+    shield_round(m, (.30, -.40, 1.10), r=.33, face="team", yaw=-.15, boss="brass")
+
+
+@unit("grenadier", "Grenadier", "player")
+def grenadier(m):
+    m.scale = FOOT * 1.04
+    # a big man with a tall cap instead of a hat, which would be in the way of his arm; a satchel of iron grenades, a burning match on his chest
+    legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "leather"), stance=.18, fy=(-.12, .11), r=.078)
+    torso(m, ["padded", "padded", "padded"], bulk=1.10)
+    skirt(m, "team", 1.03, .62, .18, .135, n=8, flare=1.3)
+    belt(m, "leather", w=.37, d=.26)
+    for sy in (-1, 1):  # the satchel's strap, chest and back, over the right shoulder
+        path = [(-.17, sy * .095, 1.475), (.0, sy * .160, 1.27), (.19, sy * .125, 1.02)]
+        for a, b in zip(path, path[1:]):
+            m.limb(a, b, .026, .026, "leather", n=4, wide=(1.4, .6))
+    m.limb((-.17, -.10, 1.475), (-.17, .10, 1.475), .028, .028, "leather", n=4, wide=(1.3, .7))
+    m.box((.25, .03, .90), (.12, .26, .22), "leather")
+    m.box((.255, .03, 1.00), (.14, .28, .05), "leather")
+    m.limb((0, 0, 1.44), (0, 0, 1.54), .15, .10, "cloth", n=8)
+    head(m, 1.62)
+    m.lathe([(.135, .0), (.13, .08), (.08, .24), (0, .36)], 8, "team", X((0, -.01, 1.70)))  # tall cap ...
+    m.lathe([(.145, -.01), (.145, .06), (.125, .065)], 8, "hide", X((0, -.01, 1.70)))       # ... with a fur band
+    with m.gear("far"):
+        hand = arm(m, R, (-.29, -.20, 1.08), "padded", "padded", "leather", r=.056)
+        with m.carry(hand), m.loose(LOAD):
+            grenade(m, hand + V((0, -.02, -.07)))
+        arm(m, L, (.25, -.24, 1.04), "padded", "padded", "leather", r=.056)
+    side_arm(m, short_sword(), "padded", "padded", "leather", r=.056)
+
+
+def grenade(m, c):
+    m.blob(c, (.060, .060, .060), "char", n=8)
+    m.limb(c + V((0, 0, .05)), c + V((0, 0, .09)), .018, .014, "wood", n=5)
+    m.blob(c + V((0, 0, .10)), .016, "lamp", n=4)
+
+
+@unit("pistoleer", "Pistoleer", "player")
+def pistoleer(m):
+    # light horse of the Crown: rides up, fires, turns away and loads; buff coat, wide hat, a pair of holsters before the saddle
+    horse(m, "hide", poll=(-1.10, 1.80), muzzle=(-1.50, 1.38))
+    barrel_cloth(m, "team", .55, -.45, k=1.09, steps=4, drops=(.02, .10, .02, .10))
+    m.box((0, .06, 1.52), (.28, .46, .08), "leather")
+    for sx in (L, R):
+        m.limb((sx * .20, -.30, 1.56), (sx * .32, -.24, 1.24), .055, .035, "leather", n=5)  # holster
+    with m.at((0, 0, .66)):
+        seat(m, sx_leg=.34, foot_y=-.06)
+        torso(m, ["padded", "padded", "padded"], bulk=.98)
+        skirt(m, "padded", 1.0, .80, .16, .12, flare=1.25)
+        belt(m, "team", w=.33, d=.23)
+        m.limb((0, 0, 1.44), (0, 0, 1.53), .145, .10, "cloth", n=8)
+        head(m, 1.62)
+        felt_hat(m, 1.70, .92)
+        with m.gear("far"):
+            arm(m, L, (.14, -.42, 1.10), "padded", "padded", "leather", r=.048, hint=(0, .2, -1))
+            hand = arm(m, R, (-.24, -.50, 1.36), "padded", "padded", "leather", r=.048)
+            pistol(m, hand, V((0, -1, .02)))
+        side_arm(m, short_sword(blade=.75), "padded", "padded", "leather", r=.048, right=(-.28, -.30, 1.30), left=(.16, -.42, 1.10), hip=False)
+
+
+@unit("cuirassier", "Cuirassier", "player")
+def cuirassier(m):
+    m.scale = 1.04
+    # heavy horse of the Crown: three-quarter armour, closed burgonet, a long straight sword; the horse bare but for a cloth
+    horse(m, "hide")
+    barrel_cloth(m, "team", .80, -.55, k=1.13, steps=6, drops=(.05, .16, .16, .16, .16, .05))
+    m.box((0, .08, 1.55), (.36, .54, .10), "leather")
+    with m.at((0, 0, .70)):
+        seat(m, sx_leg=.39, foot_y=-.06, trousers="steel", boots="leather")
+        torso(m, ["steel", "steel", "steel"], bulk=1.12, d=.13)
+        skirt(m, "cloth_dark", 1.03, .78, .18, .13, flare=1.28)
+        cuirass(m)
+        for sy in (-1, 1):  # sash over the armour, chest and back
+            path = [(.18, sy * .115, 1.475), (.0, sy * .205, 1.27), (-.19, sy * .165, 1.04)]
+            for a, b in zip(path, path[1:]):
+                m.limb(a, b, .036, .036, "team", n=4, wide=(1.5, .7))
+        m.limb((.18, -.12, 1.475), (.18, .12, 1.475), .036, .036, "team", n=4, wide=(1.3, .7))
+        belt(m, "leather", w=.38, d=.27)
+        m.limb((0, 0, 1.45), (0, 0, 1.56), .16, .12, "steel", n=8)
+        head(m, 1.62)
+        m.lathe([(.14, -.09), (.15, .06), (.12, .15), (0, .20)], 8, "steel", X((0, -.01, 1.64)))
+        m.box((0, -.15, 1.64), (.17, .02, .026), "mud")
+        m.box((0, -.16, 1.70), (.20, .10, .018), "steel", rot=(.25, 0, 0))  # peak
+        m.limb((0, .10, 1.82), (0, .32, 1.76), .05, .02, "team", n=5, wide=(.5, 1))
+        for sx in (L, R):
+            m.blob((sx * .285, 0, 1.42), (.115, .13, .095), "steel", n=8)
+        arm(m, L, (.16, -.44, 1.12), "steel", "steel", "leather", r=.054, hint=(0, .2, -1))
+        hand = arm(m, R, (-.27, -.30, 1.30), "steel", "steel", "leather", r=.054)
+        sword(m, hand, V((-.03, -.50, .75)), blade=1.0)
+
+
 @unit("ribauldequin", "Ribauldequin", "player")
 def ribauldequin(m):
     # a steam cart: two long beams on four wheels carry all of it. At the front fourteen barrels in two rows lie in an iron

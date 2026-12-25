@@ -97,3 +97,62 @@ func test_the_view_shows_the_reload() -> void:
 			T.eq(guns.size(), 1, "one sound for the regiment's shots of one step")
 	T.ok(seen, "somebody shot")
 	view.free()
+
+
+## One thrower or rider at `at` against dead men who stand still, with `own` swordsmen beside the target.
+func duel(key: String, dist: float, own := 0) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 4
+	st.arena = Rect2(0, 0, 300, 200)
+	var units := { }
+	units[key] = 1
+	if own > 0:
+		units["swordbearer"] = own
+	st.sides = [
+		{ faction = "humans", controller = "human", hero = "", units = units, at = Vector2(100, 100) },
+		{ faction = "dead", controller = "human", hero = "", units = { ossuary_guard = 5 }, at = Vector2(140, 100) },
+	]
+	var s := BattleSim.new(st)
+	var k := 0
+	for u in s.units:
+		u.speed = 0.0
+		if u.side == 1:
+			u.hp = 1e6
+			u.pos = Vector2(100.0 + dist, 100.0 + k * 1.1)
+			k += 1
+		elif u.key == key:
+			u.pos = Vector2(100, 100)
+	for u in s.units:
+		if u.side == 0 and u.key != key:
+			u.pos = Vector2(100.0 + dist - 1.6, 100.0)
+			u.dmg = 0.0
+	return s
+
+
+func test_a_grenade_bursts_among_them_and_is_held_from_own_men() -> void:
+	var s := duel("grenadier", 18.0)
+	var bursts := 0
+	while s.time < 10.0 and bursts == 0:
+		s.step()
+		bursts += s.events.filter(func(e: Dictionary) -> bool: return e.kind == "burst").size()
+	T.eq(bursts, 1, "it bursts")
+	T.ok(s.units.filter(func(u: SimUnit) -> bool: return u.side == 1 and u.hp < 1e6).size() >= 2, "more than the one it was thrown at is hurt")
+	s = duel("grenadier", 18.0, 1)
+	while s.time < 10.0:
+		s.step()
+		for e in s.events:
+			T.ok(e.kind != "burst", "never thrown onto his own man")
+
+
+func test_a_pistol_loses_force_with_distance() -> void:
+	var lost := []
+	for dist: float in [7.0, 24.0]:
+		var s := duel("pistoleer", dist)
+		var hurt := 0.0
+		while s.time < 8.0 and hurt == 0.0:
+			s.step()
+			for u in s.units:
+				if u.side == 1:
+					hurt = maxf(hurt, 1e6 - u.hp)
+		lost.append(hurt)
+	T.ok(lost[1] > 0.0 and lost[1] < lost[0] * 0.8, "close %.1f, far %.1f" % lost)
