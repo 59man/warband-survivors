@@ -116,6 +116,7 @@ class WaitCard:
 class Plate:
 	extends Button
 	var kind := ""
+	var paper := false # a troop's icon is drawn in ink and steel: it needs paper under it
 	var wait := 0.0
 	var seconds: Label
 
@@ -139,7 +140,11 @@ class Plate:
 
 	func _draw() -> void:
 		var pen := UiTheme.TEXT if not disabled else Color(UiTheme.TEXT, 0.35)
-		InkIcons.draw(self, Rect2(Vector2.ONE * 10.0, size - Vector2.ONE * 20.0), kind, pen)
+		var edge := 10.0
+		if paper:
+			edge = 9.0
+			draw_rect(Rect2(Vector2.ONE * 6.0, size - Vector2.ONE * 12.0), Ink.PAPER)
+		InkIcons.draw(self, Rect2(Vector2.ONE * edge, size - Vector2.ONE * edge * 2.0), kind, Ink.INK if paper else pen)
 		if wait > 0.0:
 			draw_rect(Rect2(0, 0, size.x, size.y * wait), Color(0, 0, 0, 0.55))
 

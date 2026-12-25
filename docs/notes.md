@@ -119,17 +119,6 @@ Added 2026-12-24 ("do every note, in order"):
   of 3, with a border on the ground round each town that can be raided. Two things to mind: the same number also serves the Cult's converts
   (`own_town_near`) and the supply of a besieger, so raiding needs a number of its own; and towns may lie only 5.5 cells apart, so the areas will
   overlap, and `foe_town_near` takes the first town of the list: it must take the nearest. The computer's Beasts use the same number. Change the help text with it.
-- [ ] **31. Proper animations for the victory and defeat screens, not these bland ones.** Picture: `docs/refs/2026-12-23_defeat_screen_too_bland.png` (the end of a campaign: a red bar
-  "DEFEAT", one sentence, one button on a dark map). Looked up: three places show it, all plain panels that appear at once: the end of a campaign and the
-  result of a battle on the campaign (`game/campaign_scene.gd`), and the end of a battle (`BattleHud.show_result`); only a sound differs. Recommendation: the end of a
-  campaign as a full moving scene, victory: the player's banner is raised over a town, soldiers cheer, fires and sparks; defeat: the town burns, the
-  banner falls, ash and crows; then the sentence and what was reached (turns, towns, battles won). The end of a battle short, about 3 seconds: the winners cheer on
-  the field, a banner with VICTORY or DEFEAT unrolls, then the losses; a click skips it. Look at references first. To ask: one scene for all
-  factions with their own banner and soldiers, or a scene of its own for each faction.
-  **Music too** (second message: no defeat and probably no victory music in the campaign). True for both: at the end of a campaign (`"over"` in
-  `game/campaign_scene.gd`) nothing changes the music, the map's music simply plays on; only the end of a battle has a short sound for each
-  (`BattleAudio.victory` / `defeat`). Recommendation: one victory and one defeat track, made with `tools/make_music.sh`, starting with the scene; the
-  spectrogram checked before they go in, and the owner listens to them.
 - [ ] **32. More pictures for the main menu, like the present street, one for the town of each faction; which one is shown is random at each start of the game.** Looked up: the
   present picture is a street of the Lantern Holds (`tools/blender/menu.py` writes `assets/ui/menu/street.png`, the hanging signs and `places.json`; about 6 minutes to
   draw, 6.5 MB), and `game/main_menu.gd` takes the places of signs and fires from `places.json`, so a second picture needs its own places and little code.
@@ -209,25 +198,6 @@ Added 2026-12-24 ("do every note, in order"):
 - [ ] **60. Check every asset made in Blender again, with the new skills and the MCP server** (owner, 2026-12-24). Looked up: made in Blender are the troops, heroes and mages with their variants (`units.py`), the city kit
   with walls, towers and engines (`city.py`), the building pictures (`buildings.py`), the four towns (`town_*.py`), the townsfolk (`folk.py`) and the main menu (`menu.py`). Recommendation: every asset through the checks of
   the skill pack and our own list of mistakes, each one viewed enlarged from all sides, faults corrected in the scripts, and one table for the owner with what was found and changed.
-- [ ] **61. A skill like the one for Blender, for the mistakes on the campaign map and the battle map; first mistake: a road can come out as several road tiles next to each other** (owner, 2026-12-24). Looked up: no skill and no
-  test looks at the shape of a road; the tests only check that it connects. Roads are cells, laid link by link in `campaign/map_grid.gd` (`_roads`). Likely cause, read in the code and not tested: `_settle_roads` marks further
-  cells as road when a cheaper way appears and never takes the old ones away, so two ways can lie side by side. Recommendation: (1) a project skill `map-check` built like `blender-asset-check`: order of work, one command
-  that makes many maps of every size and battlefields of every ground and counts the faults, pictures to look at, and the list of his corrections, a new one added at once; (2) first line of the list: a road is one cell
-  wide, roads meet only at a junction, a town or a bridge; (3) the road fault corrected in `map_grid.gd`, faults counted before and after over many seeds.
-- [ ] **62. Keys and buttons to select many at once, like Ctrl + A for all units** (owner, 2026-12-24, on the battle). Looked up: no key or button selects the whole army (`game/controls.gd`); there are only the nine
-  groups, the box and the cards. A alone moves the camera left, so Ctrl + A must not move it. Recommendation, as in Total War: Ctrl + A all regiments, and one for each kind (infantry, shooters, cavalry), each with a small
-  icon button beside the orders; the kinds from the data, Shift adds to the selection; in the key settings, the help and the battle lesson. To decide when it is built: whether "all" takes the Captain and engines too
-  (recommended: yes), and the keys of the kinds.
-- [ ] **63. A click on the Captain's portrait in a battle moves the camera to him** (owner, 2026-12-24, "if it was not already done"; asked before as note 17). Looked up: half done on `town-screen`, not on `main` yet: one click
-  selects him, only a second click brings the camera. He asked twice for the click itself. Recommendation: one click selects him and brings the camera, the zoom stays; Shift + click only adds him to the selection. Change
-  `Battle.select_captain`, its test in `tests/test_groups.gd`, the help line and the note 17 entry in `docs/decisions.md`.
-- [ ] **64. A button Clear in the quick battle** (owner, 2026-12-24: "button clear in quick battle"). Taken to mean: in the army builder, empty an army with one click. Looked up: each side has a button Random
-  (`game/army_builder.gd`), troops are sold only one regiment at a time with the minus or a right click. Recommendation: a button Clear beside Random for each side; it takes away the troops and the hero of that side and
-  gives the gold back, faction and ground stay, and it asks first like Random does when the army is not empty (`_ask_wipe`).
-- [ ] **65. "Charge attack bonus damage"** (owner, 2026-12-24, these words only; ask him what he means before building). Looked up: the rule exists. A melee troop that has run 6 m (`CHARGE_RUN`) and hit nothing for 3 s hits harder with
-  its first blow, by its own `charge` number in `GameData.UNITS` (1.2 to 3.3); riders add an impact on top (`IMPACT_DMG`), braced spears, woods, marsh and fords take it away. The stat panel
-  already has a line "Charge x..." (`ui/unit_stats.gd`), but that number is not what a man really does: the first hit is 1 + (charge - 1) x `BATTLE_PACE` times his damage. Possible meanings: (a) show the real extra damage as a
-  number, "+N on the first hit"; (b) make it stronger or give it to more troops; (c) show it in the battle when it lands. Recommendation: (a), as the owner likes numbers with symbols.
 - [ ] **66. Regiments with a formation switched on want to stay in it always, also while they fight other units** (owner, 2026-12-24, seen while playing `main`). Looked up: built so on purpose (`docs/decisions.md`, 2026-12-22): the men
   of a line or a loose block break out at contact and fight man against man, but shield wall, hollow square, ring and wedge keep their slots (`holds_ranks` in `GameData.SHAPES`, `BattleSim._rank_target`), so only the front
   rank strikes and the rest stand behind it, also when the regiment itself was sent to attack. Recommendation: the shape counts while the regiment holds or walks; when it attacks or charges, its men break out at contact like a
@@ -238,10 +208,6 @@ Added 2026-12-24 ("do every note, in order"):
   a line leaves his place only for a foe within 6 m of that place (`MELEE_ENGAGE_R`, `BattleSim._brawl_target`), so the rear ranks and the files beside the fight have nobody and stand still. The measurement of 2026-12-23 said
   over 90 % fight; find out why his battle differs (regiment size, width, a fight at one corner). Only raising the number is no way: at 9 m the blocks walked through each other. Recommendation: once a regiment is in
   a melee, every man without a foe comes up, into the gaps and round the sides of the fight, until all have one or no room is left; the ranks form again afterwards. Test: his case rebuilt, the share of men fighting before and after.
-- [ ] **67. With the right button on the battlefield he only sees a line; he also wants to see the shape of the formation as it will stand there, like in Total War: Warhammer** (owner, 2026-12-24). Looked up: a right drag draws the line, a
-  row of dots for the front rank only and an arrow for each regiment (`Battle.drag_blocks`, `BattleView._blocks_node`): no depth, no other shape than a row, nothing at all while deploying, and a plain right click shows
-  nothing before the order. Recommendation: one mark on the ground for every man at the place he will take, in the regiment's own formation (line, wall, square, ring, wedge) and at its real depth, from the same
-  computation the order uses (`Formations`), so that the picture and the result cannot differ; for the drag, while deploying, and while the button is held on a plain click; the marks fade out once the men stand there.
 - [ ] **68. The hills must be part of the land, and the battlefields more varied, with proper slopes** (owner, 2026-12-24). Looked up: the simulation is flat; a hill is one patch of ground (`GameData.TERRAIN.hill`) with the same effect
   all over it, and the view lays a separate mound mesh on a flat plane there (`BattleView._hill_height`, `_dome_point`), so it looks set on top. The rules know only on or off a hill (15 % slower, 30 % more range, 25 % more damage to anyone below), not the way up or down. Recommendation: one height map for
   the whole battlefield, made from the seed and the campaign cell's ground (rolling land, ridges, valleys, a slope on one side), one terrain mesh as on the campaign map, and everything drawn stands on it. Rules read the
@@ -252,6 +218,9 @@ Added 2026-12-24 ("do every note, in order"):
   ash fiend and the bound horror), Briarhorn Kin 11. The Kin have no third rank on foot, one engine and no foot shooters but the rock thrower; the Covenant have no third rank of shooters and one engine. Recommendation: bring
   both to about 16 with kinds of their own, never copies of the Humans' tree: the Kin stay without mages, the Covenant without cavalry (his rule). First a list of proposed units with their role for him to choose from, then models
   (skill `blender-asset-check`), animations, cards, prices (with note 29) and a balance measurement.
+  **His answers, 2026-12-25:** the Kin get a Horned Axe-lord (third rank on foot, two-handed axe, breaks shield walls), Thorn Thrower (foot shooter, short range, heavy javelins), Boar Rider pack (boars without riders, strong
+  charge, weak afterwards), Tusk Ram beast (second engine, breaks gates) and one more foot unit of our choice. The Covenant get an Ash Arbalest (third-rank shooter, burning bolts), Ember Censer (second engine, burning
+  coals over walls), Chained Penitents (cannot flee) and two sea-horror units with tentacles, "Cthulhu-like" (our own beings and names). Some of the cultists should look as if they slowly change into strange creatures.
 - [ ] **70. Better graphics and more detail on the battle map and the campaign map, and the two should look alike** (owner, 2026-12-25). Looked up on `main`: the two share almost nothing. The battle has a pale warm sun, shadows and
   filmic tone mapping; the map a cold blue sun, no shadows (`sun.shadow_enabled = false` in `view/map_view.gd`, a limit from the integrated GPU that is gone) and no tone mapping. The ground colours differ (`view/ground.gdshader`
   brown mud and olive grass, `view/map_terrain.gdshader` brighter green) and the map's trees are plain cones. A battle takes only the ground type, river yes or no and the weather from the map, never a road, a town near by or
@@ -275,6 +244,7 @@ Added 2026-12-24 ("do every note, in order"):
   Volley fire by ranks: the first rank shoots and crouches, then the second shoots over it, and so on. Pistols and small carbines reload faster, but are less accurate and reach less far.
   No priests and no magic: engineers only (repair of machines, faster reload, grenades). Coal comes from a mine built in their own towns, with levels.
   **Order (his choice, 2026-12-25), after the notes round:** 72 first, then the land and the graphics (73, 68, 70), then 74, then 71.
+  **Name (his choice, 2026-12-25): The Sun-Forged Crown.** Sign: a burning sun.
 - [ ] **73. More varied land on the generated campaign map: deep forest, jungle (a new kind), mountains, plains; a map need not have all of them** (owner, 2026-12-25). Looked up: the land kinds are plain, hills, forest, marsh, road and ford
   (`CampaignData.MAP_TERRAIN`), laid from noise over the whole map (`campaign/map_grid.gd`), so every map looks like the same mix. New: large areas drawn by lot per map, with jungle, deep forest and mountains as kinds of their own,
   and a battle ground for each (`CampaignData.GROUND`). Belongs with notes 68 and 70. Before 71, whose people live in the jungle.
@@ -292,3 +262,8 @@ Added 2026-12-24 ("do every note, in order"):
   hills, marshes and later the kinds of note 73 as small ink drawings at their true places on the generated map, towns as little houses, homes with the faction's banner; (2) a picture card for each faction; the chosen one opens a panel with a
   picture, a few lines of story, strong and weak sides, playstyle, its special troops and its heroes to choose from; who plays the others stays a small setting. Room for six factions (notes 71, 72). Strong and weak sides
   must be true to the rules and numbers in `data/`. Show him a picture of the layout before building.
+- [ ] **78. Repair the music** (owner, 2026-12-25: later, only noted). **Installed the same day:** the project skills `game-music` (how to order, several takes, how to judge) and `acestep-songwriting` (ACE-Step's own guide), the listening
+  check `tools/listen_music.py`, and the MCP server `audio-analyzer`; `tools/make_music.sh` now makes four takes and keeps the best. **Left to do:** 19 of the 27 tracks sound too little like medieval or orchestral music by that check (`fits` under
+  0.70 of 1.00), worst the Beasts' tracks, `battle_music_2`, `campaign_music_dead`, `victory_music`. Two were remade as a trial, neither good enough yet: `battle_music` 0.69 (before 0.61), `battle_music_2` 0.68 (before 0.15) with four gaps;
+  they lie in `build/music` of the worktree `select`, not in the game. The check cannot judge drums alone or choirs, so the owner's ears decide. First thing to try: more takes, and orders with fewer drums; old orders are lists of words, which
+  gave 0.00 in the test.

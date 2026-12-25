@@ -44,6 +44,8 @@ const LADDER_PICK_PX := 16.0 # a right click this near a ladder on the screen pi
 const CURSOR_EVERY := 0.1 # seconds between two looks at what the mouse points at (cursor_at)
 const EDGE_TIME := 4.0 # seconds over which a regiment's losses are smoothed to say who wins a melee (_watch_bands)
 const EDGE_RATIO := 1.5 # it wins (or loses) when it loses this many times less (or more) of itself than its foe
+const MARK_PACE := 3 # the marks of a very large army (50 ms at 1,300 men) wait this many times their own cost, so the drag stays smooth
+const MARK_STEP := 0.25 # metres the pointer moves before the formation marks are computed again
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -107,6 +109,11 @@ var _leave_ok_at := 0 # Time.get_ticks_msec() from which leave is accepted
 var _mouse_down := false # left button down, from _drag_from
 var _drag_from := Vector2.ZERO
 var _drag_add := false # shift was down at the press
+var _marks_from := Vector2.ZERO # the line the marks were last computed for (_preview)
+var _marks_to := Vector2.ZERO
+var _marks_due := Vector2.INF # where the pointer is while the marks wait for their turn (MARK_PACE)
+var _marks_next := 0 # Time.get_ticks_msec() from which they may be computed again
+var _marked_bands := { } # the selection's bands when they were shown
 var _right_down := false # right button down, from _right_from (a ground point) / _right_px (the pixel)
 var _right_from := Vector2.ZERO
 var _right_px := Vector2.ZERO
@@ -208,13 +215,18 @@ func _process(delta: float) -> void:
 		return
 	var blend := _acc / BattleSim.STEP
 	var move := Vector2.ZERO
+	if _right_down and _marks_due != Vector2.INF:
+		_preview(_marks_due)
+	if view.marks_visible() and _band_set() != _marked_bands: # another selection: these are not its places
+		view.hide_marks()
 	_hold_pointer_for_alt()
 	audio.running = not (paused or tactical or over or deploying)
 	audio.hear_crowd(sim, delta)
 	if not paused and not over:
 		if mode == "captain" and _hero() == null:
 			mode = "command" # the Captain fell
-		move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+		if not Controls.picking():
+			move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 		if human >= 0:
 			sim.set_hero_move(
 				human,
@@ -339,6 +351,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if human < 0:
 		return
+	for c: String in ["all"] + GameData.CLASSES.keys():
+		if _pressed(e, Controls.pick_action(c)): # Ctrl + R is not R too
+			pick_kind(c, e.shift_pressed)
+			return
 	for i in Controls.GROUP_SLOTS:
 		if _pressed(e, Controls.GROUP_SET[i]): # Ctrl+number first: the plain action also matches it
 			save_group(i + 1)
@@ -358,9 +374,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				if p.distance_to(_route_raw[_route_raw.size() - 1]) >= 1.0:
 					_route_raw.append(p)
 				view.show_route_drag(_route_raw)
+				view.hide_marks()
+				_marks_due = Vector2.INF
 			else:
 				var to := _point_at(e.position)
-				view.show_drag_line(_right_from, to, drag_blocks(_right_from, to))
+				view.show_drag_line(_right_from, to)
+				_preview(to)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
@@ -399,30 +418,30 @@ func run_order(action: StringName, at_centre := false) -> void:
 		&"charge":
 			order(BattleSim.Order.CHARGE)
 			if not deploying and selection.any(func(id: int) -> bool: return sim.units[id].cls == "cav"):
-				audio.order_given("charge") # the hooves and shouts of a charge (the horn of order() sounds as well)
+				_ordered("charge") # the hooves and shouts of a charge (the horn of order() sounds as well)
 		&"halt":
 			if not deploying:
 				sim.halt_units(human, selection)
 				sim.unmark(selection)
-				audio.order_given("halt")
+				_ordered("halt")
 				_slow_tick()
 		&"run": # phase E Task 8: the selected regiments walk if the first one runs, else they run
 			var bs := _selected_bands()
 			if not deploying and not bs.is_empty():
 				sim.set_run(human, selection, not sim.sides[human].bands[sim.units[bs[0][0]].band].run)
-				audio.order_given("run")
+				_ordered("run")
 		&"blades": # all the selected shooters change as the first one does
 			var on := blades_of(selection)
 			if on >= 0:
 				sim.set_blades(human, selection, on == 0)
-				audio.order_given("run")
+				_ordered("run")
 				_slow_tick()
 		&"ability":
 			if not deploying and sim.use_ability(human):
-				audio.order_given("ability")
+				_ordered("ability")
 		&"ability_2":
 			if not deploying and sim.use_ability(human, 1):
-				audio.order_given("ability")
+				_ordered("ability")
 		&"hero_auto": # also in deployment; remembered for the next battle
 			Settings.hero_auto = not Settings.hero_auto
 			Settings.save_settings()
@@ -467,14 +486,28 @@ func _double_press(ids: Array[int]) -> void:
 	_lclick_id = -1
 
 
-## A click on the Captain's portrait: selects him, Shift adds him, a second click brings the camera to him (owner note 17).
+## A click on the Captain's portrait selects him and brings the camera to him, the zoom stays; Shift only adds him to the
+## selection (owner notes 17 and 63).
 func select_captain(add: bool) -> void:
 	var hero := _hero()
 	if hero == null:
 		return
 	var ids: Array[int] = [hero.id]
 	select_units(ids, add)
-	_double_press(ids)
+	if not add:
+		camera.focus = hero.pos
+
+
+## Selects every regiment of class `c` of GameData.CLASSES; "all" takes the whole army with its engines and the Captain (owner note
+## 62). `add` keeps what is selected. With no such men nothing changes.
+func pick_kind(c: String, add := false) -> void:
+	if human < 0:
+		return
+	var ids := sim.group_ids(human, c, true)
+	if c == "all" and _hero() != null:
+		ids.append(_hero().id)
+	if not ids.is_empty():
+		select_units(ids, add)
 
 
 ## A waiting card dropped on another in deployment (move_waiting); the bar shows the new order at once.
@@ -506,6 +539,10 @@ func _right_button(e: InputEventMouseButton) -> void:
 		_right_px = e.position
 		_right_from = _point_at(e.position)
 		_route_raw = PackedVector2Array([_right_from])
+		view.hide_marks()
+		# held still: the marks of a plain click (a modifier gives a route or a face order, which has none)
+		if not (e.ctrl_pressed or e.shift_pressed or e.alt_pressed) and _moves_to(e.position):
+			_preview(_right_from)
 	elif _right_down:
 		var a := _right_from
 		var b := _point_at(e.position)
@@ -540,7 +577,7 @@ func route_order(points: PackedVector2Array, keep: bool) -> void:
 	if human < 0 or deploying or selection.is_empty() or points.is_empty():
 		return
 	if sim.move_route(human, selection, points, keep):
-		audio.order_given()
+		_ordered()
 		_slow_tick()
 
 
@@ -575,22 +612,106 @@ static func route_points(raw: PackedVector2Array) -> PackedVector2Array:
 func line_order(a: Vector2, b: Vector2) -> void:
 	if human < 0:
 		return
-	var width := floori(a.distance_to(b) / BattleSim.SPACING)
+	var marks := preview_order(a, b) # before the order: what the drag showed
 	if deploying:
 		if sim.deploy_line(human, selection, a, b):
 			view.snap_units()
 			hud.deploy_placed()
-			audio.order_given()
+			_ordered()
 			_slow_tick()
 	elif sim.wall_order(human, _wall_ids(), a, b):
-		audio.order_given()
+		_ordered()
 		_slow_tick()
-	elif width <= 0:
-		order(BattleSim.Order.HOLD, a)
-	elif _selected_bands().size() > 1:
-		_line_regiments(a, b)
 	else:
-		order(BattleSim.Order.HOLD, (a + b) / 2.0, sim.line_facing(human, a, b), width)
+		var calls := _line_calls(a, b)
+		if calls.size() == 1:
+			order(BattleSim.Order.HOLD, calls[0].point, calls[0].facing, calls[0].width)
+		else:
+			for c in calls:
+				sim.order_units(human, c.ids, BattleSim.Order.HOLD, c.point, c.facing, c.width)
+			_ordered()
+			_slow_tick()
+	_show_marks(marks)
+	view.fade_marks()
+
+
+## The orders a line a-b gives the selection in battle, {ids, point, facing, width} each: several regiments stand each in
+## its own share of the line (line_slots), all facing as one; a point (a == b) keeps their widths.
+func _line_calls(a: Vector2, b: Vector2) -> Array[Dictionary]:
+	var width := floori(a.distance_to(b) / BattleSim.SPACING)
+	var out: Array[Dictionary] = []
+	if width <= 0:
+		out.append({ ids = selection, point = a, facing = Vector2.ZERO, width = 0 })
+	elif _selected_bands().size() <= 1:
+		out.append({ ids = selection, point = (a + b) / 2.0, facing = sim.line_facing(human, a, b), width = width })
+	else:
+		var plan := _line_plan(a, b)
+		for i in plan.bands.size():
+			var ids: Array[int] = []
+			ids.assign(plan.bands[i])
+			out.append({ ids = ids, point = plan.slots[i].anchor, facing = plan.facing, width = plan.slots[i].width })
+	return out
+
+
+## Where the men would stand after line_order(a, b) (OrderPreview), for the marks on the ground.
+func preview_order(a: Vector2, b: Vector2) -> Dictionary:
+	var out := OrderPreview.empty()
+	if human < 0 or selection.is_empty():
+		return out
+	if deploying:
+		OrderPreview.deploy(sim, human, selection, a, b, out)
+	elif not OrderPreview.wall(sim, human, _wall_ids(), a, b, out):
+		var calls := _line_calls(a, b)
+		for c in calls:
+			if calls.size() > 1 or not OrderPreview.wall(sim, human, _wall_ids(), c.point, c.point, out):
+				OrderPreview.hold(sim, human, c.ids, c.point, c.facing, c.width, out)
+	return out
+
+
+func _show_marks(p: Dictionary) -> void:
+	view.show_marks(p)
+	_marked_bands = _band_set()
+
+
+## The bands of the selection, to clear the marks when another is selected.
+func _band_set() -> Dictionary:
+	var out := { }
+	for id in selection:
+		out[sim.units[id].band] = true
+	return out
+
+
+## The marks of the held right button, from _right_from to `to`; recomputed only when the pointer is somewhere else.
+func _preview(to: Vector2) -> void:
+	if view.marks_visible() and to.distance_squared_to(_marks_to) < MARK_STEP * MARK_STEP and _marks_from == _right_from:
+		return
+	if view.marks_visible() and _marks_from == _right_from and Time.get_ticks_msec() < _marks_next:
+		_marks_due = to # _process shows them when it is time, also if the pointer rests by then
+		return
+	_marks_due = Vector2.INF
+	_marks_to = to
+	_marks_from = _right_from
+	var began := Time.get_ticks_msec()
+	_show_marks(preview_order(_right_from, to))
+	var now := Time.get_ticks_msec()
+	_marks_next = now + (now - began) * MARK_PACE
+
+
+## True when a right click at screen point `px` would be a move, not an attack, a climb or an aim (right_click_target).
+func _moves_to(px: Vector2) -> bool:
+	if deploying:
+		return true
+	if _selection_has_engine() and structure_at(px) != null:
+		return false
+	if sim.town_shut() and human != sim.defender and _selection_climbs() and ladder_at(px) >= 0:
+		return false
+	return foe_band_at(px, PICK_PX) < 0
+
+
+## An order was given: its sound, and the last order's marks go.
+func _ordered(kind := "") -> void:
+	audio.order_given(kind)
+	view.hide_marks()
 
 
 ## Deployment only (phase E Task 8): the waiting regiment `from` of a person's side enters at place `to` instead (the
@@ -623,35 +744,6 @@ func _selected_bands() -> Array[Array]:
 	return out
 
 
-## Several regiments selected: each stands in its own share of the line a-b (line_slots), all facing as one line.
-func _line_regiments(a: Vector2, b: Vector2) -> void:
-	var plan := _line_plan(a, b)
-	var bands: Array[Array] = plan.bands
-	var slots: Array[Dictionary] = plan.slots
-	var facing: Vector2 = plan.facing
-	for i in bands.size():
-		var ids: Array[int] = []
-		ids.assign(bands[i])
-		sim.order_units(human, ids, BattleSim.Order.HOLD, slots[i].anchor, facing, slots[i].width)
-	audio.order_given()
-	_slow_tick()
-
-
-## The blocks a right drag a-b would lay, for the ghost line (PLAY-14): one {anchor, facing, width} per selected regiment, in
-## the order they will stand. A single regiment is one block over the whole line.
-func drag_blocks(a: Vector2, b: Vector2) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if human < 0 or deploying or selection.is_empty() or a.distance_to(b) < BattleSim.SPACING:
-		return out
-	if _selected_bands().size() > 1:
-		out.assign(_line_plan(a, b).slots)
-		for d in out:
-			d.facing = sim.line_facing(human, a, b)
-	else:
-		out.append({ anchor = (a + b) / 2.0, facing = sim.line_facing(human, a, b), width = floori(a.distance_to(b) / BattleSim.SPACING) })
-	return out
-
-
 ## The selected regiments sorted along a-b with the slot each takes: {bands, slots, facing}.
 func _line_plan(a: Vector2, b: Vector2) -> Dictionary:
 	var bands := _selected_bands()
@@ -677,16 +769,16 @@ func right_click_target(px: Vector2) -> bool:
 	if _selection_has_engine():
 		var st := structure_at(px)
 		if st != null and sim.aim(human, selection, st):
-			audio.order_given()
+			_ordered()
 			_slow_tick()
 			return true
 	if sim.climb(human, selection, ladder_at(px)):
-		audio.order_given()
+		_ordered()
 		_slow_tick()
 		return true
 	var key := foe_band_at(px, PICK_PX)
 	if key >= 0 and sim.attack(human, selection, key):
-		audio.order_given()
+		_ordered()
 		_slow_tick()
 		return true
 	return false
@@ -699,7 +791,7 @@ func face_target(px: Vector2) -> bool:
 		return false
 	var key := foe_band_at(px, PICK_PX)
 	if key >= 0 and sim.face(human, selection, key):
-		audio.order_given()
+		_ordered()
 		_slow_tick()
 		return true
 	return false
@@ -920,7 +1012,9 @@ func _hit_block(px: Vector2, r: Rect2) -> Variant:
 
 func _end_right() -> void:
 	_right_down = false
+	_marks_due = Vector2.INF
 	view.hide_drag_line()
+	view.hide_marks()
 
 
 ## Gives the selection an order and updates the markers at once. HOLD always needs its point; not in deployment
@@ -930,7 +1024,7 @@ func order(kind: int, point := Vector2.ZERO, facing := Vector2.ZERO, width := 0)
 	if human >= 0 and not deploying:
 		if kind != BattleSim.Order.HOLD or not sim.wall_order(human, _wall_ids(), point, point):
 			sim.order_units(human, selection, kind, point, facing, width)
-		audio.order_given()
+		_ordered()
 		_slow_tick()
 
 
@@ -947,7 +1041,7 @@ func set_shape(shape: String) -> void:
 		view.snap_units()
 	else:
 		sim.set_shape(human, selection, shape)
-	audio.order_given()
+	_ordered()
 	_slow_tick()
 
 
@@ -1320,6 +1414,8 @@ func _check_end() -> bool:
 	last_result = r
 	if human >= 0 and r.winner >= 0:
 		audio.victory() if r.winner == human else audio.defeat()
+	if r.winner >= 0:
+		view.cheer(r.winner)
 	hud.show_result(r)
 	finished.emit(r)
 	return true

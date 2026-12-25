@@ -41,7 +41,7 @@ All local generators run on the CPU (set up while the desktop had an integrated 
 Two steps, a language model then the synthesiser. Write a request file:
 
 ```json
-{"caption": "dark medieval battle music, low strings, war drums, horns, grim choir, orchestral, instrumental",
+{"caption": "Orchestral film score for a dark medieval battle, played by a live symphony orchestra. Low strings play a tense ostinato, horns carry a grim theme.",
  "lyrics": "[Instrumental]", "duration": 30, "output_format": "wav16"}
 ```
 
@@ -50,8 +50,15 @@ A=~/.local/share/warband-tools/acestep.cpp
 $A/build/ace-lm --models $A/models --request battle.json      # writes battle0.json
 $A/build/ace-synth --models $A/models --request battle0.json  # writes battle00.wav
 # Past about 60 s add `--vae-chunk 256` (the default tile loses the Vulkan device on the RX 9060 XT; 150 s takes about 12 s).
-# Or the one command for a game track (cuts out its silences, sets loudness, prints gaps): tools/make_music.sh <key> <seconds> "<caption>" [--loop]
+# Or the one command for a game track (four takes, keeps the best, cuts out its silences, sets loudness, prints gaps):
+# tools/make_music.sh <key> <seconds> "<caption>" [--loop]
+$A/build/ace-understand --models $A/models --src-audio x.wav --vae-chunk 256 -o x.json  # a description in words of a 48 kHz WAV, 35 s
 ```
+
+How to word the order, and what each listening tool can be trusted with: the skill `game-music`. `tools/listen_music.py` scores a track with the
+CLAP model `laion/larger_clap_music_and_speech` (Apache 2.0, 0.8 GB, in `/mnt/nvme_storage/llm/clap_music_speech`), run by the Python of
+`stable-audio-3`. The MCP server `audio-analyzer` (audio-analyzer-rs 1.0.0, MIT, `~/.local/share/warband-tools/audio-analyzer/`, added for this
+user with `claude mcp add`) measures loudness, tempo, key and sections.
 
 Full request reference: `$A/docs/ARCHITECTURE.md`. A browser UI: `$A/build/ace-server --models $A/models`.
 

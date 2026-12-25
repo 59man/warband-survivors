@@ -20,6 +20,7 @@ const CAPTAIN_W := 220.0 # the Captain card, bottom left
 const CAPTAIN_H := 150.0
 const MINIMAP_W := 200.0 # the battle minimap, bottom right
 const MINIMAP_H := 200.0
+const PICK := 44.0 # a button that selects one kind of troop, in the row over the minimap
 
 ## The command bar; the Battle connects its signals.
 var bar: CommandBar
@@ -32,6 +33,7 @@ var _pointed: PanelContainer # show_pointed
 var _result_rows: VBoxContainer
 var _result_side_cards: Array[Array] = []
 var _captain: HeroCard # battle mode: the Captain card
+var _picks: HBoxContainer # the buttons that select the army or one kind of troop (owner note 62)
 var _captain_shown := false # show_captain runs once, at the first refresh
 var _minimap: Minimap # the field: both sides' bands and the camera's view
 var _deploy_up := 0.0 # how far the deployment panel is lifted over the bar
@@ -48,6 +50,7 @@ var _result: Control
 var _result_head: Label
 var _result_label: Label
 var _result_back: Button
+var end_banner: EndBanner # over the field before the result panel shows (note 31); freed when it has gone
 var _deploy: Control
 var _deploy_start: Button
 var _deploy_hint: Label
@@ -99,6 +102,25 @@ func setup(battle: Battle) -> void:
 	_minimap.offset_top = -CommandBar.MARGIN - MINIMAP_H
 	_minimap.jump.connect(func(p: Vector2) -> void: _battle.camera.focus = p)
 	add_child(_minimap)
+	_picks = HBoxContainer.new()
+	_picks.theme = _theme
+	_picks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_picks.add_theme_constant_override("separation", 4)
+	_picks.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_picks.offset_right = -CommandBar.MARGIN
+	_picks.offset_bottom = -CommandBar.MARGIN - MINIMAP_H - 6.0
+	_picks.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_picks.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_picks)
+	for c: String in ["all"] + GameData.CLASSES.keys():
+		var p := CommandBar.Plate.new("banner" if c == "all" else GameData.CLASSES[c].icon)
+		p.custom_minimum_size = Vector2.ONE * PICK
+		p.paper = true
+		var what: String = "the whole army" if c == "all" else "all " + GameData.CLASSES[c].name.to_lower()
+		p.tooltip_text = "Select %s (%s), with Shift add them" % [what, UiTheme.key_name(Controls.pick_action(c))]
+		p.pressed.connect(func() -> void: _battle.pick_kind(c, Input.is_key_pressed(KEY_SHIFT)))
+		p.set_meta(&"class", c)
+		_picks.add_child(p)
 	_stats = UnitStats.new()
 	add_child(_stats)
 	_pointed = UnitCard.name_plate()
@@ -154,6 +176,7 @@ func refresh(dt := 0.0) -> void:
 		fade.tween_callback(_notice.hide)
 	bar.visible = h >= 0 and not _battle.paused and not _battle.over
 	_minimap.visible = bar.visible
+	_picks.visible = bar.visible
 	_captain.visible = bar.visible and _captain.has_captain()
 	_cross.visible = _pad and h >= 0 and not _battle.paused and not _battle.over
 	if _deploy != null and _deploy.visible == _battle.paused: # hidden under the help, back after it
@@ -174,6 +197,8 @@ func refresh_bar() -> void:
 		_captain_shown = true
 		_captain.show_captain(_battle, h)
 	_captain.refresh_captain()
+	for p in _picks.get_children(): # a button for every kind of troop that still stands
+		p.visible = not _battle.sim.group_ids(h, p.get_meta(&"class"), true).is_empty()
 	_refresh_minimap()
 	var s := _battle.sim.sides[h]
 	bar.set_orders(
@@ -678,7 +703,24 @@ func show_result(r: BattleResult) -> void:
 		_fill_result_cards(r)
 	_result_back.text = "Back to the campaign" if Battle.in_campaign() else "Back to the menu"
 	_result.visible = true
+	_result.modulate.a = 1.0
 	_result_back.grab_focus() # Enter / A press it; the battle's own lock ignores a stray press at first
+	if h >= 0 and r.winner >= 0: # a draw and a watched battle have no side to unroll a standard for
+		_unroll_banner(r.winner == h)
+
+
+## The side's standard first, then the panel: it is there already (result_visible), only not seen or pressed yet.
+func _unroll_banner(won: bool) -> void:
+	Tips.clear(self) # a first-time tip would lie over the standard and the losses; it shows again another time
+	_result.modulate.a = 0.0
+	var h := _battle.human
+	end_banner = EndBanner.new(_battle.sim.sides[h].faction, _battle.view.side_colour(h), won)
+	end_banner.done.connect(
+		func() -> void:
+			_result.modulate.a = 1.0
+			_result_back.grab_focus(),
+	)
+	add_child(end_banner)
 
 
 ## Per side a name and one row of unit cards, one card per troop type that fought (its icon, the survivors, and "-n" for
@@ -910,6 +952,14 @@ static func help_tables() -> Array[Dictionary]:
 			[&"pick_add"], "helm", "Add", ["Shift", "left"]],
 		["Select with a box", "left drag (a man in the box picks his regiment) · hold %s and move the camera" % pick, [], "shape_square", "Box", ["left_drag"]],
 		[
+			"Select the whole army",
+			UiTheme.key_name(Controls.pick_action("all")) + " · the first button over the small map; Shift adds",
+			[Controls.pick_action("all")], "banner", "All", ["Ctrl", "A"]],
+		[
+			"Select all of one kind",
+			", ".join(GameData.CLASSES.keys().map(func(c: String) -> String: return "%s %s" % [UiTheme.key_name(Controls.pick_action(c)), GameData.CLASSES[c].name.to_lower()])) + " · the buttons over the small map; Shift adds",
+			GameData.CLASSES.keys().map(func(c: String) -> StringName: return Controls.pick_action(c)), "helm", "One kind", ["Ctrl", "I"]],
+		[
 			"Select a group",
 			"keys 1 to 9 · the D-pad for the first four",
 			Controls.SELECT.duplicate(), "banner", "Group", ["1", "9"]],
@@ -996,7 +1046,7 @@ static func help_tables() -> Array[Dictionary]:
 				["Aim engines at a tower, wall section or gate", "right click on it with engines selected", [], "ram", "Aim engines", ["right"]],
 				[
 					"Hold along a line",
-					"right drag (each selected regiment takes a share of the line, facing away from it)",
+					"right drag (each regiment takes a share of the line; held, the button shows every man's place)",
 					[], "shape_line", "Form a line", ["right_drag"]],
 				["Follow me", h.call(&"follow"), [&"follow"], "follow", "Follow me", [k.call(&"follow")]],
 				["Charge", h.call(&"charge"), [&"charge"], "charge", "Charge", [k.call(&"charge")]],
@@ -1038,13 +1088,14 @@ static func _counters_help() -> String:
 	o += "CHARGE BONUS: a melee unit that has run %d+ m and hit nothing for %d s hits much harder on impact (a cavalry charge's first hit: up to %d normal hits).\n" % [
 		GameData.CHARGE_RUN,
 		GameData.CHARGE_REST,
-		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE),
+		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE * GameData.CHARGE_MIGHT),
 	]
+	o += "A golden mark over a regiment's banner and a heavy crash tell that its charge has landed.\n"
 	o += "No bonus against spears hit from the front, a standing square or ring, or in forest or marsh. Pull back, then charge again.\n"
 	o += "Riders whose charge lands throw men back, break ranks and spread over the whole foe regiment.\n"
 	o += "Riders in a melee break off when you send them away (%d m or more) or at another regiment.\n" % roundi(GameData.BREAK_OFF_R)
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
-	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
+	o += "them at the point or right drag a line to place them along it (marks show each man's place); the formation keys and plates work too (with nothing\n"
 	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
 	var wall_names: Array[String] = []
 	for wg: String in GameData.WALL_GROUPS:

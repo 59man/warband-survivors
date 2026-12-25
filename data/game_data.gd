@@ -1900,12 +1900,13 @@ static func _group_names() -> Dictionary:
 
 
 ## A melee unit that ran at least CHARGE_RUN metres without stopping, and has not hit anything for CHARGE_REST seconds,
-## charges: its first hit does 1 + (charge - 1) x BATTLE_PACE times the damage, so the charge's extra takes the same share
+## charges: its first hit does 1 + (charge - 1) x BATTLE_PACE x CHARGE_MIGHT times the damage, so the charge's extra takes the same share
 ## of a target as it did before the battle pace. The rest keeps it to a fresh charge: a unit that hits, runs a few metres
 ## to its next foe and hits again has none (in a fight BATTLE_PACE times longer there would be that many more re-charges),
 ## a rider that pulls out of the fight and comes back has one.
 const CHARGE_RUN := 6.0
 const CHARGE_REST := 3.0
+const CHARGE_MIGHT := 1.15 # times the extra of a charge blow, the impact too (owner note 65: a little stronger, about 15 %)
 ## Facing: where a melee hit lands, by d = (target facing . direction from the target to the attacker). d > FLANK_COS
 ## (within 60 degrees of its front) is a front hit, d < REAR_COS (more than 120 degrees round) a rear hit, else a flank
 ## hit. A flank hit does FLANK_DMG times the damage, a rear hit REAR_DMG. Arrows and hits on structures are always front.
@@ -1993,6 +1994,37 @@ const BOW_LOOSE := { # the string snaps back, the hand flies off it, goes up ove
 	hand_r = [[0.0, 0.29, -0.26, -0.38], [0.06, 0.26, -0.44, -0.43], [0.14, 0.4, -0.48, -0.36], [0.26, 0.62, -0.42, -0.38], [0.32, 0.56, -0.34, -0.56], [0.4, 0.37, -0.31, -0.6], [0.54, 0.69, -0.42, -0.6], [0.64, 0.6, -0.44, -0.2], [0.8]],
 	spare = [[0.4, -69, 30], [0.54, -69, 30], [0.64, -20, -30], [0.79, 0, 0]],
 	leg_l = [[0.0, 10, 0, 0, 6], [0.2, 10, 0, 0, 6], [0.5]], leg_r = [[0.0, -8, 0, 0, 4], [0.2, -8, 0, 0, 4], [0.5]],
+}
+## The winners at a battle's end and on the victory screen (UnitRenderer.cheer): loops that take the place of the idle clips,
+## in the winners' clip texture only. Keys as in ANIM, the first and last alike; `length` divides the idle clip's. `arm_r`
+## swings a plain weapon arm, `hand_r` and `pole` lift a weapon that leads its arms (spear, pole, great, flail, bow, sling,
+## crossbow, javelin).
+const CHEER := {
+	idle = {
+		length = 1.2, bob = [0.1, 1.0, 0.75],
+		keys = {
+			arm_r = [[0.0, 115, -8], [0.45, 165, -12], [1.0, 115, -8]], arm_l = [[0.0, 60, -20], [0.45, 150, -35], [1.0, 60, -20]],
+			hand_r = [[0.0, 0.4, -0.05, -0.05], [0.45, 0.72, -0.08, 0.04], [1.0, 0.4, -0.05, -0.05]], pole = [[0.0, 34, 0], [0.45, 48, 0], [1.0, 34, 0]],
+			body = [[0.0, -2], [0.45, -7, 0, -8], [1.0, -2]], leg_l = [[0.0, 6, 0, 0, 20], [0.45, 4], [1.0, 6, 0, 0, 20]], leg_r = [[0.0, -6, 0, 0, 20], [0.45, -3], [1.0, -6, 0, 0, 20]],
+			load = [[0.0, 0, 0, 0, 1], [1.0, 0, 0, 0, 1]],
+		},
+	},
+	mount_idle = { # the riders raise their arms, the mounts toss their heads and paw
+		length = 1.4, bob = [0.06, 1.0, 0.75],
+		keys = {
+			arm_r = [[0.0, 110, -10], [0.45, 165, -12], [1.0, 110, -10]], arm_l = [[0.0, 25], [0.45, 55, -15], [1.0, 25]],
+			hand_r = [[0.0, 0.35, -0.05, 0], [0.45, 0.65, -0.08, 0.05], [1.0, 0.35, -0.05, 0]], pole = [[0.0, 30, 0], [0.45, 45, 0], [1.0, 30, 0]],
+			neck = [[0.0, 0], [0.3, -14], [0.65, 8], [1.0, 0]], mount_fl = [[0.0], [0.3, 38, 0, 0, 70], [0.55], [1.0]], mount_fr = [[0.0], [0.55], [0.75, 30, 0, 0, 60], [1.0]],
+			load = [[0.0, 0, 0, 0, 1], [1.0, 0, 0, 0, 1]],
+		},
+	},
+	giant_idle = {
+		length = 1.5, bob = [0.14, 1.0, 0.75],
+		keys = {
+			arm_r = [[0.0, 95, -10], [0.45, 155, -15], [1.0, 95, -10]], arm_l = [[0.0, 95, 10], [0.45, 155, 15], [1.0, 95, 10]],
+			body = [[0.0, -2], [0.45, -8, 0, -6], [1.0, -2]],
+		},
+	},
 }
 const ANIM_MAX_CLIPS := 64 # the shader packs a clip id in 6 bits
 const ANIM := {
@@ -2671,6 +2703,8 @@ const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.
 const CLASSES := {
 	"inf": {
 		name = "Infantry",
+		pick = KEY_I, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "helm",
 		regiment = 60, # men in one regiment (phase E Ruling 1)
 		impact = 0.25, # charge impact weight (Ruling 7)
 		place = "front",
@@ -2681,6 +2715,8 @@ const CLASSES := {
 	},
 	"rng": {
 		name = "Ranged",
+		pick = KEY_R, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "bow",
 		regiment = 60, # men in one regiment (phase E Ruling 1)
 		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
@@ -2690,6 +2726,8 @@ const CLASSES := {
 	},
 	"cav": {
 		name = "Cavalry",
+		pick = KEY_C, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "lance",
 		regiment = 40, # men in one regiment (phase E Ruling 1)
 		impact = 1.0, # charge impact weight (Ruling 7)
 		elbow = 0.95, # metres of its own side's men it keeps off (others: its radius): horses do not stand in each other
@@ -2702,6 +2740,8 @@ const CLASSES := {
 	},
 	"mage": {
 		name = "Mages",
+		pick = KEY_M, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "flame",
 		regiment = 4, # men in one regiment (phase E Ruling 1)
 		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
@@ -2712,6 +2752,8 @@ const CLASSES := {
 	},
 	"siege": {
 		name = "Siege",
+		pick = KEY_S, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "ram",
 		regiment = 1, # men in one regiment (phase E Ruling 1)
 		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "rear",

@@ -138,7 +138,7 @@ func test_no_key_hints_on_screens() -> void:
 	_check(b.hud, "battle HUD")
 
 
-## The campaign's flow panel: the pre-battle panel (Fight and Auto-resolve), the summary, the end of the campaign.
+## The campaign's flow panel: the pre-battle panel (Fight and Auto-resolve), the summary; and the end of the campaign.
 func test_no_key_hints_on_the_campaign_flow_panel() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].regiments = c.state.new_regiments({ swarm = 400 })
@@ -157,8 +157,8 @@ func test_no_key_hints_on_the_campaign_flow_panel() -> void:
 	CampaignScene.current = over
 	var o: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
 	vp.add_child(o)
-	T.ok(o.flow_visible(), "the end shows a panel")
-	_check(o._flow, "campaign game-over panel")
+	T.ok(o.ending != null, "the end shows its scene")
+	_check(o.ending, "campaign game-over scene")
 
 
 func test_campaign_help_has_the_keys_and_opens_from_the_map() -> void:

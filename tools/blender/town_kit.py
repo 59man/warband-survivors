@@ -8,6 +8,7 @@ import bpy
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paint  # noqa: E402
+import skulls  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("kind")
@@ -83,6 +84,7 @@ COALS = mat("coals", (.12, 1, .30) if KIND == "dead" else (1, .26, .04), scale=5
 
 TOWN = {}          # the land of this faction: town_<kind>.py fills it (mound, edge, soil, grass)
 BONE = mat("bone", (.42, .38, .27), .85, scale=6, var=.35, bump=.5)
+OLD_BONE = mat("old bone", (.29, .25, .165), .9, scale=5, var=.5, bump=.8, blotch=((.12, .085, .045), .55))
 HIDE = mat("hide", (.23, .145, .08), .95, scale=1.3, var=.55, bump=.8, blotch=((.36, .27, .17), .5))
 ASH = mat("ash", (.17, .16, .155), .95, scale=3, var=.5, bump=.9)
 
@@ -726,13 +728,24 @@ def row(spots):
             house(w, d, fl, roof=SLATE if c % 3 == 0 else SHINGLE if c % 3 == 1 else THATCH, base=ROUGH if c % 2 else None, door=c % 4, chim=(-.6, .5, .7)[c % 3], lit=.6)
 
 
+def bone_head(kind, p, r):
+    """One of the shared skulls (skulls.py) at p, `r` times its size, looking to -y: old stained bone, dark in the depths."""
+    me = skulls.mesh(kind)
+    if not me.materials:
+        me.materials.append(OLD_BONE)
+        me.materials.append(DARK)
+        me.polygons.foreach_set("material_index", [int(skulls.deep(kind, f.center)) for f in me.polygons])
+    o = bpy.data.objects.new("skull", me)
+    bpy.context.scene.collection.objects.link(o)
+    o.location, o.scale = p, (r, r, r)
+    MADE.append(o)
+    return o
+
+
 def skull(p, r, turn=0.0):
-    """A skull that looks to -y."""
+    """A man's skull that looks to -y."""
     with Spot(p[0], p[1], turn, z=p[2]):
-        ball((0, 0, 0), r, BONE, 12, 8)
-        box((0, -r * .62, -r * .62), (r * .95, r * .9, r * .6), BONE, bev=.02)
-        for s in (-1, 1):
-            ball((s * r * .38, -r * .86, .02), r * .27, DARK, 8, 6)
+        bone_head("man", (0, 0, 0), r)
 
 
 def rib(x, y, h, w):

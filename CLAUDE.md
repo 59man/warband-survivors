@@ -54,8 +54,9 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
 - City kit (wall, gate, tower, keep, stair door, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
-- Main menu pictures and oak buttons: `blender -b -P tools/blender/menu.py -- street [--only street,new,..] [--percent 60] [--samples 16]`
-  writes `assets/ui/menu/*.png` and `places.json` (full size about 6 min, a draft 1 min), `-- oak` writes `assets/ui/oak_*.png`; then `--import`.
+- Main menu pictures and oak buttons: `blender -b -P tools/blender/menu.py -- <humans|dead|beasts|cult> [--only street,new,..] [--percent 60] [--samples 16]`
+  writes `assets/ui/menu/<kind>/*.webp` and `places.json` (full size about 6 min, a draft 1 min), `-- oak` writes `assets/ui/oak_*.png`; then `--import`.
+- End of a campaign, the scenes behind victory and defeat: `blender -b -P tools/blender/endings.py -- <kind> --look victory|defeat` writes `assets/ui/endings/<kind>/`; then `--import`.
 - Town screen (one painted scene for each faction, cut into layers for each building and level, by day and by lamplight):
   `blender -b -P tools/blender/town.py -- humans|dead|cult|beasts [--only keep_3,market_work] [--percent 40] [--samples 48]`
   writes `assets/ui/town/<kind>/*.webp` and `places.json`; `--view 3 --hour day|night --out <file>` draws one whole picture of the town at that level instead;
@@ -133,6 +134,8 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   of his becomes a line there at once, in the commit that queues his note.
 - Any unit motion goes through the skill `unit-animation` (`.claude/skills/`) before it is called good or shown; each new correction of the owner about motion becomes a line in its
   `mistakes.md` at once (owner, 2026-12-25).
+- A change to the generated campaign map or a battlefield goes through the skill `map-check` (`.claude/skills/`): count the faults over many seeds before and after (owner note 61).
+- Music goes through the skill `game-music` (`.claude/skills/`): orders in whole sentences, several takes, scored by `tools/listen_music.py` before the owner hears them (owner note 78).
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see
   `docs/design.md` "Setting and tone"). Names, models and colours follow it. Mood only: invent our own factions,
   names, symbols and unit designs, never reuse theirs.

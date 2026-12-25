@@ -363,6 +363,37 @@ func test_result_panel_after_finish():
 	T.eq(b.sim.time, t, "sim stops after the end")
 
 
+## Note 31, through the real path: the sim ends, the view makes the winners cheer, the standard unrolls, a click skips it.
+func test_the_end_of_a_battle_cheers_unrolls_the_standard_and_a_click_skips_it():
+	var b := start("mirror", true) # both armies on the field from the start (a skirmish's foe comes in waves)
+	for u in b.sim.units:
+		if u.side == 0:
+			u.dead = true
+	b.human = 0 # the side struck dead is a person's
+	advance_seconds(b, 1.0)
+	T.ok(b.over, "battle is over")
+	var renderer: UnitRenderer = b.view.renderer
+	T.eq(renderer.cheering(), 1, "the winners")
+	var dressed := 0
+	for g in renderer._groups.values():
+		var tex: Texture2D = g.node.material_override.get_shader_parameter("clip_tex")
+		T.eq(tex == renderer.cheer_texture(g.arm), g.side == 1, "%d %s" % [g.side, g.arm])
+		dressed += 1 if g.side == 1 else 0
+	T.ok(dressed > 0, "somebody cheers")
+	var banner := b.hud.end_banner
+	T.ok(banner != null and not banner.won, "the standard of the side that lost")
+	if banner == null:
+		return
+	T.eq(banner.word.text, "DEFEAT", "the word")
+	T.ok(Battle.last_result != null, "the hand-over does not wait for the standard")
+	T.eq(b.hud._result.modulate.a, 0.0, "the losses come after it")
+	b._leave_ok_at = 0
+	click(Vector2(200, 200))
+	T.ok(not b.left, "the click only skips")
+	T.eq(b.hud._result.modulate.a, 1.0, "the losses")
+	T.ok(b.hud._result_back.has_focus(), "the button is ready")
+
+
 func test_start_menu_lists_presets_and_starts():
 	var q: Control = load("res://game/quick_battle.tscn").instantiate()
 	vp.add_child(q)
@@ -457,6 +488,8 @@ func test_esc_and_b_leave_the_result_but_enter_off_the_button_does_not():
 	for key in [KEY_ESCAPE, -1]:
 		var b := lost_skirmish()
 		advance_seconds(b, 400.0)
+		if b.hud.end_banner != null:
+			b.hud.end_banner.skip()
 		b._leave_ok_at = 0
 		b.hud._result_back.release_focus()
 		press(KEY_ENTER)
@@ -1193,8 +1226,8 @@ func test_banners_equal_the_living_bands() -> void:
 	T.ok(living_bands(b).size() < n, "the band was gone")
 
 
-## PLAY-14: a click on a banner (no man under it) picks its regiment; the drag preview lays one block per regiment.
-func test_banner_click_picks_its_band_and_drag_blocks_match_the_line() -> void:
+## PLAY-14: a click on a banner (no man under it) picks its regiment; the drag preview shows one arrow per regiment.
+func test_banner_click_picks_its_band_and_drag_arrows_match_the_line() -> void:
 	var b := start_field(0.1)
 	b._slow_tick()
 	b.camera.camera.force_update_transform()
@@ -1208,12 +1241,12 @@ func test_banner_click_picks_its_band_and_drag_blocks_match_the_line() -> void:
 	T.ok(not ids.is_empty() and BattleSim.band_key(b.sim.units[ids[0]]) == own[0], "the banner picks its regiment")
 	press(KEY_1)
 	var a := b.sim.units[b.selection[0]].pos
-	var blocks := b.drag_blocks(a, a + Vector2(30, 0))
-	T.ok(not blocks.is_empty(), "a drag over a selection previews blocks")
+	var blocks: Array = b.preview_order(a, a + Vector2(30, 0)).arrows
+	T.ok(not blocks.is_empty(), "a drag over a selection previews the regiments")
 	var bands := { }
 	for id in b.selection:
 		bands[b.sim.units[id].band] = true
-	T.eq(blocks.size(), maxi(bands.size(), 1) if bands.size() > 1 else 1, "one block per regiment")
+	T.eq(blocks.size(), bands.size(), "one arrow per regiment")
 
 
 ## PLAY-15: the battle minimap bakes terrain and the river into its ground picture, once.

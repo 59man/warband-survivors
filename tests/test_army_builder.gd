@@ -336,6 +336,20 @@ func test_faction_and_budget_clicks_ask_before_dropping_regiments() -> void:
 
 
 ## Owner 2026-12-21: Random fills a side for its gold with a mix of its faction's troops; nothing more fits afterwards.
+## Owner note 64.
+func test_clear_empties_one_army_and_keeps_its_hero() -> void:
+	var rng := RandomNumberGenerator.new()
+	var b := ArmyBuilder.new()
+	b.randomize_army(0, rng)
+	b.randomize_army(1, rng)
+	var hero: String = b.sides[0].hero
+	b.clear_army(0)
+	T.eq(b.troops(0), 0, "empty")
+	T.eq(b.sides[0].hero, hero, "the hero stays")
+	T.ok(b.troops(1) > 0, "the other army is untouched")
+	b.free()
+
+
 func test_random_fills_a_side_for_its_gold() -> void:
 	var rng := RandomNumberGenerator.new()
 	for f: String in ArmyBuilder.factions():

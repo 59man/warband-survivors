@@ -191,9 +191,7 @@ def skull_emblem(c, s):
 
 def horn_emblem(c, s):
     import town_beasts
-    town_beasts.beast_skull(tuple(c + V((0, -.02, .06 * s))), .17 * s)
-    for q in (-1, 1):
-        kit.horn(c + V((q * .11 * s, -.1, .14 * s)), (q, 0, .35), .4 * s, .05 * s)
+    town_beasts.beast_skull(tuple(c + V((0, -.02, .06 * s))), .2 * s, (.35, .4 * s, .05 * s))
 
 
 def flame_emblem(c, s):
@@ -389,9 +387,7 @@ def skull_finial(p):
 
 def horn_finial(p):
     import town_beasts
-    town_beasts.beast_skull(tuple(p + V((0, 0, .16))), .18)
-    for q in (-1, 1):
-        kit.horn(p + V((q * .12, 0, .26)), (q, 0, .5), .5, .05)
+    town_beasts.beast_skull(tuple(p + V((0, 0, .16))), .2, (.5, .5, .05), kit.WOOD)
 
 
 def spike_finial(p):
@@ -508,10 +504,12 @@ def picture():
         render(os.path.join(out, key + ".webp"), SAMPLES)
 
 
-if WHAT == "oak":
-    oak()
-else:
+if WHAT != "oak":
     N = NIGHTS[WHAT]
     import menu_scenes as scenes  # noqa: E402
-    ST = look()
-    picture()
+if __name__ == "__main__":  # endings.py takes the places, the signs' looks and the camera maths from here
+    if WHAT == "oak":
+        oak()
+    else:
+        ST = look()
+        picture()

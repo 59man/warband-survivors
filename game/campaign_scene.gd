@@ -40,7 +40,8 @@ var menu_open := false
 var ui_sound: UiSound
 var _layer: CanvasLayer
 var _flow: Control
-var _flow_mode := "" # "battle", "summary" or "over"
+var _flow_mode := "" # "battle" or "summary"
+var ending: EndingScreen # the end of the campaign over the whole window (owner note 31), null until then
 var _flow_title: Label
 var _flow_plate: PanelContainer # the heading's plate: bare for a question, iron and gold for a victory, blood red for a defeat
 var _flow_tone := ""
@@ -257,19 +258,19 @@ func _advance() -> void:
 			_present_turn(int(r.get("faction", current.state.current)), moves, true)
 		"over":
 			show_map()
-			var won: bool = r.winner >= 0 and current.state.factions[r.winner].controller == "human"
-			var name := _faction_name(r.winner) if r.winner >= 0 else "Nobody"
-			_show_flow(
-				"over",
-				"VICTORY" if won else "DEFEAT",
-				"%s has beaten every other faction." % name if won else "%s has taken your last town." % name,
-				"Main menu",
-				"",
-				"victory" if won else "defeat",
-			)
+			_show_ending(r.winner)
 		_:
 			show_map()
 			map.say("The campaign is over.")
+
+
+## The end of the campaign: the faction's scene over everything, with its own music in place of the map's.
+func _show_ending(winner: int) -> void:
+	map.lock(true)
+	ending = EndingScreen.new(EndingScreen.describe(current, winner))
+	ending.closed.connect(_quit_to_menu)
+	_layer.add_child(ending)
+	UiSound.ensure(self, "victory_music" if ending.info.won else "defeat_music")
 
 
 ## The autosave; a lesson leaves no saves.
@@ -700,6 +701,8 @@ func menu_button(key: String) -> Button:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if ending != null: # no game menu behind the end of the campaign
+		return
 	if map.confirm_open or _ask_dlg.is_open:
 		return
 	if (
@@ -720,7 +723,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The panel for a pending battle, a battle's summary and the end of the campaign; the map is locked while it shows.
+## The panel for a pending battle and a battle's summary; the map is locked while it shows.
 func _build_flow() -> void:
 	_flow = ColorRect.new()
 	(_flow as ColorRect).color = Color(0, 0, 0, 0.7)
@@ -860,8 +863,6 @@ func _flow_a_pressed() -> void:
 			_fight()
 		"summary":
 			_advance()
-		"over":
-			_quit_to_menu()
 
 
 func _build_menu() -> void:

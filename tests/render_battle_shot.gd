@@ -259,6 +259,7 @@ func _initialize() -> void:
 	var live_end := sim.time + live
 	while sim.time < live_end:
 		sim.step()
+		view.set_banners(sim.band_banners(viewer), { }) # as in the game: a landed charge is marked over them
 		view.sync(1.0, BattleSim.STEP, sim.events)
 		await process_frame
 	if live > 0.0 and focus == Vector2.INF: # look where the newest arrows came down

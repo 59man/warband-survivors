@@ -566,20 +566,9 @@ func order_units(
 	var f := s.facing
 	var p := Vector2.ZERO
 	if order == Order.HOLD:
-		var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
-		p = point.clamp(arena.position + m, arena.end - m)
-		var in_gate := gate_at(p)
-		if side == defender and in_gate >= 0 and not gates[in_gate].dead:
-			# the standing gate's cells are open ground to its own side, but a band held there cannot be hit by
-			# melee or flat fire: hold just inside the town instead
-			p = nav.nearest_free(gate_inside(GATE_HOLD_OFF, in_gate))
-		elif river.has_area() and nav.is_blocked(p): # in the water: on the nearest bank
-			p = nav.nearest_free(p)
-		var t := nearest_enemy(side, p) if facing == Vector2.ZERO else null
-		if facing != Vector2.ZERO:
-			f = facing.normalized()
-		elif t != null:
-			f = p.direction_to(t.pos)
+		var spot := _hold_spot(side, point, facing)
+		p = spot[0]
+		f = spot[1]
 	for b in bs:
 		var band: Dictionary = s.bands[b]
 		band.route.clear() # a new order ends a route
@@ -600,6 +589,26 @@ func order_units(
 		if order == Order.HOLD:
 			_break_off(side, b, s.bands[b].goal)
 	_orders_dirty = true
+
+
+## Where a HOLD order at `point` puts its regiments and the way they face: [point, facing] (order_units; OrderPreview).
+func _hold_spot(side: int, point: Vector2, facing: Vector2) -> Array[Vector2]:
+	var f := sides[side].facing
+	var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
+	var p := point.clamp(arena.position + m, arena.end - m)
+	var in_gate := gate_at(p)
+	if side == defender and in_gate >= 0 and not gates[in_gate].dead:
+		# the standing gate's cells are open ground to its own side, but a band held there cannot be hit by
+		# melee or flat fire: hold just inside the town instead
+		p = nav.nearest_free(gate_inside(GATE_HOLD_OFF, in_gate))
+	elif river.has_area() and nav.is_blocked(p): # in the water: on the nearest bank
+		p = nav.nearest_free(p)
+	var t := nearest_enemy(side, p) if facing == Vector2.ZERO else null
+	if facing != Vector2.ZERO:
+		f = facing.normalized()
+	elif t != null:
+		f = p.direction_to(t.pos)
+	return [p, f]
 
 
 ## Owner 2026-12-24: a regiment of riders in a melee that is sent off (its new place `to` is BREAK_OFF_R or more from it) breaks off: its men let
@@ -3021,24 +3030,16 @@ func _land(u: SimUnit, p: Vector2) -> void:
 ## order_units leaves him out) goes up by a door too when `ids` has him and he is on the ground: he takes the place
 ## after the others', stays in no band, and the person walks him on the wall-top (_think).
 func wall_order(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
-	if kind != "siege" or side != defender or doors.is_empty() or not _on_wall_block(a):
+	var plan := _wall_plan(side, ids, a, b)
+	if plan.is_empty():
 		return false
-	var own := _own_ids(side, ids)
-	var hero := sides[side].hero
-	var hero_up := (
-		hero != null and hero.id in ids and not hero.dead and not hero.on_wall and hero.stair <= 0.0
-		and hero.cls in GameData.STAIR_GROUPS
-	)
-	if own.is_empty() and not hero_up:
-		return false
-	var up: Array[int] = []
-	var rest: Array[int] = []
-	for id in own:
+	var up: Array[int] = plan.up
+	var rest: Array[int] = plan.rest
+	var places: Array[Vector2] = plan.places
+	for id in plan.own:
 		_marked.erase(id)
-		(up if units[id].cls in GameData.STAIR_GROUPS and not units[id].no_climb else rest).append(id)
-	var places := _free_places(up.size() + (1 if hero_up else 0), a, b, up)
-	if hero_up and places.size() > up.size():
-		hero.up_to = places[up.size()] # _think walks him to a door
+	if plan.hero_up and places.size() > up.size():
+		sides[side].hero.up_to = places[up.size()] # _think walks him to a door
 	for i in range(mini(places.size(), up.size()), up.size()):
 		rest.append(up[i])
 	up.resize(mini(places.size(), up.size()))
@@ -3055,6 +3056,27 @@ func wall_order(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 			else:
 				u.up_to = places[i] # its slot is the door until it is up (_think, _stair_end)
 	return true
+
+
+## What a wall order at a-b would do: {own, up (who may take the stairs), rest (to the door), hero_up, places (on the
+## wall-top, along a-b)}; empty when it is no wall order. wall_order and OrderPreview.
+func _wall_plan(side: int, ids: Array[int], a: Vector2, b: Vector2) -> Dictionary:
+	if kind != "siege" or side != defender or doors.is_empty() or not _on_wall_block(a):
+		return { }
+	var own := _own_ids(side, ids)
+	var hero := sides[side].hero
+	var hero_up := (
+		hero != null and hero.id in ids and not hero.dead and not hero.on_wall and hero.stair <= 0.0
+		and hero.cls in GameData.STAIR_GROUPS
+	)
+	if own.is_empty() and not hero_up:
+		return { }
+	var up: Array[int] = []
+	var rest: Array[int] = []
+	for id in own:
+		(up if units[id].cls in GameData.STAIR_GROUPS and not units[id].no_climb else rest).append(id)
+	var places := _free_places(up.size() + (1 if hero_up else 0), a, b, up)
+	return { own = own, up = up, rest = rest, hero_up = hero_up, places = places }
 
 
 ## `ids` (own, living) keep a place on the wall-top (`wall_post`: _wants_wall); their bands stay as they are.
@@ -3231,18 +3253,9 @@ func deploy_hole(side: int) -> Rect2:
 func deploy_line(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 	if time > 0.0:
 		return false
-	var bs := { }
-	for id in ids:
-		if id >= 0 and id < units.size():
-			var u := units[id]
-			if u.side == side and not u.dead and u.cls in GameData.GROUPS:
-				bs[u.band] = true
-	if bs.is_empty():
+	var own := _deploy_own(side, ids)
+	if own.is_empty():
 		return false
-	var own: Array[int] = [] # whole bands (phase E), their men on a wall too
-	for u in units:
-		if u.side == side and not u.dead and bs.has(u.band):
-			own.append(u.id)
 	for id in own:
 		if units[id].on_wall:
 			_take_off_wall(units[id])
@@ -3256,6 +3269,33 @@ func deploy_line(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 		_place_ladders()
 		_redeployed = true
 	return true
+
+
+## Every living man of the bands of `ids` of `side`: who deploy_line moves (OrderPreview too).
+func _deploy_own(side: int, ids: Array[int]) -> Array[int]:
+	var bs := { }
+	for id in ids:
+		if id >= 0 and id < units.size():
+			var u := units[id]
+			if u.side == side and not u.dead and u.cls in GameData.GROUPS:
+				bs[u.band] = true
+	var own: Array[int] = [] # whole bands (phase E), their men on a wall too
+	for u in units:
+		if u.side == side and not u.dead and bs.has(u.band):
+			own.append(u.id)
+	return own
+
+
+## `ids` split into [those who may stand on the wall-top, the others].
+func _deploy_split(ids: Array[int]) -> Array[Array]:
+	var up: Array[int] = []
+	var rest: Array[int] = []
+	for id in ids:
+		if units[id].cls in GameData.WALL_GROUPS and not units[id].no_climb:
+			up.append(id)
+		else:
+			rest.append(id)
+	return [up, rest]
 
 
 ## Before the first step: the whole bands of `side`'s units `ids` take formation shape `shape` as set_shape and stand in
@@ -3289,20 +3329,31 @@ func _deploy_band(side: int, b: int, zone: Rect2, taken := { }) -> void:
 	Formations.form(self, sides[side], b, list) # loose men (in a town) get a block at the goal
 	if not band.ranks.is_empty():
 		Formations.rank_slots(self, sides[side], b)
-	var hole := deploy_hole(side)
-	var moved: Array[SimUnit] = []
-	for u: SimUnit in list:
-		if u.on_wall:
-			continue
+	var ground := list.filter(func(u: SimUnit) -> bool: return not u.on_wall)
+	var want := PackedVector2Array()
+	for u: SimUnit in ground:
 		u.facing = band.facing
-		var p := _deploy_point(u.slot, zone, hole)
-		if p.distance_squared_to(u.slot) > 0.01 or not _clear_of(taken, p, DEPLOY_NEAR):
-			moved.append(u)
+		want.append(u.slot)
+	var spots := _deploy_spots(want, zone, deploy_hole(side), taken)
+	for i in ground.size():
+		_teleport(ground[i], spots[i])
+
+
+## Where men with the slots `want` are put at deployment, in the same order: the slot itself, or for one that lies in a
+## house, out of `zone` or too near a man of `taken`, the nearest free spot. Adds them to `taken`. _deploy_band and
+## OrderPreview.
+func _deploy_spots(want: PackedVector2Array, zone: Rect2, hole: Rect2, taken: Dictionary) -> PackedVector2Array:
+	var spots := want.duplicate()
+	var moved: Array[int] = []
+	for i in want.size():
+		var p := _deploy_point(want[i], zone, hole)
+		if p.distance_squared_to(want[i]) > 0.01 or not _clear_of(taken, p, DEPLOY_NEAR):
+			moved.append(i)
 		else:
-			_teleport(u, p)
+			spots[i] = p
 			taken.get_or_add(Vector2i(p.floor()), []).append(p)
-	for u in moved: # his place is in a house, out of the zone or taken
-		var p := _deploy_point(u.slot, zone, hole)
+	for i in moved: # his place is in a house, out of the zone or taken
+		var p := _deploy_point(want[i], zone, hole)
 		var at := p
 		var ring := 0
 		while not _clear_of(taken, at, DEPLOY_NEAR) and ring < DEPLOY_RINGS:
@@ -3315,8 +3366,9 @@ func _deploy_band(side: int, b: int, zone: Rect2, taken := { }) -> void:
 					if d < best and zone.has_point(q) and not hole.has_point(q) and (nav == null or not nav.is_blocked(q)) and _clear_of(taken, q, DEPLOY_NEAR):
 						best = d
 						at = q
-		_teleport(u, at)
+		spots[i] = at
 		taken.get_or_add(Vector2i(at.floor()), []).append(at)
+	return spots
 
 
 ## No man in `taken` (1 m squares to places) stands within `r` (1 m at most) of `p`.
@@ -3368,13 +3420,9 @@ func wall_block_at(p: Vector2) -> Rect2:
 ## The WALL_GROUPS units of `ids` onto the free wall and tower spots nearest the segment a-b, in order along it.
 ## Returns the ids left for the ground.
 func _deploy_on_wall(ids: Array[int], a: Vector2, b: Vector2) -> Array[int]:
-	var up: Array[int] = []
-	var rest: Array[int] = []
-	for id in ids:
-		if units[id].cls in GameData.WALL_GROUPS and not units[id].no_climb:
-			up.append(id)
-		else:
-			rest.append(id)
+	var split := _deploy_split(ids)
+	var up: Array[int] = split[0]
+	var rest: Array[int] = split[1]
 	var free := _free_places(up.size(), a, b, up)
 	for i in up.size():
 		if i < free.size():
@@ -3422,9 +3470,9 @@ func _free_places(n: int, a: Vector2, b: Vector2, skip: Array[int]) -> Array[Vec
 	return free
 
 
-## `ids` (own, living, sorted, on the ground) hold along a-b, their bands side by side, and stand there at once (see
-## deploy_line).
-func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
+## The line a-b of `n` men as it fits the deploy zone: {mid, facing, width (files; 0: each band keeps its own), ranks (the
+## deepest a band may stand)}. _deploy_ground and OrderPreview.
+func _deploy_fit(side: int, n: int, a: Vector2, b: Vector2) -> Dictionary:
 	var zone := deploy_zone(side)
 	var hole := deploy_hole(side)
 	a = _deploy_point(a, zone, hole)
@@ -3437,34 +3485,51 @@ func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
 	# those whose place a house takes, go to the nearest free spots, _deploy_band.)
 	# PLAY-10: a line dragged against the back of the zone moves forward until its ranks fit, instead of the overflow
 	# ranks being clamped onto the edge and stacked.
-	var rows := ceili(ids.size() / float(width)) if width > 0 else 1
+	var rows := ceili(n / float(width)) if width > 0 else 1
 	var deficit := (rows - 1) * GameData.FORMATION_ROW - _depth_behind(mid, f, zone)
 	if deficit > 0.0 and deficit <= _depth_behind(mid, -f, zone): # only when the ranks then fit; a zone too shallow keeps the widening below
 		a = _deploy_point(a + f * deficit, zone, hole)
 		b = _deploy_point(b + f * deficit, zone, hole)
 		mid = (a + b) / 2.0
 	var ranks := maxi(floori(_depth_behind(mid, f, zone) / GameData.FORMATION_ROW) + 1, 1)
-	var need := ceili(ids.size() / float(ranks))
+	var need := ceili(n / float(ranks))
 	if width > 0 and need > width:
 		width = need
-	order_units(side, ids, Order.HOLD, mid, f, width)
+	return { mid = mid, facing = f, width = width, ranks = ranks }
+
+
+## `ids` (own, living, sorted, on the ground) hold along a-b, their bands side by side, and stand there at once (see
+## deploy_line).
+func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
+	var zone := deploy_zone(side)
+	var fit := _deploy_fit(side, ids.size(), a, b)
+	var mid: Vector2 = fit.mid
+	var f: Vector2 = fit.facing
+	var ranks: int = fit.ranks
+	order_units(side, ids, Order.HOLD, mid, f, fit.width)
 	var men := { }
 	for id in ids:
 		men[units[id].band] = men.get(units[id].band, 0) + 1
 	var bs: Array[int] = []
 	bs.assign(men.keys())
 	bs.sort()
+	_widen(sides[side], bs, men, ranks, mid, f)
+	var taken := { } # 1 m squares to the men deployed there
+	for bid in bs:
+		_deploy_band(side, bid, zone, taken)
+
+
+## A band of `bs` too deep for `ranks` ranks stands wider, and the row is laid out again (`s`: the side, or
+## OrderPreview's copy of it).
+func _widen(s: SimSide, bs: Array[int], men: Dictionary, ranks: int, mid: Vector2, f: Vector2) -> void:
 	var wider := false
-	for bid in bs: # a band too deep for the zone stands wider, and the row is laid out again
-		var band: Dictionary = sides[side].bands[bid]
+	for bid in bs:
+		var band: Dictionary = s.bands[bid]
 		if band.width * ranks < men[bid]:
 			Formations.set_width(self, band, ceili(men[bid] / float(ranks)))
 			wider = true
 	if wider:
-		Formations.lay_bands(self, sides[side], bs, men, mid, f)
-	var taken := { } # 1 m squares to the men deployed there
-	for bid in bs:
-		_deploy_band(side, bid, zone, taken)
+		Formations.lay_bands(self, s, bs, men, mid, f)
 
 
 ## The way a line from `a` to `b` of `side` faces: away from the line, towards the nearest enemy; a point faces the

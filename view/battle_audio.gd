@@ -15,10 +15,11 @@ const DIR := "res://assets/sounds/"
 ## strikes, what looses a missile and what it lands with (GameData.MISSILES). A blow lands UnitRenderer.SOUND_LEAD into its clip.
 const CLIPS := {
 	sword = 6, cut = 4, axe = 3, club = 6, spear = 3, claw = 3, smash = 3, shield = 4,
-	bow = 4, crossbow = 3, throw = 3, catapult = 2, arrow_hit = 4, boulder = 2, hex = 3, hex_hit = 2,
+	bow = 4, crossbow = 3, throw = 3, catapult = 2, arrow_hit = 4, boulder = 2, hex = 3, hex_hit = 2, charge_hit = 2,
 }
 const SHIELD_SHARE := 0.4 # of the blows at a man with a shield are taken on it
 const CUT_SHARE := 0.4 # of the blades at a man in little armour go into flesh
+const FIRST_DB := 5.0 # a noise marked `first` (a charge that lands) is louder, and is heard before the blows round it
 const POOL_GAP := 0.05 # seconds between two clips of one pool
 const FAR_DB := 14.0 # softer at HEAR_RADIUS than at the camera
 const ZOOM_FAR := 0.35 # metres farther per metre the camera is up
@@ -71,11 +72,13 @@ var _heard := 0 # hits heard since the last _process
 var _rng := RandomNumberGenerator.new()
 
 
-## The noises the person hears: within HEAR_RADIUS of `focus`, nearest first, at most MAX_VOICES.
+## The noises the person hears: within HEAR_RADIUS of `focus`, a landed charge before the rest, then nearest first, at most MAX_VOICES.
 static func pick(noises: Array[Dictionary], focus: Vector2) -> Array[Dictionary]:
 	var out := noises.filter(func(n: Dictionary) -> bool: return n.at.distance_to(focus) <= HEAR_RADIUS)
 	out.sort_custom(
 		func(a: Dictionary, b: Dictionary) -> bool:
+			if a.has("first") != b.has("first"):
+				return a.has("first")
 			return a.at.distance_squared_to(focus) < b.at.distance_squared_to(focus),
 	)
 	out.resize(mini(out.size(), MAX_VOICES))
@@ -195,7 +198,7 @@ func play_noises(noises: Array[Dictionary], sim: BattleSim) -> void:
 		var p: AudioStreamPlayer = free[0]
 		p.stream = _stream("%s_%d" % [pool, _rng.randi_range(1, CLIPS[pool])])
 		p.pitch_scale = _rng.randf_range(0.92, 1.08)
-		p.volume_db = HIT_DB - FAR_DB * clampf(far / HEAR_RADIUS, 0.0, 1.0)
+		p.volume_db = HIT_DB - FAR_DB * clampf(far / HEAR_RADIUS, 0.0, 1.0) + (FIRST_DB if n.has("first") else 0.0)
 		p.play()
 
 
