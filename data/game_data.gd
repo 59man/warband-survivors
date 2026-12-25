@@ -2668,6 +2668,8 @@ const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.
 const CLASSES := {
 	"inf": {
 		name = "Infantry",
+		pick = KEY_I, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "helm",
 		regiment = 60, # men in one regiment (phase E Ruling 1)
 		impact = 0.25, # charge impact weight (Ruling 7)
 		place = "front",
@@ -2678,6 +2680,8 @@ const CLASSES := {
 	},
 	"rng": {
 		name = "Ranged",
+		pick = KEY_R, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "bow",
 		regiment = 60, # men in one regiment (phase E Ruling 1)
 		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
@@ -2687,6 +2691,8 @@ const CLASSES := {
 	},
 	"cav": {
 		name = "Cavalry",
+		pick = KEY_C, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "lance",
 		regiment = 40, # men in one regiment (phase E Ruling 1)
 		impact = 1.0, # charge impact weight (Ruling 7)
 		elbow = 0.95, # metres of its own side's men it keeps off (others: its radius): horses do not stand in each other
@@ -2699,6 +2705,8 @@ const CLASSES := {
 	},
 	"mage": {
 		name = "Mages",
+		pick = KEY_M, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "flame",
 		regiment = 4, # men in one regiment (phase E Ruling 1)
 		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
@@ -2709,6 +2717,8 @@ const CLASSES := {
 	},
 	"siege": {
 		name = "Siege",
+		pick = KEY_S, # Ctrl + this key selects all of them (Controls.pick_action)
+		icon = "ram",
 		regiment = 1, # men in one regiment (phase E Ruling 1)
 		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "rear",

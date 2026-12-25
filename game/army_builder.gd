@@ -198,6 +198,12 @@ func randomize_army(side: int, rng: RandomNumberGenerator) -> void:
 	_refresh()
 
 
+## Drops all of `side`'s regiments, the gold comes back; the hero choice stays (owner note 64).
+func clear_army(side: int) -> void:
+	sides[side].units = { }
+	_refresh()
+
+
 ## Sells one regiment of `key` back; false when the side has none.
 func sell(side: int, key: String) -> bool:
 	var units: Dictionary = sides[side].units
@@ -397,15 +403,18 @@ func _build_side(parent: Control, side: int) -> void:
 			var next: String = keys[(keys.find(sides[side].faction) + 1) % keys.size()]
 			_ask_wipe(not sides[side].units.is_empty(), "Change faction?", set_faction.bind(side, next)),
 	)
-	ui.who = UiTheme.button(pick, "", Vector2(150, 44))
+	ui.who = UiTheme.button(pick, "", Vector2(130, 44))
 	ui.who.tooltip_text = "Who plays this side: a person (one side at most) or the computer."
 	ui.who.pressed.connect(func() -> void: set_controller(side, "ai" if sides[side].controller == "human" else "human"))
-	ui.random = UiTheme.button(pick, "Random", Vector2(110, 44))
+	ui.random = UiTheme.button(pick, "Random", Vector2(100, 44))
 	ui.random.tooltip_text = "Fill this army for its gold with a random mix of its faction's troops."
 	ui.random.pressed.connect(
 		func() -> void:
 			_ask_wipe(not sides[side].units.is_empty(), "Random army?", randomize_army.bind(side, _rng)),
 	)
+	ui.clear = UiTheme.button(pick, "Clear", Vector2(76, 44))
+	ui.clear.tooltip_text = "Take every regiment out of this army. The hero stays."
+	ui.clear.pressed.connect(clear_army.bind(side))
 	ui.hero_row = HBoxContainer.new()
 	ui.hero_row.add_theme_constant_override("separation", 6)
 	box.add_child(ui.hero_row)
@@ -581,6 +590,7 @@ func _refresh() -> void:
 			var ok := cost <= gold and men() + Regiments.size_of(key) <= GameData.MAX_BATTLE_UNITS
 			c.set_troop(key, n, 1.0, 0, f.colour)
 			c.set_price(cost, ok)
+		(ui.clear as Button).disabled = d.units.is_empty()
 	if not _pointed.is_empty():
 		_describe(_pointed[0], _pointed[1])
 	for row in _siege_rows:

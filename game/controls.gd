@@ -6,6 +6,7 @@ extends RefCounted
 ## Actions: move_*, select_1..9 (keys 1..9; the D-pad also takes 1..4), group_set_1..9 (Ctrl + 1..9, keyboard only), pick (X), pick_add (Y), clear_pick (B), hold, follow, charge, halt, ability (G, A), ability_2 (H, the second hero ability; keyboard only), show_range (hold Space, keyboard only), mode, pause, leave, reroll, cam_left/right (Q E and
 ## right stick x), cam_in/out (right stick y).
 ## shape_<key> (F5 to F10: line, shield wall, loose, hollow square, ring, wedge; keyboard only).
+## pick_all_<all or class> (Ctrl + A, and Ctrl + the class's `pick` key): select the whole army or one kind of troop; Shift adds.
 ## run (F12: the selected regiments run or walk; keyboard only). Mouse, no action: right click orders (move, attack, aim), double right click runs.
 ## help_next / help_prev (Tab, Shift+Tab, RB, LB): turn the help pages while paused.
 ## Campaign map: map_city (Y, C), map_end_turn (X, key X). A / B / D-pad come from Godot's own ui_accept, ui_cancel,
@@ -51,6 +52,9 @@ static func bindable() -> Dictionary:
 	var shapes: Array = []
 	for k: String in GameData.SHAPES:
 		shapes.append([shape_action(k), GameData.SHAPES[k].name, "b"])
+	var picks: Array = [[pick_action("all"), "The whole army", "b"]]
+	for c: String in GameData.CLASSES:
+		picks.append([pick_action(c), GameData.CLASSES[c].name, "b"])
 	return {
 		"Moving": [
 			[&"move_up", "Forward", "bm"],
@@ -78,6 +82,7 @@ static func bindable() -> Dictionary:
 			[&"blades", "Bow or blade", "b"],
 		],
 		"Formations": shapes,
+		"Select": picks,
 		"Campaign": [
 			[&"map_range", "Show marching range", "m"],
 			[&"map_city", "Open the town", "m"],
@@ -104,15 +109,16 @@ static func key_of(action: StringName) -> Key:
 	return _key_event(action).physical_keycode
 
 
-## The other actions read on a screen that reads `action` too: no two of them can have one key.
+## The other actions read on a screen that reads `action` too: no two of them can have one key (A and Ctrl + A are two).
 static func _rivals(action: StringName) -> Array[StringName]:
 	var screens := { }
 	for rows: Array in bindable().values():
 		for r: Array in rows:
 			screens[r[0]] = r[2]
+	var ctrl := _key_event(action).ctrl_pressed
 	var out: Array[StringName] = []
 	for a: StringName in screens:
-		if a != action and Array(screens[a].split("")).any(func(c: String) -> bool: return screens[action].contains(c)):
+		if a != action and _key_event(a).ctrl_pressed == ctrl and Array(screens[a].split("")).any(func(c: String) -> bool: return screens[action].contains(c)):
 			out.append(a)
 	return out
 
@@ -146,6 +152,19 @@ static func shape_action(key: String) -> StringName:
 	return StringName("shape_" + key)
 
 
+## The action that selects every regiment of class `c` of GameData.CLASSES, or the whole army for "all" (owner note 62).
+static func pick_action(c: String) -> StringName:
+	return StringName("pick_all_" + c)
+
+
+## Is the key of such an action held down? A in Ctrl + A does not move the camera too.
+static func picking() -> bool:
+	return Input.is_action_pressed(pick_action("all")) or GameData.CLASSES.keys().any(
+		func(c: String) -> bool:
+			return Input.is_action_pressed(pick_action(c)),
+	)
+
+
 ## The key of the `i`-th shape of GameData.SHAPES: F5, F6, F7 ... F10 (the help page names it from here too).
 static func shape_keycode(i: int) -> Key:
 	return (KEY_F5 + i) as Key
@@ -171,6 +190,9 @@ static func ensure() -> void:
 	for i in SELECT.size():
 		_act(SELECT[i], [KEY_1 + i], [pads[i]] if i < pads.size() else [])
 		_act(GROUP_SET[i], [KEY_1 + i], [], -1, 0.0, true) # keyboard only until phase 11
+	_act(pick_action("all"), [KEY_A], [], -1, 0.0, true)
+	for c: String in GameData.CLASSES:
+		_act(pick_action(c), [GameData.CLASSES[c].pick], [], -1, 0.0, true)
 	# the mouse does its own picking in Battle (left click, shift, drag); these are the gamepad's
 	_act("pick", [], [JOY_BUTTON_X]) # tap: the band at the crosshair; hold and move the camera: a box
 	_act("pick_add", [], [JOY_BUTTON_Y])

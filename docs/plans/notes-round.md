@@ -42,9 +42,9 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 58. Shooters: no third hand in the game, in both weapon states and on the cards.
 - [x] 22. Bow or blade: key R and a button; the computer uses it too.
 - [x] 23. Signs of their own shape for wavering and routing, on flags and cards.
-- [ ] 62. Ctrl + A selects all regiments, more keys and icon buttons for each kind of troop.
-- [ ] 63. One click on the Captain's portrait selects him and brings the camera (17 did it with the second click).
-- [ ] 64. A button Clear beside Random in the quick battle's army builder, for each side.
+- [x] 62. Ctrl + A selects all regiments, more keys and icon buttons for each kind of troop.
+- [x] 63. One click on the Captain's portrait selects him and brings the camera (17 did it with the second click).
+- [x] 64. A button Clear beside Random in the quick battle's army builder, for each side.
 - [ ] 65. The charge's bonus damage; asked what he means (show it on the cards, make it stronger, or show it when it lands).
 - [ ] 66. In a melee the whole regiment fights: idle men of a line come up too, and a regiment in a formation breaks out when it attacks; only one that holds its place in a formation keeps its ranks.
 - [ ] 67. The right button shows every man's place in the formation as it will stand, not only a line.

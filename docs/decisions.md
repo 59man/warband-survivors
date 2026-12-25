@@ -1499,7 +1499,10 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **Bow or blade is a player's order** and stays until he gives the other one. With blades a shooter counts as melee in everything, `melee_dmg` every `BLADE_TIME` 1.0 s, about half a Recruit's blows for an Archer.
 - **The computer** draws blades when a regiment has no shot left or half its men fight hand to hand (`BLADES_CLOSE` 0.5), and takes the bows again with no foe within `BLADES_FAR` 20 m.
 - **Wavering and routing have a shape of their own**, not only a colour: an exclamation mark, a torn white flag that flashes, cracks for the Dead, who crumble.
-- **One click on the Captain's portrait selects him**, Shift adds him, a second click brings the camera to him.
+- **One click on the Captain's portrait selects him and brings the camera to him** (note 63, 2026-12-25), the zoom stays; Shift only adds him.
+- **Select many at once** (note 62): Ctrl + A takes the whole army with engines and the Captain; Ctrl + I, R, C, M, S take infantry, ranged, cavalry, mages, siege (`GameData.CLASSES[..].pick`); Shift adds. The same as buttons over
+  the small map, one for each kind that still stands. While such a key is down the camera does not move, and Ctrl + R does not draw blades. The keys can be changed in Options.
+- **Clear in the army builder** (note 64) empties one army at once, without a question; the hero stays.
 
 ## Roads one cell wide, ways that are the cheapest (owner note 61, 2026-12-24)
 

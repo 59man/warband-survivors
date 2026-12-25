@@ -214,7 +214,8 @@ func _process(delta: float) -> void:
 	if not paused and not over:
 		if mode == "captain" and _hero() == null:
 			mode = "command" # the Captain fell
-		move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+		if not Controls.picking():
+			move = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 		if human >= 0:
 			sim.set_hero_move(
 				human,
@@ -339,6 +340,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if human < 0:
 		return
+	for c: String in ["all"] + GameData.CLASSES.keys():
+		if _pressed(e, Controls.pick_action(c)): # Ctrl + R is not R too
+			pick_kind(c, e.shift_pressed)
+			return
 	for i in Controls.GROUP_SLOTS:
 		if _pressed(e, Controls.GROUP_SET[i]): # Ctrl+number first: the plain action also matches it
 			save_group(i + 1)
@@ -467,14 +472,28 @@ func _double_press(ids: Array[int]) -> void:
 	_lclick_id = -1
 
 
-## A click on the Captain's portrait: selects him, Shift adds him, a second click brings the camera to him (owner note 17).
+## A click on the Captain's portrait selects him and brings the camera to him, the zoom stays; Shift only adds him to the
+## selection (owner notes 17 and 63).
 func select_captain(add: bool) -> void:
 	var hero := _hero()
 	if hero == null:
 		return
 	var ids: Array[int] = [hero.id]
 	select_units(ids, add)
-	_double_press(ids)
+	if not add:
+		camera.focus = hero.pos
+
+
+## Selects every regiment of class `c` of GameData.CLASSES; "all" takes the whole army with its engines and the Captain (owner note
+## 62). `add` keeps what is selected. With no such men nothing changes.
+func pick_kind(c: String, add := false) -> void:
+	if human < 0:
+		return
+	var ids := sim.group_ids(human, c, true)
+	if c == "all" and _hero() != null:
+		ids.append(_hero().id)
+	if not ids.is_empty():
+		select_units(ids, add)
 
 
 ## A waiting card dropped on another in deployment (move_waiting); the bar shows the new order at once.

@@ -234,7 +234,7 @@ func _key_page() -> Control:
 	page.add_child(columns)
 	var col: VBoxContainer
 	for title: String in Controls.bindable():
-		if title in ["Moving", "Orders"]: # each starts a column
+		if title in ["Moving", "Orders", "Select"]: # each starts a column
 			col = VBoxContainer.new()
 			columns.add_child(col)
 		UiTheme.label(col, title, UiTheme.FONT + 6, UiTheme.GOLD)

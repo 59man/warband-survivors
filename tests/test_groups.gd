@@ -94,7 +94,42 @@ func test_ctrl_number_over_a_default_slot_replaces_it() -> void:
 	T.eq(shown(b), [2, 5], "the badge 5 sits on them, 1 has no regiment left")
 
 
-## Owner note 17: a click on the Captain's portrait selects him, a second one brings the camera to him.
+## Owner note 62: Ctrl + A takes the whole army with engines and the Captain, Ctrl + a class's key that class; Shift adds, and the
+## same letter without Ctrl still does its own thing.
+func test_ctrl_keys_and_buttons_select_all_of_a_kind() -> void:
+	var b := start({ spearman = 20, archer = 20, rider = 10, ram = 1 })
+	var press := func(k: Key, ctrl: bool, shift := false) -> void:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.pressed = true
+		e.ctrl_pressed = ctrl
+		e.shift_pressed = shift
+		b._unhandled_input(e)
+	var hero: SimUnit = b.sim.sides[0].hero
+	press.call(KEY_A, true)
+	T.ok(hero.id in b.selection, "the Captain too")
+	T.eq(b.selection.size(), b.sim.group_ids(0, "all", true).size() + 1, "the whole army")
+	for c: String in ["inf", "rng", "cav", "siege"]:
+		press.call(GameData.CLASSES[c].pick, true)
+		T.eq(b.selection, b.sim.group_ids(0, c, true), "only " + c)
+		T.ok(not b.selection.is_empty(), c + " are there")
+	press.call(GameData.CLASSES.inf.pick, true)
+	press.call(GameData.CLASSES.rng.pick, true, true)
+	T.eq(b.selection.size(), b.sim.group_ids(0, "inf", true).size() + b.sim.group_ids(0, "rng", true).size(), "Shift adds")
+	var before := b.selection.duplicate()
+	press.call(GameData.CLASSES.mage.pick, true)
+	T.eq(b.selection, before, "no mages: nothing changes")
+	T.eq(b.blades_of(b.selection), 0, "Ctrl + R did not draw blades")
+	var shown := {}
+	for p: Button in b.hud._picks.get_children():
+		if p.visible:
+			shown[p.get_meta(&"class")] = p
+	T.eq(shown.keys(), ["all", "inf", "rng", "cav", "siege"], "a button for each kind in the army")
+	shown.cav.pressed.emit()
+	T.eq(b.selection, b.sim.group_ids(0, "cav", true), "the button does the same")
+
+
+## Owner notes 17 and 63: one click on the Captain's portrait selects him and brings the camera to him; Shift only adds him.
 func test_the_captains_portrait_selects_him_and_brings_the_camera() -> void:
 	var b := start({ recruit = 20 })
 	var hero: SimUnit = b.sim.sides[0].hero
@@ -106,14 +141,14 @@ func test_the_captains_portrait_selects_him_and_brings_the_camera() -> void:
 	var face: Control = b.hud._captain._portrait
 	face.gui_input.emit(click)
 	T.eq(b.selection, [hero.id] as Array[int], "he is selected")
-	T.eq(b.camera.focus, far, "the camera stays")
-	face.gui_input.emit(click)
-	T.eq(b.camera.focus, hero.pos, "the second click brings it")
+	T.eq(b.camera.focus, hero.pos, "the camera comes to him")
+	b.camera.focus = far
 	b.select_units(b.sim.group_ids(0, "inf"))
 	var n: int = b.selection.size()
 	click.shift_pressed = true
 	face.gui_input.emit(click)
 	T.eq(b.selection.size(), n + 1, "Shift adds him")
+	T.eq(b.camera.focus, far, "and leaves the camera")
 
 
 ## Owner note 22: bow or blade by key and plate, only for shooters, with a mark on the card.

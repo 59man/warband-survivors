@@ -20,6 +20,7 @@ const CAPTAIN_W := 220.0 # the Captain card, bottom left
 const CAPTAIN_H := 150.0
 const MINIMAP_W := 200.0 # the battle minimap, bottom right
 const MINIMAP_H := 200.0
+const PICK := 44.0 # a button that selects one kind of troop, in the row over the minimap
 
 ## The command bar; the Battle connects its signals.
 var bar: CommandBar
@@ -32,6 +33,7 @@ var _pointed: PanelContainer # show_pointed
 var _result_rows: VBoxContainer
 var _result_side_cards: Array[Array] = []
 var _captain: HeroCard # battle mode: the Captain card
+var _picks: HBoxContainer # the buttons that select the army or one kind of troop (owner note 62)
 var _captain_shown := false # show_captain runs once, at the first refresh
 var _minimap: Minimap # the field: both sides' bands and the camera's view
 var _deploy_up := 0.0 # how far the deployment panel is lifted over the bar
@@ -99,6 +101,25 @@ func setup(battle: Battle) -> void:
 	_minimap.offset_top = -CommandBar.MARGIN - MINIMAP_H
 	_minimap.jump.connect(func(p: Vector2) -> void: _battle.camera.focus = p)
 	add_child(_minimap)
+	_picks = HBoxContainer.new()
+	_picks.theme = _theme
+	_picks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_picks.add_theme_constant_override("separation", 4)
+	_picks.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_picks.offset_right = -CommandBar.MARGIN
+	_picks.offset_bottom = -CommandBar.MARGIN - MINIMAP_H - 6.0
+	_picks.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_picks.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_picks)
+	for c: String in ["all"] + GameData.CLASSES.keys():
+		var p := CommandBar.Plate.new("banner" if c == "all" else GameData.CLASSES[c].icon)
+		p.custom_minimum_size = Vector2.ONE * PICK
+		p.paper = true
+		var what: String = "the whole army" if c == "all" else "all " + GameData.CLASSES[c].name.to_lower()
+		p.tooltip_text = "Select %s (%s), with Shift add them" % [what, UiTheme.key_name(Controls.pick_action(c))]
+		p.pressed.connect(func() -> void: _battle.pick_kind(c, Input.is_key_pressed(KEY_SHIFT)))
+		p.set_meta(&"class", c)
+		_picks.add_child(p)
 	_stats = UnitStats.new()
 	add_child(_stats)
 	_pointed = UnitCard.name_plate()
@@ -154,6 +175,7 @@ func refresh(dt := 0.0) -> void:
 		fade.tween_callback(_notice.hide)
 	bar.visible = h >= 0 and not _battle.paused and not _battle.over
 	_minimap.visible = bar.visible
+	_picks.visible = bar.visible
 	_captain.visible = bar.visible and _captain.has_captain()
 	_cross.visible = _pad and h >= 0 and not _battle.paused and not _battle.over
 	if _deploy != null and _deploy.visible == _battle.paused: # hidden under the help, back after it
@@ -174,6 +196,8 @@ func refresh_bar() -> void:
 		_captain_shown = true
 		_captain.show_captain(_battle, h)
 	_captain.refresh_captain()
+	for p in _picks.get_children(): # a button for every kind of troop that still stands
+		p.visible = not _battle.sim.group_ids(h, p.get_meta(&"class"), true).is_empty()
 	_refresh_minimap()
 	var s := _battle.sim.sides[h]
 	bar.set_orders(
@@ -909,6 +933,14 @@ static func help_tables() -> Array[Dictionary]:
 			"Shift + left click · %s" % UiTheme.pad_name(&"pick_add"),
 			[&"pick_add"], "helm", "Add", ["Shift", "left"]],
 		["Select with a box", "left drag (a man in the box picks his regiment) · hold %s and move the camera" % pick, [], "shape_square", "Box", ["left_drag"]],
+		[
+			"Select the whole army",
+			UiTheme.key_name(Controls.pick_action("all")) + " · the first button over the small map; Shift adds",
+			[Controls.pick_action("all")], "banner", "All", ["Ctrl", "A"]],
+		[
+			"Select all of one kind",
+			", ".join(GameData.CLASSES.keys().map(func(c: String) -> String: return "%s %s" % [UiTheme.key_name(Controls.pick_action(c)), GameData.CLASSES[c].name.to_lower()])) + " · the buttons over the small map; Shift adds",
+			GameData.CLASSES.keys().map(func(c: String) -> StringName: return Controls.pick_action(c)), "helm", "One kind", ["Ctrl", "I"]],
 		[
 			"Select a group",
 			"keys 1 to 9 · the D-pad for the first four",
