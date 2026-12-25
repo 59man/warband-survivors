@@ -75,9 +75,9 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 
 ## After this round
 
-Each is too big for a note task: a short design with his answers first, then its own plan.
+Each is too big for a note task: a short design with his answers (in `docs/notes.md`) first, then its own plan. Order chosen by him, 2026-12-25.
 
-- [ ] 73. More varied land on the generated map: jungle, deep forest, mountains, plains. With 68 and 70, before 71.
+- [ ] 72. New faction: conquistadors with steam machines and guns; the ribauldequin first of all.
+- [ ] 73. More varied land on the generated map: jungle, deep forest, mountains, plains. Together with 68 and 70.
 - [ ] 74. Dead bodies stay on the battlefield. Before 71, whose people eat them.
-- [ ] 72. New faction: conquistadors with steam and guns; the ribauldequin first of all.
-- [ ] 71. New faction: the cannibal jungle people with spider riders and snakes.
+- [ ] 71. New faction: the cannibal snake people of the jungle, with spider riders.
