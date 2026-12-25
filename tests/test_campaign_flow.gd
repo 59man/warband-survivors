@@ -264,14 +264,54 @@ func test_reading_the_news_is_not_an_unsaved_turn() -> void:
 	T.ok(s._is_dirty(), "a change of the game counts")
 
 
-func test_a_lost_home_city_shows_defeat_and_a_main_menu_button() -> void:
+func test_a_lost_home_city_shows_the_defeat_scene_and_a_main_menu_button() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].owner = 1
 	var s := _scene(c)
-	T.ok(s.flow_visible(), "the end shows a panel")
-	T.ok(s.flow_text().contains("DEFEAT"), s.flow_text())
-	T.ok(s.flow_a.text.contains("Main menu"), "A goes to the main menu")
-	T.ok(not s.flow_x.visible, "nothing else to offer")
+	T.ok(s.ending != null and not s.ending.info.won, "the end opens the scene")
+	T.ok(s.ending.texts().contains("DEFEAT"), s.ending.texts())
+	T.eq(s.ending.button.text, "Main menu", "the one way out")
+	T.ok(not s.flow_visible(), "no plain panel under it")
+	T.ok(s.ui_sound._set.has("defeat_music") and not s.ui_sound._set.has("campaign_music"), str(s.ui_sound._set))
+	T.ok(s.ending.moving() and s.ending.button.disabled, "it moves first")
+	_key(KEY_ESCAPE)
+	T.ok(not s.ending.moving() and not s.ending.button.disabled, "a key skips the movement")
+	T.ok(not s.menu_open, "and opens no menu")
+	_key(KEY_ESCAPE)
+	T.ok(not s.menu_open, "nor after it")
+	s.ending.button.pressed.emit()
+	T.ok(CampaignScene.current == null, "the button leaves the campaign")
+
+
+## A generated campaign of a `kind` person that the next advance ends: every other faction gone, or the person.
+func _ended(kind: String, won: bool) -> Campaign:
+	var c := Campaign.from_state(Campaign.generated(1, "small", kind, CampaignData.MAP_SIZES.small.factions[2]))
+	var gone: Array = range(1, c.state.factions.size()) if won else [0]
+	for city: Dictionary in c.state.cities:
+		if city.owner in gone:
+			city.owner = 0 if won else 1
+	c.state.armies.assign(c.state.armies.filter(func(a: Dictionary) -> bool: return not a.faction in gone))
+	return c
+
+
+func test_every_faction_has_its_own_victory_and_defeat() -> void:
+	for kind: String in GameData.FACTIONS:
+		for won: bool in [true, false]:
+			var s := _scene(_ended(kind, won))
+			var what := "%s %s" % [kind, "victory" if won else "defeat"]
+			T.ok(s.ending != null and s.ending.info.won == won and s.ending.info.kind == kind, what)
+			if s.ending == null:
+				continue
+			T.eq(WarBanner.art_of(kind), "res://assets/ui/endings/%s/" % kind, what + ": pictures of its own")
+			T.ok(s.ending.texts().contains("Turns: ") and s.ending.texts().contains("Battles won: "), s.ending.texts())
+			T.eq(s.ending.soldiers.is_empty(), not won, what + ": soldiers cheer a victory only")
+			if won:
+				T.eq(s.ending._renderer.cheering(), 0, what)
+				T.eq(s.ending.soldiers[0].key, GameData.FACTIONS[kind].heroes[0], what + ": the hero in the middle")
+			T.ok(s.ui_sound._set.has("victory_music" if won else "defeat_music"), what + " music")
+			s.ending.skip()
+			T.ok(not s.ending.moving(), what)
+			s.free()
 
 
 func test_taking_every_city_shows_victory() -> void:
@@ -279,7 +319,7 @@ func test_taking_every_city_shows_victory() -> void:
 	c.state.cities[2].owner = 0
 	c.state.cities[3].owner = 0
 	var s := _scene(c)
-	T.ok(s.flow_text().contains("VICTORY"), s.flow_text())
+	T.ok(s.ending != null and s.ending.info.won, "the victory scene")
 
 
 func test_the_battle_keeps_its_setup_and_result_for_the_campaign() -> void:

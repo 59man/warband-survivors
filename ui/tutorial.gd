@@ -613,6 +613,9 @@ func _process(_delta: float) -> void:
 			var chrome := _box.get_theme_stylebox("panel").get_minimum_size().x
 			width = minf(width, cs.flow_panel_rect().position.x - corner.x - 8.0 - chrome)
 	elif failed: # the result panel fills the screen: the box takes its place
+		var banner := (host as Battle).hud.end_banner
+		if is_instance_valid(banner): # no standard either: it would eat the click on the box
+			banner.skip()
 		(host as Battle).hud._result.visible = false
 	_title.custom_minimum_size.x = width
 	_text.custom_minimum_size.x = width

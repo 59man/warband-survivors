@@ -12,7 +12,6 @@ const SKIP_KEYS: Array[StringName] = [&"ui_accept", &"ui_cancel"]
 const RAISE_S := 2.6
 const FALL_S := 1.7
 const BIG_RIGS := ["rider", "giant"] # they stand on the big places
-const SOLDIER_SCALE := 1.0
 
 var info := { } # describe()
 var button: Button
@@ -110,8 +109,6 @@ func _ready() -> void:
 	)
 	add_child(_catcher)
 	_play(places)
-	UiSound._music_key = "" # from its start, also the second time
-	UiSound.ensure(self, "victory_music" if info.won else "defeat_music")
 
 
 func moving() -> bool:

@@ -48,6 +48,7 @@ var _result: Control
 var _result_head: Label
 var _result_label: Label
 var _result_back: Button
+var end_banner: EndBanner # over the field before the result panel shows (note 31); freed when it has gone
 var _deploy: Control
 var _deploy_start: Button
 var _deploy_hint: Label
@@ -678,7 +679,23 @@ func show_result(r: BattleResult) -> void:
 		_fill_result_cards(r)
 	_result_back.text = "Back to the campaign" if Battle.in_campaign() else "Back to the menu"
 	_result.visible = true
+	_result.modulate.a = 1.0
 	_result_back.grab_focus() # Enter / A press it; the battle's own lock ignores a stray press at first
+	if h >= 0 and r.winner >= 0: # a draw and a watched battle have no side to unroll a standard for
+		_unroll_banner(r.winner == h)
+
+
+## The side's standard first, then the panel: it is there already (result_visible), only not seen or pressed yet.
+func _unroll_banner(won: bool) -> void:
+	_result.modulate.a = 0.0
+	var h := _battle.human
+	end_banner = EndBanner.new(_battle.sim.sides[h].faction, _battle.view.side_colour(h), won)
+	end_banner.done.connect(
+		func() -> void:
+			_result.modulate.a = 1.0
+			_result_back.grab_focus(),
+	)
+	add_child(end_banner)
 
 
 ## Per side a name and one row of unit cards, one card per troop type that fought (its icon, the survivors, and "-n" for

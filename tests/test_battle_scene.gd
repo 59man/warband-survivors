@@ -363,6 +363,37 @@ func test_result_panel_after_finish():
 	T.eq(b.sim.time, t, "sim stops after the end")
 
 
+## Note 31, through the real path: the sim ends, the view makes the winners cheer, the standard unrolls, a click skips it.
+func test_the_end_of_a_battle_cheers_unrolls_the_standard_and_a_click_skips_it():
+	var b := start("mirror", true) # both armies on the field from the start (a skirmish's foe comes in waves)
+	for u in b.sim.units:
+		if u.side == 0:
+			u.dead = true
+	b.human = 0 # the side struck dead is a person's
+	advance_seconds(b, 1.0)
+	T.ok(b.over, "battle is over")
+	var renderer: UnitRenderer = b.view.renderer
+	T.eq(renderer.cheering(), 1, "the winners")
+	var dressed := 0
+	for g in renderer._groups.values():
+		var tex: Texture2D = g.node.material_override.get_shader_parameter("clip_tex")
+		T.eq(tex == renderer.cheer_texture(g.arm), g.side == 1, "%d %s" % [g.side, g.arm])
+		dressed += 1 if g.side == 1 else 0
+	T.ok(dressed > 0, "somebody cheers")
+	var banner := b.hud.end_banner
+	T.ok(banner != null and not banner.won, "the standard of the side that lost")
+	if banner == null:
+		return
+	T.eq(banner.word.text, "DEFEAT", "the word")
+	T.ok(Battle.last_result != null, "the hand-over does not wait for the standard")
+	T.eq(b.hud._result.modulate.a, 0.0, "the losses come after it")
+	b._leave_ok_at = 0
+	click(Vector2(200, 200))
+	T.ok(not b.left, "the click only skips")
+	T.eq(b.hud._result.modulate.a, 1.0, "the losses")
+	T.ok(b.hud._result_back.has_focus(), "the button is ready")
+
+
 func test_start_menu_lists_presets_and_starts():
 	var q: Control = load("res://game/quick_battle.tscn").instantiate()
 	vp.add_child(q)
@@ -457,6 +488,8 @@ func test_esc_and_b_leave_the_result_but_enter_off_the_button_does_not():
 	for key in [KEY_ESCAPE, -1]:
 		var b := lost_skirmish()
 		advance_seconds(b, 400.0)
+		if b.hud.end_banner != null:
+			b.hud.end_banner.skip()
 		b._leave_ok_at = 0
 		b.hud._result_back.release_focus()
 		press(KEY_ENTER)
