@@ -16,6 +16,7 @@ Commands, files and rules: `CLAUDE.md`. Where each document is: `docs/README.md`
 | `notes-siege` (`siege`) `4b6193d` | 12c, F, 27, O | balance not right yet, see below |
 | `notes-endings` (`endings`) `77c21db` | note 31: eight pictures done (`5f14c22`), end screen, banner and cheer begun | half way, scripts parse, nothing tested; open: hook the screen into the end of a campaign, the 3 s ending on the battlefield, two music tracks, tests, pictures of the screens |
 
+- **2026-12-25, only docs and skills changed:** note 70 (the battle map and the campaign map look alike, more detail) is queued for after the merge of this round, step 1 first with before and after pictures. Three skills for it and later work are in `.claude/skills/` (`godot-3d-essentials`, `godot-shaders`, `game-feel`; limits in `docs/tools.md`). The next steps below are unchanged.
 - **Next steps, in this order:** (1) merge `notes-tutorial` and `notes-mapcheck` into `town-screen`, `--import`, their tests; (2) go on with `endings` and `siege` (new agents: the old ones are gone; the rules for a brief are in
   `build/handoff/brief.md`, not in git); (3) rest of note 61: the skill `map-check` with the list of his corrections, and the battle map part; (4) notes 62, 63, 64, 67; (5) 66 after `siege`; (6) 29 after the siege balance;
   (7) 65, 68 and 69 need his answers first; (8) one full self-check, merge to `main`, one push, finished worktrees and built notes deleted.
