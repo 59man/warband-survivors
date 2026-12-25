@@ -305,3 +305,5 @@ Added 2026-12-24 ("do every note, in order"):
   0.70 of 1.00), worst the Beasts' tracks, `battle_music_2`, `campaign_music_dead`, `victory_music`. Two were remade as a trial, neither good enough yet: `battle_music` 0.69 (before 0.61), `battle_music_2` 0.68 (before 0.15) with four gaps;
   they lie in `build/music` of the worktree `select`, not in the game. The check cannot judge drums alone or choirs, so the owner's ears decide. First thing to try: more takes, and orders with fewer drums; old orders are lists of words, which
   gave 0.00 in the test.
+- [ ] **79. The Rock Thrower's lower row of spikes on the back sits wrong** (owner, 2026-12-26: "incorrectly placed, the second row, the lower ones"). Looked up: `rock_thrower` in `tools/blender/units.py`, the `thorns`
+  line: both rows (heights 1.18 and 1.40 m) start at the same depth, 0.16 m behind the middle, though the back is not equally deep at both heights. Likely cause, not yet looked at in a picture. Look at the other troops with rows of thorns too.

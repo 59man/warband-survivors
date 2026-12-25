@@ -35,6 +35,7 @@ render the view with `bpy.ops.render.opengl(write_still=True, view_context=True)
 
 **Troops**
 - Horns, antlers, spikes and thorns grow out of the body, one pair only, and do not hinder the arms.
+- Spikes in several rows: every row starts at the surface of the body at its own height, the lower rows too, none in the air or sunk in.
 - A side arm hangs from the belt in a loop or sheath, not on the leg and not in the air beside it.
 - The hand closes round the grip; a two-handed weapon has both hands on it; the blade leads with its edge.
 - An axe looks like an axe: a real head round the haft, not a cleaver or a flat plate.
