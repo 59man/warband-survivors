@@ -228,6 +228,7 @@ Added 2026-12-24 ("do every note, in order"):
   its first blow, by its own `charge` number in `GameData.UNITS` (1.2 to 3.3); riders add an impact on top (`IMPACT_DMG`), braced spears, woods, marsh and fords take it away. The stat panel
   already has a line "Charge x..." (`ui/unit_stats.gd`), but that number is not what a man really does: the first hit is 1 + (charge - 1) x `BATTLE_PACE` times his damage. Possible meanings: (a) show the real extra damage as a
   number, "+N on the first hit"; (b) make it stronger or give it to more troops; (c) show it in the battle when it lands. Recommendation: (a), as the owner likes numbers with symbols.
+  **His answers, 2026-12-25:** all three: show the real number ("+34 on the first hit"), show in the battle when a charge lands (mark, dust, a heavy sound), and make charges a little stronger, about 15 %.
 - [ ] **66. Regiments with a formation switched on want to stay in it always, also while they fight other units** (owner, 2026-12-24, seen while playing `main`). Looked up: built so on purpose (`docs/decisions.md`, 2026-12-22): the men
   of a line or a loose block break out at contact and fight man against man, but shield wall, hollow square, ring and wedge keep their slots (`holds_ranks` in `GameData.SHAPES`, `BattleSim._rank_target`), so only the front
   rank strikes and the rest stand behind it, also when the regiment itself was sent to attack. Recommendation: the shape counts while the regiment holds or walks; when it attacks or charges, its men break out at contact like a
@@ -252,6 +253,9 @@ Added 2026-12-24 ("do every note, in order"):
   ash fiend and the bound horror), Briarhorn Kin 11. The Kin have no third rank on foot, one engine and no foot shooters but the rock thrower; the Covenant have no third rank of shooters and one engine. Recommendation: bring
   both to about 16 with kinds of their own, never copies of the Humans' tree: the Kin stay without mages, the Covenant without cavalry (his rule). First a list of proposed units with their role for him to choose from, then models
   (skill `blender-asset-check`), animations, cards, prices (with note 29) and a balance measurement.
+  **His answers, 2026-12-25:** the Kin get a Horned Axe-lord (third rank on foot, two-handed axe, breaks shield walls), Thorn Thrower (foot shooter, short range, heavy javelins), Boar Rider pack (boars without riders, strong
+  charge, weak afterwards), Tusk Ram beast (second engine, breaks gates) and one more foot unit of our choice. The Covenant get an Ash Arbalest (third-rank shooter, burning bolts), Ember Censer (second engine, burning
+  coals over walls), Chained Penitents (cannot flee) and two sea-horror units with tentacles, "Cthulhu-like" (our own beings and names). Some of the cultists should look as if they slowly change into strange creatures.
 - [ ] **70. Better graphics and more detail on the battle map and the campaign map, and the two should look alike** (owner, 2026-12-25). Looked up on `main`: the two share almost nothing. The battle has a pale warm sun, shadows and
   filmic tone mapping; the map a cold blue sun, no shadows (`sun.shadow_enabled = false` in `view/map_view.gd`, a limit from the integrated GPU that is gone) and no tone mapping. The ground colours differ (`view/ground.gdshader`
   brown mud and olive grass, `view/map_terrain.gdshader` brighter green) and the map's trees are plain cones. A battle takes only the ground type, river yes or no and the weather from the map, never a road, a town near by or
@@ -275,6 +279,7 @@ Added 2026-12-24 ("do every note, in order"):
   Volley fire by ranks: the first rank shoots and crouches, then the second shoots over it, and so on. Pistols and small carbines reload faster, but are less accurate and reach less far.
   No priests and no magic: engineers only (repair of machines, faster reload, grenades). Coal comes from a mine built in their own towns, with levels.
   **Order (his choice, 2026-12-25), after the notes round:** 72 first, then the land and the graphics (73, 68, 70), then 74, then 71.
+  **Name (his choice, 2026-12-25): The Sun-Forged Crown.** Sign: a burning sun.
 - [ ] **73. More varied land on the generated campaign map: deep forest, jungle (a new kind), mountains, plains; a map need not have all of them** (owner, 2026-12-25). Looked up: the land kinds are plain, hills, forest, marsh, road and ford
   (`CampaignData.MAP_TERRAIN`), laid from noise over the whole map (`campaign/map_grid.gd`), so every map looks like the same mix. New: large areas drawn by lot per map, with jungle, deep forest and mountains as kinds of their own,
   and a battle ground for each (`CampaignData.GROUND`). Belongs with notes 68 and 70. Before 71, whose people live in the jungle.
