@@ -260,3 +260,12 @@ Added 2026-12-24 ("do every note, in order"):
   a town or hills on the horizon, the same kind of forest; (4) perhaps the Forward+ renderer: both scenes draw with it on the RX 9060 XT, but all lights need setting again and the frame rate is not measured. No photo
   textures (`docs/design.md`: low-poly, readable from above). Step 1 can go before note 68; the battlefield's ground in steps 2 and 3 comes after 68, which replaces that ground. Build after the notes round is merged, its
   branches change both view files. Start step 1 with before and after pictures for him. Skills for it: `godot-3d-essentials`, `godot-shaders`.
+- [ ] **71. New faction: a cannibal people from the depths of the jungle** (owner, 2026-12-25). His words: they ride spiders, and have jungle creatures, fantastic and mysterious, "like big snakes or snake hybrids", Amazon-like.
+  Looked up: a faction is a block in `GameData.FACTIONS` with its troops in `UNITS`, four heroes, `recruits` for the four recruit buildings, a town look (`town_style`), two rival names, `CampaignData.HOME` / `START` / `AI`, a menu
+  picture and victory and defeat scenes. The rigs of `GameData.GAITS` are man, rider, beast, giant and engine: a spider (eight legs) and a snake each need a new rig and new clips. An invented people, not a real one (`docs/design.md`, setting).
+- [ ] **72. New faction: Spanish conquistadors with steam, about 17th century** (owner, 2026-12-25). His words: guns, muskets, pistols, carbines, big cannons and the ribauldequin (a cart with many small barrels side by side);
+  **the ribauldequin is what he wants most.** Looked up: no troop has gunpowder today; shooters are bows, crossbows and slings, engines are the Mangonel, Bone Catapult and Rock Thrower. New: straight shots with smoke and noise,
+  reloading in ranks, a cart that fires a whole volley. The same list of parts as note 71. Our own names and signs, no real crown or order.
+- [ ] **73. More varied land on the generated campaign map: deep forest, jungle (a new kind), mountains, plains; a map need not have all of them** (owner, 2026-12-25). Looked up: the land kinds are plain, hills, forest, marsh, road and ford
+  (`CampaignData.MAP_TERRAIN`), laid from noise over the whole map (`campaign/map_grid.gd`), so every map looks like the same mix. New: large areas drawn by lot per map, with jungle, deep forest and mountains as kinds of their own,
+  and a battle ground for each (`CampaignData.GROUND`). Belongs with notes 68 and 70. Before 71, whose people live in the jungle.

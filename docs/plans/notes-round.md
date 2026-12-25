@@ -72,3 +72,11 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [ ] 29. Prices measured at equal cost; clear cases corrected; table for the owner.
 - [ ] 21. Two playable lessons, battle and campaign.
 - [ ] Full self-check, handoff, push to GitHub (his OK given for this one push).
+
+## After this round
+
+Each is too big for a note task: a short design with his answers first, then its own plan.
+
+- [ ] 73. More varied land on the generated map: jungle, deep forest, mountains, plains. With 68 and 70, before 71.
+- [ ] 72. New faction: conquistadors with steam and guns; the ribauldequin first of all.
+- [ ] 71. New faction: the cannibal jungle people with spider riders and snakes.
