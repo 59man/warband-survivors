@@ -131,14 +131,14 @@ func test_splash_spares_the_thrower() -> void:
 	)
 
 
-## A Colossus alone batters a level 1 gate in about the time one ram does (70 to 120 s, test_siege_class).
+## A Colossus alone batters a level 1 gate in about the time one ram does (150 to 210 s, test_siege_class).
 func test_colossus_breaks_the_gate() -> void:
 	var s := _siege({ colossus = 1 })
 	while not s.gate.dead and s.time < 500.0:
 		s.step()
 	print("COLOSSUS_GATE level=1 s=%.1f" % s.time)
 	T.ok(s.gate.dead, "broken")
-	T.ok(s.time >= 70.0 and s.time <= 125.0, "in %.1f s (about the ram's 70 to 120)" % s.time)
+	T.ok(s.time >= 150.0 and s.time <= 215.0, "in %.1f s (about the ram's 150 to 210)" % s.time)
 
 
 ## Review Focus 5: auto-resolve counts the rock thrower like the Mangonel (it breaks a way in and the towers), never twice as a ram.

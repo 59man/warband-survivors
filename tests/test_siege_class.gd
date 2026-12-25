@@ -69,7 +69,7 @@ func test_data_blocks() -> void:
 	var dig: Dictionary = GameData.UNITS.gravedigger
 	T.eq(
 		[dig.cls, dig.get("engine", false), dig.gate_mult, dig.ladder_work],
-		["siege", false, 9.0, 3.0],
+		["siege", false, 6.0, 3.0],
 		"the sapper",
 	)
 	var cat: Dictionary = GameData.UNITS.bone_catapult # phase 8 Part 2 Task 3
@@ -119,14 +119,14 @@ func test_a_ram_ignores_a_man_beside_it_and_hits_the_gate() -> void:
 	T.ok(on_gate > 0, "hits the gate")
 
 
-## Ruling 12's target: one ram alone breaks a level 1 gate (battle hit points) in 70 to 120 s, its march included (owner note 27: twice as fast as before).
-func test_one_ram_breaks_a_level_1_gate_in_70_to_120_s() -> void:
+## Ruling 12's target: one ram alone breaks a level 1 gate (battle hit points) in 150 to 210 s, its march included.
+func test_one_ram_breaks_a_level_1_gate_in_150_to_210_s() -> void:
 	var s := siege({ ram = 1 }, { }, "ai", CampaignData.BUILDINGS.wall.gate_hp[1])
 	while not s.gate.dead and s.time < 400.0:
 		s.step()
 	T.ok(s.gate.dead, "broken")
 	print("RAM_GATE level=1 s=%.1f" % s.time)
-	T.ok(s.time >= 70.0 and s.time <= 120.0, "in %.1f s" % s.time)
+	T.ok(s.time >= 150.0 and s.time <= 210.0, "in %.1f s" % s.time)
 
 
 func test_a_battle_with_only_engines_left_ends_and_they_are_lost() -> void:
@@ -150,7 +150,7 @@ func test_a_gravediggers_gate_blow_is_6_times_its_blow_on_a_man() -> void:
 	var dig := SimUnit.from_data("gravedigger", 0, Vector2(1.0, 0.0), 1)
 	var man := SimUnit.from_data("recruit", 1, Vector2.ZERO, 2) # faces right: the blow lands in front
 	var gate := SimUnit.from_data("gate", 1, Vector2.ZERO, 0)
-	T.near(Combat.damage(dig, gate), 9.0 * Combat.damage(dig, man), 0.0001, "x9 on the gate")
+	T.near(Combat.damage(dig, gate), 6.0 * Combat.damage(dig, man), 0.0001, "x6 on the gate")
 	var spear := SimUnit.from_data("spearman", 0, Vector2(1.0, 0.0), 3)
 	T.near(
 		Combat.damage(spear, gate),

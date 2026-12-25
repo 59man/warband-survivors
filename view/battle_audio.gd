@@ -176,7 +176,7 @@ func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 	for e in events: # heard wherever the camera is: the battering is the siege's sound
 		if e.get("kind", "") in ["gate_break", "tower_break", "wall_break"]:
 			_play("gate_break", true)
-		elif e.get("kind", "") in ["gate_hit", "ladder_fall", "ladder_up"] and not struck: # wood on wood or stone
+		elif e.get("kind", "") == "gate_hit" and not struck:
 			struck = true
 			_play("gate_hit")
 

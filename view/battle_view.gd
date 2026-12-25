@@ -73,7 +73,6 @@ const MARKER_LENGTH := 3.0 # metres, tip to tail
 const MARKER_WIDTH := 1.8
 const MARKER_LIFT := 0.06 # metres above the ground, above the grass and the forest floor
 const LADDER_COLOUR := Color("#5a4128") # weathered wood
-const LADDER_TIP := 1.1 # seconds a ladder takes to fall over or to be raised
 const LADDER_WIDTH := 0.7 # metres between the rails
 const LADDER_BAR := 0.12 # metres thick, rails and rungs
 const LADDER_RUNG := 0.45 # metres between rungs
@@ -212,7 +211,6 @@ func _lit_material() -> StandardMaterial3D:
 var square: SquareMark # the ring and flag of a town's main square, null in a field battle
 var ladders: Array[MeshInstance3D] = []
 var _ladders_at := PackedVector2Array() # sim.ladder_spots as they are built
-var _ladder_tip := PackedFloat32Array() # per ladder, 0 against the wall to 1 on the ground
 ## The river's pieces: "Water_<i>" per strip between the crossings, "Bridge_<i>" and "Ford_<i>" per crossing. Empty without a river.
 var river_nodes: Array[Node3D] = []
 
@@ -341,8 +339,6 @@ func _build_ladders() -> void:
 		l.queue_free()
 	ladders.clear()
 	_ladders_at = _sim.ladder_spots
-	_ladder_tip.resize(_ladders_at.size())
-	_ladder_tip.fill(0.0)
 	for p in _ladders_at:
 		var l := _ladder_node(p, _sim.out_at(p))
 		add_child(l)
@@ -427,11 +423,7 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 		if _ladders_at != _sim.ladder_spots:
 			_build_ladders()
 		for k in ladders.size():
-			ladders[k].visible = _sim.ladder_down[k] != BattleSim.Ladder.GONE
-			var lying := 1.0 if _sim.ladder_down[k] == BattleSim.Ladder.LYING else 0.0
-			if _ladder_tip[k] != lying:
-				_ladder_tip[k] = move_toward(_ladder_tip[k], lying, dt / LADDER_TIP)
-				ladders[k].transform = _ladder_place(_ladders_at[k], _sim.out_at(_ladders_at[k]), _ladder_tip[k] * _ladder_tip[k])
+			ladders[k].visible = _sim.ladder_down[k] == 0
 		for k in _sim.gates.size():
 			if _sim.gates[k].dead and _sim.gate_opened[k] == 0: # an opened gate is dead to the sim too, but drawn open
 				city.break_gate(k) # state, not the gate_break event: a frame of several steps keeps only the last step's events
@@ -1893,16 +1885,6 @@ func _scatter(
 	return mi
 
 
-## Where a ladder at `spot` is: against the wall (`tip` 0) or tipped outwards about its foot, down to the ground (1).
-func _ladder_place(spot: Vector2, out: Vector2, tip: float) -> Transform3D:
-	var at := spot + out * GameData.LADDER_FOOT
-	var foot := Vector3(at.x, 0.0, at.y)
-	var up := (Vector3(spot.x, GameData.WALL_HEIGHT + LADDER_OVER, spot.y) - foot).normalized()
-	var along := Vector3(absf(out.y), 0.0, absf(out.x)) # the rungs run along the wall
-	up = up.slerp(Vector3(out.x, 0.02, out.y).normalized(), tip)
-	return Transform3D(Basis(along, up, along.cross(up)), foot)
-
-
 ## A ladder against the wall: its top at sim point `spot` (on the wall's outer face) a little over the walkway, its foot
 ## GameData.LADDER_FOOT out from the wall on the side `out` points to (its sign). Two rails and a rung every LADDER_RUNG.
 func _ladder_node(spot: Vector2, out: Vector2) -> MeshInstance3D:
@@ -1920,9 +1902,11 @@ func _ladder_node(spot: Vector2, out: Vector2) -> MeshInstance3D:
 	rung.size = Vector3(LADDER_WIDTH, LADDER_BAR * 0.7, LADDER_BAR * 0.7)
 	for i in range(1, floori(length / LADDER_RUNG)):
 		st.append_from(rung, 0, Transform3D(Basis(), Vector3(0.0, i * LADDER_RUNG, 0.0)))
+	var up := (top - foot).normalized()
+	var along := Vector3(absf(out.y), 0.0, absf(out.x)) # the rungs run along the wall
 	var mi := _mesh_node(st.commit(), _matte(LADDER_COLOUR))
 	mi.name = "ladder"
-	mi.transform = _ladder_place(spot, out, 0.0)
+	mi.transform = Transform3D(Basis(along, up, along.cross(up)), foot)
 	return mi
 
 

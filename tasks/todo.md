@@ -10,6 +10,8 @@ Commands, files and rules: `CLAUDE.md`. Where each document is: `docs/README.md`
 - **Next, in this order:** (1) sieges on `notes-siege` (worktree `siege`; 12c, F, 27, O; an agent works on it); (2) 66, idle men in a fight; (3) 29, prices; (4) 69, new units, chosen by him; (5) 72, the conquistadors
   "The Sun-Forged Crown": a short design first, which he approves; then 73 with 68 and 70, 74, 75, 71. 76 needs a layout picture for him first. 78 (remaking the music) only when he says so.
 - **Rules of the round:** only Claude agents; new notes from the chat are written down, not built; every push to GitHub needs his yes; one full self-check on the merged branch.
+- **The ladder, gate and engine rules of F and 27 are NOT on `main`** (commit `52e7ff3` taken out on 2026-12-25: with four ladders 599 men lost to 41, `test_ladders_cost_no_siege`). They live on `notes-siege`. A plain merge
+  of `main` into that branch would take them out there too: after it, first revert the commit "revert: the unfinished ladder and gate rules" on `notes-siege`, then go on.
 - **Siege balance, where it stands:** `GATE_HP_SCALE` 2.75, `LADDER_PUSH_WORK` 13 (committed). Since the computer attacks several sides (`fronts`), old measurements do not count. With 4 ladders there is a sharp edge: at 13
   no besieger stays on the wall in the first 2 minutes, at 15 and more they pour over. A number on such an edge is a poor rule: the agent looks for a softer one. Then the stored hashes in `tests/test_classes.gd` and
   `tests/test_morale.gd`, and the calculated sieges (O).
