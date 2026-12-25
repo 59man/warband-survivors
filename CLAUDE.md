@@ -129,6 +129,7 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   of his becomes a line there at once, in the commit that queues his note.
 - Any unit motion goes through the skill `unit-animation` (`.claude/skills/`) before it is called good or shown; each new correction of the owner about motion becomes a line in its
   `mistakes.md` at once (owner, 2026-12-25).
+- Music goes through the skill `game-music` (`.claude/skills/`): orders in whole sentences, several takes, scored by `tools/listen_music.py` before the owner hears them (owner note 78).
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see
   `docs/design.md` "Setting and tone"). Names, models and colours follow it. Mood only: invent our own factions,
   names, symbols and unit designs, never reuse theirs.
