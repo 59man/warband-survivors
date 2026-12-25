@@ -309,3 +309,5 @@ Added 2026-12-24 ("do every note, in order"):
   line: both rows (heights 1.18 and 1.40 m) start at the same depth, 0.16 m behind the middle, though the back is not equally deep at both heights. Likely cause, not yet looked at in a picture. Look at the other troops with rows of thorns too.
 - [ ] **80. The Musketeer has an arrow under his musket** (owner, 2026-12-26, seen in `musketeer.glb`). Looked up: it is his ramrod, built with `spare()` in `tools/blender/units.py`, which makes an arrow with a steel
   head and feathers. The game hides it except while he loads, but there it is an arrow too. Corrected on the branch `sun-forged-crown` while the Musketeer is built (note 72, step 3).
+- [ ] **81. A belt across the Musketeer's chest is there only in front, not on the back** (owner, 2026-12-26). Looked up: the bandolier with the powder charges in `musketeer` (`tools/blender/units.py`) was built on the chest
+  only; the sash goes all the way round. Corrected on the branch `sun-forged-crown` with note 80. The other troops' straps across the chest are looked at too.

@@ -41,6 +41,7 @@ render the view with `bpy.ops.render.opengl(write_still=True, view_context=True)
 - An axe looks like an axe: a real head round the haft, not a cleaver or a flat plate.
 - The hand goes into the quiver from above and draws the arrow along it; the bolt comes out of the case.
 - Capes and scarves start at the shoulders or neck and fall; no blocks, no plates.
+- A belt, strap, sash or bandolier goes all the way round the body: look at the back too, it meets itself at the shoulder and at the hip.
 - No loose piece hangs below a hand or belt that nobody can name.
 - Men who push or carry something touch it.
 - What a hand fetches or loads belongs to that weapon: a gun has a plain ramrod, never an arrow or bolt. Look at the .glb itself too: it shows the parts the game hides.
