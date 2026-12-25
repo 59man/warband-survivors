@@ -15,8 +15,8 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [x] 12b. Siege town: walls all round, 1 / 2 / 3 gates, dense streets, main square. Navigation, wall orders, ladders and engines on any side.
   Owner, 2026-12-24: check that pathing works with walls on all sides; the siege map must be more square and larger, so that all units fit and do not crowd into the town.
 - [x] 25. The square's ring and flag, on the field and on the minimap.
-- [ ] 12c. The computer attacks and defends several sides.
-- [ ] F. Three men on a ladder, faster climbing, defenders on the wall push ladders off by themselves.
+- [x] 12c. The computer attacks and defends several sides.
+- [x] F. Three men on a ladder, faster climbing, defenders on the wall push ladders off by themselves; a ladder breaks at its third fall (2026-12-25).
 - [ ] 27. Engines stronger, gates and walls weaker; `gate_time` target. Measured after 12b, 12c and F, because all four move the same balance.
 - [ ] O. A beaten army keeps 50 % after a calculated battle; calculated sieges fitted again.
 
