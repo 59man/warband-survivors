@@ -425,8 +425,10 @@ func _ladders_cost_no_siege(sd: int) -> void:
 
 
 ## Owner task F: `guards` recruits on the wall beside ladder 0, twelve spearmen sent up it; nobody dies of blows.
-func pushed(guards: int, seconds: float, stop_at_fall := false) -> Dictionary:
-	var s := siege({ spearman = 12 }, { recruit = maxi(guards, 1) }, 1)
+func pushed(guards: int, seconds: float, stop_at_fall := false, sd := 1) -> Dictionary:
+	# with no guards one archer keeps the battle going: a recruit walked up to the wall by himself and pushed
+	var s := siege({ spearman = 12 }, { recruit = guards } if guards > 0 else { archer = 1 }, 1)
+	s.rng.seed = sd
 	var top := s._top(0)
 	for u in s.units:
 		if u.structure:
@@ -437,13 +439,15 @@ func pushed(guards: int, seconds: float, stop_at_fall := false) -> Dictionary:
 			u.wall_post = true
 			u.slot = u.pos
 	s.climb(0, s.group_ids(0, "inf"), 0)
-	var out := { sim = s, falls = [], ups = [], most = 0, close = INF, hurt = 0 }
+	var out := { sim = s, falls = [], ups = [], most = 0, close = INF, start = -1.0 }
 	while s.time < seconds and not (stop_at_fall and not out.falls.is_empty()):
 		s.step()
 		var on: Array[SimUnit] = []
 		for u in s.units:
 			if s._wall[u.id] == 2:
 				on.append(u)
+		if out.start < 0.0 and not on.is_empty():
+			out.start = s.time # the first man steps on
 		out.most = maxi(out.most, on.size())
 		for i in on.size():
 			for j in range(i + 1, on.size()):
@@ -484,16 +488,37 @@ func test_infantry_on_the_wall_pushes_a_ladder_off() -> void:
 	T.near(s.time - fell, GameData.LADDER_RAISE_TIME, 2.0, "the men at its foot raise it")
 
 
-func test_a_foe_on_the_wall_keeps_them_from_pushing() -> void:
-	var r := pushed(GameData.LADDER_TIES, 0.1)
+## A ladder pushed over LADDER_FALLS times is broken for good, and nobody waits at it any more.
+func test_a_ladder_breaks_at_its_last_fall() -> void:
+	var r := pushed(4, 300.0, true)
 	var s: BattleSim = r.sim
-	var first_up := first(s, 0, "spearman")
-	s._put_on_wall(first_up, s._top(0))
-	first_up.max_hp = 1.0e9
-	first_up.hp = 1.0e9
-	var falls := 0
-	while s.time < 20.0:
+	var falls := 1
+	while s.time < 300.0 and s.ladder_down[0] != BattleSim.Ladder.GONE:
 		s.step()
-		s._teleport(first_up, s._top(0))
 		falls += s.events.filter(func(e: Dictionary) -> bool: return e.kind == "ladder_fall").size()
-	T.eq(falls, 0, "they have a foe to fight")
+	T.eq(s.ladder_down[0], BattleSim.Ladder.GONE, "it broke")
+	T.eq(falls, GameData.LADDER_FALLS, "at its last fall")
+	T.eq(s._ladder_load[0], 0, "nobody on it")
+	T.eq(s._ladder_want[0], 0, "nobody holds a place at it")
+	T.ok(s.units.all(func(u: SimUnit) -> bool: return u.column != 0), "nobody waits in its file")
+	T.ok(not s.climb(0, s.group_ids(0, "inf"), 0), "nobody can be sent up it")
+	for i in 60: # two seconds more: the freed men find something else to do without an error
+		s.step()
+	T.eq(s.ladder_down[0], BattleSim.Ladder.GONE, "and nobody raises it")
+
+
+## Pushing is a chance, not a count: some ladders go over before a man is up, some later, about LADDER_PUSH_WORK man-seconds
+## on average. So a little more or less work changes a siege a little, never from "nobody gets up" to "all do".
+func test_a_ladder_falls_sooner_or_later() -> void:
+	var early := 0
+	var sum := 0.0
+	var runs := 40
+	for sd in runs:
+		var r := pushed(4, 40.0, true, sd + 1)
+		var s: BattleSim = r.sim
+		var held: float = s.time - r.start
+		early += 1 if held < GameData.CLIMB_TIME else 0
+		sum += held
+	var mean := GameData.LADDER_PUSH_WORK / GameData.LADDER_PUSH_MEN
+	T.ok(early > runs / 4 and early < runs, "some fall before the first man is up: %d of %d" % [early, runs])
+	T.near(sum / runs, mean, mean * 0.5, "the average")

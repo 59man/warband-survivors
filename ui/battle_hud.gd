@@ -1452,14 +1452,14 @@ static func _siege_help2() -> String:
 		roundi(GameData.CLIMB_TIME),
 		GameData.LADDER_CLIMBERS,
 	]
-	t += "Pushing ladders off: infantry on the wall within %d m of a ladder's top throw it over: %d men in about %.1f s, each foe up there keeps %d of them busy. Those on it fall and lose %d %% of their health. %d men at its foot raise it again in %d s.\n" % [
+	t += "Pushing ladders off: infantry on the wall within %d m of a ladder's top throw it over: the more push (up to %d), the sooner, after %d s on average with that many, but now and then a few get up first. Those on it fall and lose %d %% of their health. %d men at its foot raise it again in %d s. At its %drd fall it breaks, and its men go to the gate.\n" % [
 		roundi(GameData.LADDER_PUSH_R),
 		GameData.LADDER_PUSH_MEN,
-		GameData.LADDER_PUSH_WORK / GameData.LADDER_PUSH_MEN,
-		GameData.LADDER_TIES,
+		roundi(GameData.LADDER_PUSH_WORK / GameData.LADDER_PUSH_MEN),
 		roundi(GameData.LADDER_FALL * 100.0),
 		GameData.LADDER_RAISERS,
 		roundi(GameData.LADDER_RAISE_TIME),
+		GameData.LADDER_FALLS,
 	]
 	t += "Climbers: on a Charge while the gate stands %d %% of the infantry (up to %d a ladder) wait in a file at the ladders and climb in turn.\n" % [
 		roundi(GameData.AI_LADDER_SHARE * 100.0),

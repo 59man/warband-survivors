@@ -2614,14 +2614,17 @@ const LADDER_FOOT := 2.0
 const LADDER_R := 2.5
 const LADDER_CLIMBERS := 3
 ## Pushing ladders off (owner task F): while men climb ladder k, the defender's melee men on the wall-top within LADDER_PUSH_R of its top
-## push (each besieger up there keeps LADDER_TIES of them busy), LADDER_PUSH_MEN of them at most at once; LADDER_PUSH_WORK man-seconds
-## throw it over. Everyone on it falls to its foot and loses LADDER_FALL of his hit points (never the last one). It lies there until
+## push, LADDER_PUSH_MEN of them at most at once. It goes over by chance, after LADDER_PUSH_WORK man-seconds on average (four men: about
+## 2 s). A chance, not a sum: with a sum nobody ever got up while the push was quicker than CLIMB_TIME, and everybody just past that.
+## Everyone on it falls to its foot and loses LADDER_FALL of his hit points (never the last one). It lies there until
 ## LADDER_RAISERS or more climbers within LADDER_RAISE_R of its foot have stood there for LADDER_RAISE_TIME seconds: then it is up again.
 const LADDER_PUSH_R := 5.0
 const LADDER_PUSH_MEN := 4
-const LADDER_TIES := 2
-const LADDER_PUSH_WORK := 13.0
+const LADDER_PUSH_WORK := 9.0
 const LADDER_FALL := 0.3
+## The fall that breaks a ladder: it is gone for the battle and its file goes to the gate. So a storm that fails has a price with an end;
+## without it the computer sent man after man up to the same four guards until the time was out.
+const LADDER_FALLS := 3
 const LADDER_RAISERS := 2
 const LADDER_RAISE_R := 6.0
 const LADDER_RAISE_TIME := 8.0

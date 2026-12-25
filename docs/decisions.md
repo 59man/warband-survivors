@@ -1508,3 +1508,9 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **Counted on 120 maps** (`tests/map_check.gd`, 40 seeds a size): maps with double roads 79 before, 0 after; road cells no link uses 1886 before, 0 after.
 - **Armies walk better too**, all factions alike: of 1776 town pairs the way was dearer than the cheapest in 1306, by 8 to 11 % on average and 62 % at most; now in none. A search takes 0.08 to 0.16 ms instead of 0.04 to 0.11.
 - Some neutral towns change their size on the same seed: it follows the length of the way to the nearest home. The balance of a campaign was not measured again.
+
+## Ladders: pushed off by chance, broken at the third fall (owner task 46 F, 2026-12-25)
+
+- **Three men on a ladder, and the men on the wall push it off by themselves.** A push succeeds by chance, `LADDER_PUSH_WORK` 9 man-seconds on average with at most four pushing. A fixed count had an edge: below the climbing time nobody ever got up, just above it everybody did.
+- **A ladder breaks at its third fall** (`LADDER_FALLS`) and its file goes to the gate. Before, the computer sent men up to the same guards until the 900 s were out.
+- **Measured** (`test_ladders_cost_no_siege`, a storm on a town with four ladders, losses in men's worth, seeds 1 and 2): 506 and 527 and the siege lost before; 186 and 192 and won now. Without ladders 170 and 172.

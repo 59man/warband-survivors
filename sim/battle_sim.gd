@@ -117,7 +117,7 @@ var section_rects: Array[Rect2] = []
 var breaches: Array[Rect2] = []
 ## Per ladder of ladder_spots, 1 once a breach took it down (_breach): nobody climbs it, the view hides it.
 var ladder_down := PackedByteArray()
-enum Ladder { UP, GONE, LYING } # what ladder_down holds: against the wall, gone with a broken section, pushed over (_ladder_phase)
+enum Ladder { UP, GONE, LYING } # what ladder_down holds: against the wall, gone (its section broke or it fell LADDER_FALLS times), pushed over (_ladder_phase)
 ## The besieger's ladders (BattleSetup.ladders), on the wall's outer face: at the setup's ladder places nearest his climbers (_place_ladders). See
 ## GameData.CLIMB_TIME for the rules.
 var ladder_spots := PackedVector2Array()
@@ -215,7 +215,8 @@ var _ladder_count := 0
 var _redeployed := false # a person's besieger moved troops before the first step: the computer's garrison takes its posts anew
 var _ladder_load := PackedInt32Array() # per ladder, units on it now
 var _ladder_next := PackedFloat64Array() # per ladder, when the next man may step on it
-var _ladder_work := PackedFloat32Array() # per ladder, man-seconds pushed at it, or while it lies the seconds men have lifted it
+var _ladder_work := PackedFloat32Array() # per ladder, while it lies: the seconds men have lifted it
+var _ladder_falls := PackedInt32Array() # per ladder, how often it was pushed over
 var _ladder_want := PackedInt32Array() # per ladder, charging units on their way to its foot (SimUnit.ladder)
 var _ladder_of := { } # climbing unit id to its ladder
 var _open_hold := PackedFloat32Array() # per gate, seconds the attacker's climbers have stood unopposed at its inner point (_gate_phase)
@@ -333,6 +334,7 @@ func _init(setup: BattleSetup) -> void:
 	_ladder_next.resize(_ladder_count)
 	_ladder_work.resize(_ladder_count)
 	_ladder_want.resize(_ladder_count)
+	_ladder_falls.resize(_ladder_count)
 	if kind == "siege" and defender >= 0:
 		if setup.fronts:
 			for i in sides.size():
@@ -2841,7 +2843,13 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	want += free.size()
 	for k in n:
 		want += by[k].size()
-	want = SideAI.column_men(n, want)
+	var live := 0 # ladders not broken: only they get a file
+	for k in n:
+		live += 1 if ladder_down[k] != Ladder.GONE else 0
+	if live == 0:
+		return ids
+	want = SideAI.column_men(live, want)
+	var nth := 0 # of the live ones
 	var ways := PackedByteArray([0, 0, 0, 0]) # per side of the town, 1 with a ladder up or a gate: its men go in there
 	for g in gates:
 		ways[CityLayouts.side_at(inner, g.pos)] = 1
@@ -2850,7 +2858,10 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 			ways[CityLayouts.side_at(inner, ladder_spots[k])] = 1
 	for k in n:
 		var at := CityLayouts.side_at(inner, ladder_spots[k])
-		var cap := want / n + (1 if k < want % n else 0)
+		if ladder_down[k] == Ladder.GONE:
+			continue # its file was let go when it broke (_ladder_phase)
+		var cap := want / live + (1 if nth < want % live else 0)
+		nth += 1
 		var foot := _foot(k)
 		var col: Array[int] = by[k]
 		if col.size() > cap: # only men of `ids` leave a column; the others of an earlier Charge stay
@@ -2914,15 +2925,10 @@ func _ladder_phase(k: int) -> void:
 	for o in _ids_near(ladder_spots[k], GameData.LADDER_PUSH_R):
 		if _wall[o] != 1:
 			continue
-		if _side[o] != defender:
-			pushers -= GameData.LADDER_TIES # a foe is up already: they fight him
-			continue
 		var u := units[o]
-		pushers += 1 if not u.ranged and not u.routed and u.stair <= 0.0 else 0
-	_ladder_work[k] += clampi(pushers, 0, GameData.LADDER_PUSH_MEN) * STEP
-	if _ladder_work[k] < GameData.LADDER_PUSH_WORK:
+		pushers += 1 if _side[o] == defender and not u.ranged and not u.routed and u.stair <= 0.0 else 0
+	if pushers == 0 or rng.randf() >= mini(pushers, GameData.LADDER_PUSH_MEN) * STEP / GameData.LADDER_PUSH_WORK:
 		return
-	_ladder_work[k] = 0.0
 	ladder_down[k] = Ladder.LYING
 	for id: int in _ladder_of.keys():
 		if _ladder_of[id] == k:
@@ -2931,6 +2937,13 @@ func _ladder_phase(k: int) -> void:
 			units[id].pos = _foot(k)
 			_fall(units[id], GameData.LADDER_FALL)
 	_ladder_load[k] = 0
+	_ladder_falls[k] += 1
+	if _ladder_falls[k] >= GameData.LADDER_FALLS: # broken: its file is free again and goes where the others go
+		ladder_down[k] = Ladder.GONE
+		for u in units:
+			if u.column == k:
+				_leave_ladder_place(u)
+				u.column = -1
 	_orders_dirty = true
 	events.append({ kind = "ladder_fall", ladder = k })
 
@@ -2939,8 +2952,6 @@ func _ladder_phase(k: int) -> void:
 func _start_climb(u: SimUnit, k: int) -> void:
 	_leave_ladder_place(u)
 	_ladder_of[u.id] = k
-	if _ladder_load[k] == 0:
-		_ladder_work[k] = 0.0
 	_ladder_load[k] += 1
 	_ladder_next[k] = time + GameData.CLIMB_TIME / GameData.LADDER_CLIMBERS # the next man waits for a free rung
 	_wall[u.id] = 2
