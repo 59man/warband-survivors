@@ -307,3 +307,5 @@ Added 2026-12-24 ("do every note, in order"):
   gave 0.00 in the test.
 - [ ] **79. The Rock Thrower's lower row of spikes on the back sits wrong** (owner, 2026-12-26: "incorrectly placed, the second row, the lower ones"). Looked up: `rock_thrower` in `tools/blender/units.py`, the `thorns`
   line: both rows (heights 1.18 and 1.40 m) start at the same depth, 0.16 m behind the middle, though the back is not equally deep at both heights. Likely cause, not yet looked at in a picture. Look at the other troops with rows of thorns too.
+- [ ] **80. The Musketeer has an arrow under his musket** (owner, 2026-12-26, seen in `musketeer.glb`). Looked up: it is his ramrod, built with `spare()` in `tools/blender/units.py`, which makes an arrow with a steel
+  head and feathers. The game hides it except while he loads, but there it is an arrow too. Corrected on the branch `sun-forged-crown` while the Musketeer is built (note 72, step 3).

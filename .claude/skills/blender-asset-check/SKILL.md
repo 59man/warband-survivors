@@ -43,6 +43,7 @@ render the view with `bpy.ops.render.opengl(write_still=True, view_context=True)
 - Capes and scarves start at the shoulders or neck and fall; no blocks, no plates.
 - No loose piece hangs below a hand or belt that nobody can name.
 - Men who push or carry something touch it.
+- What a hand fetches or loads belongs to that weapon: a gun has a plain ramrod, never an arrow or bolt. Look at the .glb itself too: it shows the parts the game hides.
 - Two hands in every weapon state (the shooters' files hold two sets of arms; the game shows one).
 
 **Buildings and places**
