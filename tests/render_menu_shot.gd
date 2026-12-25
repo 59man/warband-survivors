@@ -72,7 +72,7 @@ func _ending(opt: Dictionary) -> void:
 	CampaignScene.current = c
 	var s: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
 	root.add_child(s)
-	await _wait(float(opt.get("t", "6.0")))
+	await create_timer(float(opt.get("t", "6.0"))).timeout # game seconds: its tween counts those, and slow frames stretch them
 	print("ENDING ", s.ending.texts().replace("\n", " | "), " moving=", s.ending.moving())
 
 
