@@ -1519,3 +1519,12 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - A charge counts as landed at `CHARGE_BLOWS` 5 charge blows of one regiment within `CHARGE_SPAN` 1 s: then a golden mark stands over its banner for 2 s and one crash is heard (`charge_hit`). Counted in the
   `roster` battle (1,000 men): 21 marks in 60 s out of 359 charge blows, so single men who run at a new foe do not set it off.
 - Recorded battles: with the factor at 1.0 `last_stand` gave its old number again. The siege, defence and mirror numbers were already out of date since 2026-12-24 (ladder and gate rules, bow or blade).
+
+## Every man's place while the right button is held (owner note 67, 2026-12-25)
+
+- **A mark for every man**, a small light arrowhead with a dark rim pointing the way he will look, and a yellow arrowhead at the front of each regiment. The yellow drag line stays; the old front-row dots are gone.
+- **Shown** for a right drag, in battle and deploying, and while the button is held still on a plain click that moves (none on a foe, on a ladder or aiming engines, and none with Ctrl, Shift or Alt: those give a face order or a route). Also on the wall-top.
+- **After the order** they stay 2.5 s and fade in 1 s; a new order or another selection clears them at once. Not tied to the men arriving: a long march would keep them up for a minute.
+- **A man whose place is in water or a house gets no mark** (in battle); deploying, he is shown where the order will really put him.
+- **Cost** (headless, one update when the pointer has moved 0.25 m): 615 men about 8 ms in battle, 17 to 37 ms deploying (the order's own search for free spots); 1320 men 16 ms and up to 160 ms.
+
