@@ -22,7 +22,7 @@ const BASES := {
 	"horn": ["blast", "mother"],
 	"giant": ["horned", "seer"],
 	"cowl": ["torch", "scourge", "shield", "pyre", "sling", "cross", "marshal", "mother", "chain"], # the Cult, foot and shooters
-	"staff": ["lamp", "candle", "grave", "rot", "veil", "brazier", "ember", "fiend", "binder", "prophet"], # every mage
+	"staff": ["lamp", "candle", "grave", "rot", "veil", "brazier", "ember", "fiend", "binder", "prophet", "wrench", "linstock"], # every mage
 	"imp": ["ash", "bound"], # summoned
 	"engine": ["ram", "catapult", "martyr", "bone", "rock", "ribauldequin"],
 }
@@ -586,6 +586,14 @@ static func _staff(g: G, d: String) -> void:
 			g.poly([Vector2(0.32, 0.24), Vector2(0.68, 0.24), Vector2(0.68, 0.56), Vector2(0.32, 0.56)], GOLD)
 			g.ln([Vector2(0.5, 0.24), Vector2(0.5, 0.56)], Ink.INK, 1.4)
 			g.poly([Vector2(0.26, 0.56), Vector2(0.74, 0.56), Vector2(0.7, 0.64), Vector2(0.3, 0.64)], IRON)
+		"wrench": # an open jaw on an iron bar
+			g.ln([Vector2(0.5, 0.96), Vector2(0.5, 0.4)], IRON, W + 5.0)
+			g.poly([Vector2(0.3, 0.06), Vector2(0.42, 0.04), Vector2(0.42, 0.24), Vector2(0.58, 0.24), Vector2(0.58, 0.04), Vector2(0.7, 0.06), Vector2(0.74, 0.3), Vector2(0.6, 0.46), Vector2(0.4, 0.46), Vector2(0.26, 0.3)], IRON)
+		"linstock": # a fork with a burning match
+			g.ln([Vector2(0.24, 0.16), Vector2(0.36, 0.4), Vector2(0.64, 0.4), Vector2(0.76, 0.16)], IRON, W + 1.2)
+			g.poly([Vector2(0.42, 0.42), Vector2(0.5, 0.1), Vector2(0.58, 0.42)], IRON)
+			g.dot(0.24, 0.12, 0.1, FLAME)
+			g.dot(0.24, 0.13, 0.05, GOLD)
 		"candle": # a candle in a cup
 			g.poly([Vector2(0.4, 0.3), Vector2(0.6, 0.3), Vector2(0.6, 0.5), Vector2(0.4, 0.5)], BONE)
 			g.flame(0.5, 0.3, 0.28, GOLD, Color("#f0dc9a"))

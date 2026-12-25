@@ -96,8 +96,7 @@ func test_mend_heals_the_captain_but_never_an_engine() -> void:
 	var s := _sim()
 	var m := _at(s, "lamp_sister", 0, 50)
 	var cap := _at(s, "hero", 0, 55, 50.0, 0.9)
-	var eng := _at(s, "spearman", 0, 56, 50.0, 0.1)
-	eng.engine = true
+	var eng := _at(s, "ram", 0, 56, 50.0, 0.1)
 	var before := eng.hp
 	T.ok(_cast(s, m), "cast")
 	T.ok(cap.hp > cap.max_hp * 0.9, "the Captain is mended")

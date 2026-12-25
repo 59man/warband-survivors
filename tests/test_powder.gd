@@ -156,3 +156,55 @@ func test_a_pistol_loses_force_with_distance() -> void:
 					hurt = maxf(hurt, 1e6 - u.hp)
 		lost.append(hurt)
 	T.ok(lost[1] > 0.0 and lost[1] < lost[0] * 0.8, "close %.1f, far %.1f" % lost)
+
+
+func test_an_engineer_mends_the_machine_or_throws() -> void:
+	var s := duel("engineer", 18.0)
+	var got := { }
+	while s.time < 12.0:
+		s.step()
+		for e in s.events:
+			if e.kind == "spell":
+				got[e.spell] = true
+	T.eq(got.keys(), ["hand_grenade"], "nothing to mend: he throws")
+	var st := BattleSetup.new()
+	st.arena = Rect2(0, 0, 300, 200)
+	st.sides = [
+		{ faction = "humans", controller = "human", hero = "", units = { engineer = 1, ribauldequin = 1, musketeer = 1 }, at = Vector2(100, 100) },
+		{ faction = "dead", controller = "human", hero = "", units = { ossuary_guard = 1 }, at = Vector2(260, 100) },
+	]
+	s = BattleSim.new(st)
+	var by := { }
+	for u in s.units:
+		by[u.key] = u
+		u.speed = 0.0
+	by.ribauldequin.pos = by.engineer.pos + Vector2(8, 0)
+	by.ribauldequin.hp *= 0.5
+	by.musketeer.hp *= 0.5
+	var cart_hp: float = by.ribauldequin.hp
+	var man_hp: float = by.musketeer.hp
+	while s.time < 12.0:
+		s.step()
+	T.ok(by.ribauldequin.hp > cart_hp, "the cart is mended")
+	T.near(by.musketeer.hp, man_hp, 0.001, "no man is")
+
+
+func test_the_powder_master_hastens_guns_only() -> void:
+	var st := BattleSetup.new()
+	st.arena = Rect2(0, 0, 300, 200)
+	st.sides = [
+		{ faction = "humans", controller = "human", hero = "", units = { powder_master = 1, ribauldequin = 1, musketeer = 1, swordbearer = 1 }, at = Vector2(100, 100) },
+		{ faction = "dead", controller = "human", hero = "", units = { ossuary_guard = 1 }, at = Vector2(200, 100) },
+	]
+	var s := BattleSim.new(st)
+	for u in s.units:
+		u.speed = 0.0
+		if u.side == 0:
+			u.pos = Vector2(100, 96 + u.id * 3)
+	while s.time < 12.0:
+		s.step()
+		if s.events.any(func(e: Dictionary) -> bool: return e.kind == "spell"):
+			break
+	for u in s.units:
+		if u.side == 0:
+			T.eq(u.fx.has("quick_match"), u.powder, "%s" % u.key)

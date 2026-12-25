@@ -452,7 +452,7 @@ func test_trait_rows_where_the_block_has_the_trait() -> void:
 		T.eq(_labels(rows).has("Cleave"), d.get("cleave", 1) > 1, "%s: Cleave row iff cleave" % k)
 		T.eq(_labels(rows).has("Called"), d.get("summoned", false), "%s: Called row iff summoned" % k)
 		T.eq(_labels(rows).has("Martyr"), d.get("martyr", false), "%s: Martyr row iff martyr" % k)
-		T.eq(_labels(rows).has("Spell"), d.has("spell"), "%s: Spell row iff spell" % k)
+		T.eq(_labels(rows).has("Spell") or _labels(rows).has("Craft"), d.has("spell"), "%s: Spell (or Craft) row iff spell" % k)
 		T.eq(_labels(rows).has("Engine"), d.get("engine", false), "%s: Engine row iff engine" % k)
 		T.eq(_labels(rows).has("Gate dmg"), d.get("gate_mult", 1.0) != 1.0, "%s: Gate dmg row iff gate_mult" % k)
 		T.eq(_labels(rows).has("Ladders"), d.get("ladder_work", 1.0) != 1.0, "%s: Ladders row iff ladder_work" % k)
@@ -477,7 +477,7 @@ func test_spell_row_and_text_come_from_the_spell() -> void:
 		if not d.has("spell"):
 			continue
 		var sp: Dictionary = GameData.SPELLS[d.spell]
-		T.eq(_row(UnitStats.rows(k, 0, sim), "Spell"), sp.name, "%s: the spell's name" % k)
+		T.eq(_row(UnitStats.rows(k, 0, sim), "Craft" if sp.get("craft", false) else "Spell"), sp.name, "%s: the spell's name" % k)
 		T.ok(UnitStats.spell_text(k).contains(sp.desc), "%s: the spell's words" % k)
 		T.ok(not _labels(UnitStats.rows(k, 0, sim)).any(func(l: String) -> bool: return l.begins_with("Dmg vs") or l == "Pierce"), "%s: a spell passes armour and the class counters" % k)
 	T.eq(UnitStats.spell_text("spearman"), "", "no spell, no text")

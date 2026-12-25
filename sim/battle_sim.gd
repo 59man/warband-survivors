@@ -38,6 +38,7 @@ const PUSH := 3.0 # metres per second per overlapping same-side neighbour
 const STOP_AT := 0.9 # a unit stops at reach x this from its target
 const FACE_KEEP := 0.3 # a charging band keeps squaring to the face of its target it squares to while that is this close to the best (_square_to)
 const FOE_MARGIN := 0.3 # metres beyond touching at which a man in ranks no longer walks into a foe (_crowd_push, _update)
+var _casting := "" # the spell _cast works on: a mage may have two (SPELLS `otherwise`)
 const SALVO_SHIFT := 1.7 # seconds between the first ranks of two regiments that fire by ranks
 const VOLLEY_AIM := 0.05 # radians: a machine that turns slowly (SimUnit.turn) shoots once it faces its target this closely
 const ENGINE_GAP := 3.0 # metres between shooting engines standing side by side (a mangonel's model is 2.3 m wide)
@@ -1337,8 +1338,8 @@ func ability_wait(side: int, k: int) -> float:
 
 ## Puts effect `key` (GameData.EFFECTS) on `u`: a new kind is added, one it already carries gets its time refreshed (no
 ## stacking); different kinds multiply (SimUnit.refresh_fx). `_fx_units` keeps the carriers in id order.
-func apply_effect(u: SimUnit, key: String) -> void:
-	if u.dead or u.machine or u.structure: # machines and gates are never buffed (the war cry, a mage's spell, a rot)
+func apply_effect(u: SimUnit, key: String, machines := false) -> void:
+	if u.dead or (u.machine and not machines) or u.structure: # machines and gates are never buffed (the war cry, a mage's spell, a rot) but by the Powder Master
 		return
 	if u.fx.is_empty():
 		_fx_units.append(u)
@@ -4295,8 +4296,9 @@ func _follow_fight(u: SimUnit) -> void:
 ## as foes, it looks again after GameData.SPELL_WAIT. Targets are chosen and hit in id order. Each cast adds `spell`
 ## events {kind, spell, at, radius, side, caster, target, amount (damage done to foes or health given), harm (a blast's damage to own troops)}: one per mended troop,
 ## else one. False when it did not cast.
-func _cast(u: SimUnit) -> bool:
-	var sp: Dictionary = GameData.SPELLS[u.spell]
+func _cast(u: SimUnit, spell := u.spell) -> bool:
+	var sp: Dictionary = GameData.SPELLS[spell]
+	_casting = spell
 	var rch := _reach[u.id]
 	var done := false
 	match sp.kind:
@@ -4310,6 +4312,8 @@ func _cast(u: SimUnit) -> bool:
 			done = _cast_curse(u, sp, rch)
 		"summon":
 			done = _cast_summon(u, sp)
+	if not done and sp.has("otherwise"): # the Engineer: nothing to mend
+		return _cast(u, sp.otherwise)
 	u.cooldown = u.attack_time * u.fx_attack if done else GameData.SPELL_WAIT
 	return done
 
@@ -4335,7 +4339,7 @@ func _cast_heal(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 	var martyrs: Array[SimUnit] = []
 	for i in _spell_ids(u.pos, rch, u.side, 1):
 		var t := units[i]
-		if not t.machine and t.hp < t.max_hp * sp.below:
+		if t.machine == sp.get("machines", false) and t.hp < t.max_hp * sp.below:
 			hurt.append(t)
 		if share > 0.0 and t.martyr:
 			martyrs.append(t)
@@ -4386,15 +4390,17 @@ func _cast_buff(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 		return false
 	var best: SimUnit = null
 	var bd := INF
+	var guns: bool = sp.get("guns", false) # the Powder Master works for guns only
 	for i in _spell_ids(u.pos, rch, u.side, 1):
 		var d := _pos[i].distance_squared_to(f.pos)
-		if d < bd:
+		if d < bd and (not guns or units[i].powder):
 			bd = d
 			best = units[i]
 	if best == null:
 		return false
 	for i in _spell_ids(best.pos, sp.radius, u.side, 1):
-		apply_effect(units[i], sp.effect)
+		if not guns or units[i].powder:
+			apply_effect(units[i], sp.effect, guns)
 	_spell_event(u, best, sp.radius, 0.0)
 	return true
 
@@ -4764,7 +4770,7 @@ func _spell_event(u: SimUnit, t: SimUnit, radius: float, amount: float, harm := 
 	events.append(
 		{
 			kind = "spell",
-			spell = u.spell,
+			spell = _casting,
 			at = t.pos if at == Vector2.INF else at,
 			radius = radius,
 			side = u.side,

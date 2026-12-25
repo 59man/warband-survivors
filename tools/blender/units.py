@@ -3641,6 +3641,77 @@ def cuirassier(m):
         sword(m, hand, V((-.03, -.50, .75)), blade=1.0)
 
 
+@unit("engineer", "Engineer", "player")
+def engineer(m):
+    m.scale = FOOT
+    # the man who keeps the machines alive: rolled sleeves, leather apron, goggles up on a flat cap, a long wrench in the fist, a tool bag
+    legs(m, trousers=("cloth_dark", "cloth"), boots=("leather", "leather"), stance=.15, fy=(-.09, .09))
+    torso(m, ["cloth", "cloth", "cloth"], bulk=1.02)
+    skirt(m, "leather", 1.05, .52, .165, .13, n=8, flare=1.22)
+    m.box((0, -.150, 1.24), (.27, .035, .38), "leather")  # bib of the apron ...
+    for sx in (L, R):                                      # ... its straps go over the shoulders and meet at the back
+        path = [(sx * .11, -.155, 1.42), (sx * .13, 0, 1.485), (sx * .10, .135, 1.36), (0, .145, 1.06)]
+        for a, b in zip(path, path[1:]):
+            m.limb(a, b, .020, .020, "leather", n=4, wide=(1.3, .7))
+    belt(m, "team", w=.36, d=.27)
+    m.limb((0, 0, 1.44), (0, 0, 1.53), .145, .10, "team", n=8)  # neckerchief in the band's colour
+    m.box((.25, .02, .90), (.12, .24, .18), "leather")          # tool bag, a hammer and tongs look out
+    m.limb((.25, -.04, .92), (.25, -.04, 1.10), .012, .012, "wood", n=5)
+    m.box((.25, -.04, 1.11), (.05, .12, .045), "steel")
+    m.limb((.25, .07, .92), (.25, .07, 1.08), .013, .010, "steel", n=5)
+    head(m, 1.62)
+    m.lathe([(.145, .0), (.15, .04), (.10, .085), (0, .095)], 9, "cloth_dark", X((0, -.01, 1.70)))  # flat cap
+    m.box((0, -.17, 1.715), (.18, .10, .018), "cloth_dark", rot=(.15, 0, 0))                         # its peak
+    for sx in (L, R):
+        m.limb((sx * .05, -.135, 1.765), (sx * .05, -.175, 1.77), .036, .036, "brass", n=8)            # goggles
+    hand = arm(m, R, (-.29, -.30, 1.06), "cloth", "skin", "leather", r=.052)
+    wrench(m, hand, V((0, -.55, .83)))
+    arm(m, L, (.26, -.28, 1.04), "cloth", "skin", "leather", r=.052)
+
+
+@held
+def wrench(m, grip, d, length=.62):
+    """A long iron wrench: the bar through the fist, an open jaw at its head."""
+    g, d = V(grip), V(d).normalized()
+    side = d.cross(V((1, 0, 0))).normalized()
+    m.limb(g - d * .10, g + d * length, .018, .020, "steel", n=6)
+    m.limb(g + d * (length - .02), g + d * (length + .07), .050, .055, "steel", n=6, wide=(.45, 1))
+    for s in (-1, 1):
+        m.limb(g + d * (length + .05) + side * s * .038, g + d * (length + .16) + side * s * .045, .022, .016, "steel", n=4)
+
+
+@unit("powder_master", "Powder Master", "player")
+def powder_master(m):
+    m.scale = FOOT * 1.03
+    # master of the guns: long coat, wide hat, a linstock taller than himself with a burning match, a powder keg on his back
+    legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "leather"), stance=.14, fy=(-.08, .08))
+    torso(m, ["cloth_dark", "cloth_dark", "cloth_dark"], bulk=1.12)
+    skirt(m, "cloth_dark", 1.03, .40, .185, .14, n=8, flare=1.35)
+    m.box((0, -.155, 1.24), (.09, .03, .42), "team")  # the coat's facing in the band's colour
+    belt(m, "leather", w=.39, d=.28)
+    m.limb((0, 0, 1.45), (0, 0, 1.54), .15, .105, "cloth", n=8)
+    for sx in (L, R):  # the keg hangs on two straps over the shoulders
+        path = [(sx * .13, -.115, 1.14), (sx * .14, -.150, 1.36), (sx * .14, 0, 1.495), (sx * .11, .19, 1.38)]
+        for a, b in zip(path, path[1:]):
+            m.limb(a, b, .022, .022, "leather", n=4, wide=(1.3, .7))
+    m.limb((-.19, .27, 1.27), (.19, .27, 1.27), .135, .135, "wood", n=10)
+    for x in (-.15, 0, .15):
+        m.limb((x - .012, .27, 1.27), (x + .012, .27, 1.27), .142, .142, "steel", n=10)
+    head(m, 1.62)
+    felt_hat(m, 1.70, 1.06)
+    hand = arm(m, R, (-.30, -.34, 1.14), "cloth_dark", "cloth_dark", "leather", r=.054)
+    with m.carry(hand):  # linstock: a staff with a two-armed fork, the match wound round it and burning at one end
+        foot, top = hand - V((0, 0, 1.12)), hand + V((0, 0, .92))
+        m.limb(foot, top, .020, .018, "wood", n=6)
+        m.limb(top - V((0, 0, .02)), top + V((0, 0, .20)), .026, 0, "steel", n=5)
+        for sx in (L, R):
+            m.limb(top + V((0, 0, .02)), top + V((sx * .11, 0, .11)), .014, .010, "steel", n=5)
+        m.limb(top + V((-.11, 0, .11)), top + V((-.13, 0, .17)), .010, .010, "bone", n=5)
+        m.blob(top + V((-.13, 0, .19)), .022, "lamp", n=5)
+        m.limb(top - V((0, 0, .32)), top - V((0, 0, .12)), .027, .027, "bone", n=6)
+    arm(m, L, (.24, -.30, 1.08), "cloth_dark", "cloth_dark", "leather", r=.054)
+
+
 @unit("ribauldequin", "Ribauldequin", "player")
 def ribauldequin(m):
     # a steam cart: two long beams on four wheels carry all of it. At the front fourteen barrels in two rows lie in an iron

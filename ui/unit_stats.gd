@@ -168,7 +168,7 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 	if u.martyr:
 		out.append(["Martyr", "heals cost it health", "heart"])
 	if d.has("spell"):
-		out.append(["Spell", GameData.SPELLS[d.spell].name, d.get("icon", "flame")])
+		out.append(["Craft" if GameData.SPELLS[d.spell].get("craft", false) else "Spell", GameData.SPELLS[d.spell].name, d.get("icon", "flame")])
 	if d.get("engine", false):
 		out.append(["Engine", engine_words(d), "ram"])
 	if d.get("breaks_walls", false):
@@ -191,7 +191,10 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 ## "casts Ash storm by itself, every 7 s"; "" for a troop with no spell. Nobody aims a spell, so the words say it.
 static func spell_words(key: String) -> String:
 	var d: Dictionary = GameData.UNITS[key]
-	return _short("casts %s by itself, every %s s" % [GameData.SPELLS[d.spell].name, _n(d.attack_time)]) if d.has("spell") else ""
+	if not d.has("spell"):
+		return ""
+	var sp: Dictionary = GameData.SPELLS[d.spell]
+	return _short("%s %s by itself, every %s s" % ["does" if sp.get("craft", false) else "casts", sp.name, _n(d.attack_time)])
 
 
 ## What an effect (EFFECTS key) does, from its numbers: "+2 armour, x0.5 morale lost".

@@ -1256,6 +1256,51 @@ const UNITS := {
 		radius = 0.5,
 		morale = 62.0,
 	},
+	"engineer": { # The Sun-Forged Crown (note 72): no magic, a craft worked like a spell (SPELLS `craft`)
+		name = "Engineer",
+		faction = "crown",
+		cls = "mage",
+		icon = "staff_wrench",
+		sub = "support",
+		tier = 1,
+		spell = "repair",
+		hp = 50.0,
+		dmg = 30.0,
+		reach = 22.0,
+		min_reach = 4.0,
+		melee_dmg = 3.0,
+		attack_time = 6.0,
+		speed = 8.25,
+		armour = 1,
+		upkeep = 5.0,
+		radius = 0.45,
+		cost = 85,
+		recruit = { building = "sanctum", level = 1 },
+		batch = 2,
+		morale = 60.0,
+	},
+	"powder_master": { # The Sun-Forged Crown (note 72): no magic, a craft worked like a spell (SPELLS `craft`)
+		name = "Powder Master",
+		faction = "crown",
+		cls = "mage",
+		icon = "staff_linstock",
+		sub = "support",
+		tier = 1,
+		spell = "quick_match",
+		hp = 50.0,
+		dmg = 0.0,
+		reach = 30.0,
+		min_reach = 4.0,
+		melee_dmg = 3.0,
+		attack_time = 10.0,
+		speed = 8.0,
+		upkeep = 6.0,
+		radius = 0.45,
+		cost = 95,
+		recruit = { building = "sanctum", level = 2 },
+		batch = 2,
+		morale = 60.0,
+	},
 	"pistoleer": { # The Sun-Forged Crown (note 72)
 		name = "Pistoleer",
 		faction = "crown",
@@ -3110,6 +3155,7 @@ const EFFECTS := {
 	"grave_vigour": { time = 10.0, attack_speed = 1.25, dmg_taken = 0.85 }, # the Bone Reeve's
 	"tail_wind": { time = 8.0, speed = 1.35 }, # the Sky Reader's
 	"chained": { time = 10.0, morale_loss = 0.25 }, # the Chain Warden's
+	"quick_match": { time = 9.0, attack_speed = 1.3 }, # the Powder Master's
 }
 ## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
 const ABILITIES := {
@@ -3899,6 +3945,57 @@ const SPELL_WAIT := 0.5 # seconds a mage waits before it looks again when its sp
 ## Summon (Task 13d): unit (a `summoned` UNITS key), count called per cast within radius of the caster, max_alive of the caster's own at once, uses (0 = no limit), near (casts only with a foe this close).
 ## pick "shooter": a curse takes the nearest foe shooter or mage first. sacrifice: a heal takes this share of each heal from the nearest own `martyr` troop in reach. targets: how many own troops a heal mends; below: only troops under this health share; radius: metres of a buff or blast round its target; effect: an EFFECTS key it puts on; friendly: share of a blast's damage own troops take; morale: morale each foe hit loses; colour: the view's effect colour; fx: what the view draws (view/spell_fx.gd; look = motes (a heal's rising motes), pulse (a buff's ring pulse and motes), burst (an area spell: a missile {speed m/s, arc share, size m} from the caster, then fire and smoke over the radius), wisps (a curse), circle (a summon's ground circle and smoke)); ai_dps: what a cast gives on average per second (the computer's odds); desc: the help page's words.
 const SPELLS := {
+	"repair": {
+		name = "Repair",
+		kind = "heal",
+		craft = true, # no magic: the panel says so
+		machines = true, # machines only, which no other heal touches
+		otherwise = "hand_grenade", # what he does when there is nothing to mend
+		targets = 1,
+		below = 0.95,
+		radius = 0.0,
+		effect = "",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#ffb050"),
+		fx = { look = "motes" },
+		ai_dps = 4.0, # a guess
+		short = "mends machines, else throws grenades",
+		desc = "mends the most damaged own machine in reach by his power; with none to mend he throws a grenade that hurts everyone within 2.4 m for his power, and he waits while as many own troops stand there as foes.",
+	},
+	"hand_grenade": {
+		name = "Grenade",
+		kind = "area",
+		craft = true,
+		targets = 0,
+		below = 1.0,
+		radius = 2.4,
+		effect = "",
+		friendly = 1.0,
+		morale = 0.0,
+		colour = Color("#ffb45a"),
+		fx = { look = "burst", missile = { speed = 22.0, arc = 0.3, size = 0.2 } },
+		ai_dps = 4.0, # a guess
+		short = "bursts among the foes in front of him",
+		desc = "hurts everyone within 2.4 m of a point just beyond the nearest foe in reach for his power, own troops as hard.",
+	},
+	"quick_match": {
+		name = "Quick match",
+		kind = "buff",
+		craft = true,
+		guns = true, # troops with `powder` only
+		targets = 1,
+		below = 1.0,
+		radius = 11.0,
+		effect = "quick_match",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#ffd890"),
+		fx = { look = "pulse" },
+		ai_dps = 0.0,
+		short = "the guns near him load faster",
+		desc = "own guns within 11 m of the own gun nearest the foe load x1.3 as fast for 9 s, the machines among them too.",
+	},
 	"mend": {
 		name = "Mend",
 		kind = "heal",
