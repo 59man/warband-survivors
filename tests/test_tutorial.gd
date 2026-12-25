@@ -92,6 +92,49 @@ func _lesson(host: Node, at_step: int) -> Tutorial:
 		)
 	return t
 
+## The campaign lesson played up to the Assault button.
+func _march_to_fort(s: CampaignScene) -> Tutorial:
+	var c := s.current
+	var t := await _lesson(s, 0)
+	await _click(t.target().get_center()) # the army
+	t = await _lesson(s, 1)
+	await _click(t.target().get_center(), MOUSE_BUTTON_RIGHT)
+	s.map.skip_playback()
+	t = await _lesson(s, 2)
+	await _click(t.target().get_center(), MOUSE_BUTTON_RIGHT) # the village
+	s.map.skip_playback()
+	t = await _lesson(s, 3)
+	await _click(t.target().get_center(), MOUSE_BUTTON_LEFT, true)
+	t = await _lesson(s, 4)
+	await _click(t.target().get_center()) # Buildings
+	t = await _lesson(s, 5)
+	await _click(t.target().get_center()) # Build
+	await tree.create_timer(0.4).timeout # the dialog's double-click guard
+	t = await _lesson(s, 5)
+	await _click(t.target().get_center()) # yes
+	t = await _lesson(s, 6)
+	await _click(t.target().get_center()) # Garrison and recruits
+	t = await _lesson(s, 7)
+	await _click(t.target().get_center()) # a troop card
+	t = await _lesson(s, 8)
+	await _click(t.target().get_center()) # Close
+	t = await _lesson(s, 8)
+	await _click(t.target().get_center()) # Back to the map
+	t = await _lesson(s, 9)
+	await _click(t.target().get_center()) # End turn
+	await tree.create_timer(0.4).timeout
+	t = await _lesson(s, 9)
+	await _click(t.target().get_center()) # Yes
+	s.map.skip_playback()
+	t = await _lesson(s, 10)
+	if s.map.selected != c.state.armies[0].id:
+		await _click(t.target().get_center())
+		t = await _lesson(s, 10)
+	await _click(t.target().get_center(), MOUSE_BUTTON_RIGHT) # the walled town
+	s.map.skip_playback()
+	t = await _lesson(s, 11)
+	return t
+
 # ---------- the lessons ----------
 
 
@@ -140,6 +183,8 @@ func test_battle_lesson_from_start_to_end() -> void:
 	_key(Controls.key_of(&"blades"), true)
 	_key(Controls.key_of(&"blades"), false)
 	t = await _lesson(b, 12)
+	b.camera.focus = Tutorial._foe_at(b) # the person moves the view to the foe
+	t = await _lesson(b, 12)
 	await _click(t.target().get_center(), MOUSE_BUTTON_RIGHT) # the skeletons
 	t = await _lesson(b, 13)
 	await _click(t.target().get_center()) # the riders' card
@@ -167,47 +212,11 @@ func test_campaign_lesson_from_start_to_end() -> void:
 	vp.add_child(s)
 	await _frames(5)
 	var c := s.current
-	var t := await _lesson(s, 0)
-	await _click(t.target().get_center()) # the army
-	t = await _lesson(s, 1)
-	await _click(t.target().get_center(), MOUSE_BUTTON_RIGHT)
-	s.map.skip_playback()
-	t = await _lesson(s, 2)
-	await _click(t.target().get_center(), MOUSE_BUTTON_RIGHT) # the village
-	s.map.skip_playback()
-	t = await _lesson(s, 3)
-	await _click(t.target().get_center(), MOUSE_BUTTON_LEFT, true)
-	t = await _lesson(s, 4)
-	await _click(t.target().get_center()) # Buildings
-	t = await _lesson(s, 5)
-	await _click(t.target().get_center()) # Build
-	await tree.create_timer(0.4).timeout # the dialog's double-click guard
-	t = await _lesson(s, 5)
-	await _click(t.target().get_center()) # yes
-	t = await _lesson(s, 6)
-	await _click(t.target().get_center()) # Garrison and recruits
-	t = await _lesson(s, 7)
-	await _click(t.target().get_center()) # a troop card
-	t = await _lesson(s, 8)
-	await _click(t.target().get_center()) # Close
-	t = await _lesson(s, 8)
-	await _click(t.target().get_center()) # Back to the map
-	t = await _lesson(s, 9)
-	await _click(t.target().get_center()) # End turn
-	await tree.create_timer(0.4).timeout
-	t = await _lesson(s, 9)
-	await _click(t.target().get_center()) # Yes
-	s.map.skip_playback()
-	t = await _lesson(s, 10)
-	if s.map.selected != c.state.armies[0].id:
-		await _click(t.target().get_center())
-		t = await _lesson(s, 10)
-	await _click(t.target().get_center(), MOUSE_BUTTON_RIGHT) # the walled town
-	s.map.skip_playback()
-	t = await _lesson(s, 11)
+	var t := await _march_to_fort(s)
 	await _click(t.target().get_center()) # Assault
 	t = await _lesson(s, 12)
 	T.ok(s.flow_visible(), "the pre-battle panel")
+	T.ok(not t._box.get_global_rect().intersects(s.flow_panel_rect()), "the box leaves the panel's text free")
 	await _click(s.flow_x.get_global_rect().get_center())
 	await tree.create_timer(0.4).timeout
 	t = await _lesson(s, 12)
@@ -244,10 +253,86 @@ func test_a_siege_fought_by_hand_keeps_the_step() -> void:
 	vp.add_child(b)
 	await _frames(3)
 	var t: Tutorial = b.get_node("Tutorial")
-	T.ok(t.text().contains("ram"), "it says how the siege is won: " + t.text())
+	T.ok(t.text().contains("Start"), "first the start: " + t.text())
+	b._deploy_done()
+	await _frames(3)
+	T.ok(t.text().contains("Charge") and t.text().contains("ram"), "then how the siege is won: " + t.text())
+	b.run_order(&"charge")
+	await _frames(3)
+	T.ok(not t.text().contains("Charge"), "said once: " + t.text())
 	T.eq(Tutorial.step, 12, "the campaign's step waits")
+	T.ok(not t._again.visible, "nothing is lost yet")
 	b.leave()
 	T.eq(Tutorial.lesson, "campaign", "back to the campaign, the lesson goes on")
+
+
+func test_the_attack_step_leaves_the_camera_alone() -> void:
+	Tutorial.begin("battle")
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	await _frames(3)
+	var t: Tutorial = b.get_node("Tutorial")
+	var focus := b.camera.focus
+	var distance := b.camera.distance
+	Tutorial.step = 12
+	t = await _lesson(b, 12)
+	T.eq([b.camera.focus, b.camera.distance], [focus, distance], "the camera is the person's")
+	T.ok(t.text().contains("view"), "the foe is out of view and it says so: " + t.text())
+	var mark := t.target()
+	T.ok(
+		mark.position.y >= 120.0 and mark.position.y < 200.0,
+		"the mark is under the top bar, the foe is ahead %s" % mark,
+	)
+	b.camera.focus = Tutorial._foe_at(b)
+	await _frames(3)
+	T.ok(t.text().contains("Right click"), "in view: " + t.text())
+
+
+func test_a_lost_siege_leads_to_the_last_step() -> void:
+	Tutorial.begin("campaign")
+	var s: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
+	vp.add_child(s)
+	await _frames(5)
+	var c := s.current
+	var t := await _march_to_fort(s)
+	# one man against the fort: the assault must fail
+	var army: Dictionary = c.state.armies[0]
+	army.regiments = army.regiments.filter(func(r: Dictionary) -> bool: return r.key == "ram") + [army.regiments[0]]
+	army.regiments[1].men = 1
+	await _click(t.target().get_center()) # Assault
+	await _lesson(s, 12)
+	await _click(s.flow_x.get_global_rect().get_center()) # Auto-resolve
+	await tree.create_timer(0.4).timeout
+	t = await _lesson(s, 12)
+	await _click(t.target().get_center()) # yes
+	T.ok(Tutorial.failed, "the lesson knows the assault failed")
+	await tree.create_timer(1.1).timeout
+	await _click(s.flow_a.get_global_rect().get_center()) # Continue
+	await _frames(3)
+	T.ok(t._box.visible and t.text() == "The assault failed.", "the last words: " + t.text())
+	T.ok(t._again.visible and t.skip_button().text == "Main menu", "both ways out")
+	await _click(t._again.get_global_rect().get_center())
+	T.ok(Tutorial.lesson == "campaign" and Tutorial.step == 0 and not Tutorial.failed, "anew")
+	T.ok(CampaignScene.current != null and CampaignScene.current != c, "a new campaign")
+
+
+func test_a_lost_battle_offers_to_start_anew() -> void:
+	Tutorial.begin("battle")
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	await _frames(3)
+	var t: Tutorial = b.get_node("Tutorial")
+	for u in b.sim.units:
+		if u.side == b.human:
+			u.dead = true
+	T.ok(b._check_end(), "the battle is over")
+	await _frames(3)
+	T.ok(t._box.visible and t.text() == "The battle is lost.", "it says so: " + t.text())
+	T.ok(not b.hud._result.visible, "the box stands instead of the result panel")
+	await tree.create_timer(1.1).timeout # the battle's lock against stray presses
+	await _click(t._again.get_global_rect().get_center())
+	T.ok(Tutorial.lesson == "battle" and Tutorial.step == 0 and not Tutorial.failed, "anew")
+	T.ok(Battle.pending != null, "with a new battle waiting")
 
 
 func test_skip_ends_either_lesson_at_once() -> void:

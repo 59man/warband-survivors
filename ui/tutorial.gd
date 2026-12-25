@@ -1,7 +1,8 @@
 class_name Tutorial
 extends CanvasLayer
 ## The two playable lessons (owner note 21): a battle and a short campaign with the Lantern Holds. A lesson is a table of
-## steps (battle_steps, campaign_steps): {title, text, done, at, was}. A step names one action; `at` is the screen rect
+## steps (battle_steps, campaign_steps): {title, text, done, at, was, away (the text while the foe is out of view)}. A
+## step names one action; `at` is the screen rect
 ## to frame (Rect2() for none) and `done` is true once the game's own state shows the person did it; `was`, read when the
 ## step begins, is what `done` compares with. The last step has no `done`: its button goes back to the menu.
 ## `lesson` and `step` are static, so a lesson goes through scene changes (the campaign's siege battle). Each battle and
@@ -23,6 +24,7 @@ const FORT_AT := Vector2(400, 290)
 
 static var lesson := "" # "battle", "campaign", "" none
 static var step := 0
+static var failed := false # the lesson's fight was lost: the box offers to start it anew
 
 var host: Node # the Battle or CampaignScene below
 var _steps: Array[Dictionary]
@@ -32,6 +34,7 @@ var _box: PanelContainer
 var _title: Label
 var _text: Label
 var _button: Button
+var _again: Button
 var _frame: Frame
 
 
@@ -68,6 +71,7 @@ static func stop() -> void:
 		return
 	lesson = ""
 	step = 0
+	failed = false
 	Battle.pending = null
 	Battle.return_scene = Battle.MENU_SCENE
 	Battle.last_setup = null
@@ -324,11 +328,9 @@ static func battle_steps() -> Array[Dictionary]:
 		{
 			title = "Attack",
 			text = "Right click the skeletons to attack them.",
+			away = "Move the view to the skeletons: W, A, S and D.",
 			at = func(b: Battle) -> Rect2:
 				return _foe(b),
-			on = func(b: Battle) -> void: # they stand far off: show them
-				b.camera.focus = _foe_at(b)
-				b.camera.distance = maxf(b.camera.distance, 45.0),
 			done = func(b: Battle, _was: Variant) -> bool:
 				return b.sim.sides[b.human].bands.values().any(
 					func(band: Dictionary) -> bool:
@@ -533,6 +535,7 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 6)
 	_box.add_child(v)
 	_title = UiTheme.heading(v, "")
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text = UiTheme.label(v, "")
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size.x = WIDTH
@@ -545,6 +548,12 @@ func _ready() -> void:
 	_button.focus_mode = Control.FOCUS_NONE # or Space and Enter, which the lesson asks for, would press it
 	_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_button.pressed.connect(skip)
+	_again = UiTheme.button(v, "Try again", Vector2(0, 36), "Start this lesson anew")
+	_again.focus_mode = Control.FOCUS_NONE
+	_again.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_again.pressed.connect(again)
+	_again.visible = false # only once the fight is lost
+	v.move_child(_again, _button.get_index())
 	if lesson == "battle": # everybody stands until told: with no hero to follow they would drift
 		var sim := (host as Battle).sim
 		for side in sim.sides.size():
@@ -558,28 +567,40 @@ func _process(_delta: float) -> void:
 		return
 	if lesson == "campaign" and host is Battle: # the siege, fought by hand: the steps wait for the campaign to come back
 		var b := host as Battle
-		_show(
-			"Siege battle",
-			"Press Start. Your ram breaks the gate, then take the town.",
-			_of(b.hud.deploy_start_button()),
-			Vector2(8, 108),
-		)
+		# nobody moves without an order: the ram neither, so Charge is part of the lesson
+		var words := "Press Start the battle."
+		var mark := _of(b.hud.deploy_start_button())
+		if not b.deploying:
+			words = "Your ram breaks the gate and your men take the town."
+			mark = Rect2()
+			if not BattleSim.Order.CHARGE in _bands(b, "order"):
+				words = "Press Charge. " + words
+				mark = _of(b.hud.bar.plate(&"charge"))
+		_show("Siege battle", words, mark, Vector2(8, 124)) # under the siege's two-line top bar
 		_box.visible = not b.over
 		return
+	failed = failed or _lost()
 	if host is Battle and (host as Battle).over:
 		step = maxi(step, _steps.size() - 1) # the fight ended early
 	var s := _steps[step]
-	if _entered != step:
+	if failed:
+		s = {
+			title = "Lesson failed",
+			text = "The battle is lost." if lesson == "battle" else "The assault failed.",
+		}
+	elif _entered != step:
 		_entered = step
 		_was = s.was.call(host) if s.has("was") else null
 		if s.has("on"):
 			s.on.call(host)
-	if s.has("done") and s.done.call(host, _was):
+	if not failed and s.has("done") and s.done.call(host, _was):
 		step += 1
 		s = _steps[step]
 	_button.text = "Skip lesson" if s.has("done") else "Main menu"
+	_again.visible = failed
 	var at: Rect2 = s.at.call(host) if s.has("at") else Rect2()
 	var corner := Vector2(8, 108)
+	var width := float(WIDTH)
 	if host is CampaignScene:
 		var cs := host as CampaignScene
 		corner = Vector2(8, 70) if cs.city_screen.visible or cs.flow_visible() else Vector2(
@@ -588,11 +609,34 @@ func _process(_delta: float) -> void:
 		) # right of the ribbon
 		if cs.city_screen.visible and cs.city_screen._panel.visible: # the troop panel fills the screen; its middle is empty
 			corner = get_viewport().get_visible_rect().size * 0.5 + Vector2(-270, 10)
-	_show("%s  %d/%d" % [s.title, step + 1, _steps.size()], s.text, at, corner)
+		if cs.flow_visible(): # the battle and result panel: the box narrows to the strip left of it
+			var chrome := _box.get_theme_stylebox("panel").get_minimum_size().x
+			width = minf(width, cs.flow_panel_rect().position.x - corner.x - 8.0 - chrome)
+	elif failed: # the result panel fills the screen: the box takes its place
+		(host as Battle).hud._result.visible = false
+	_title.custom_minimum_size.x = width
+	_text.custom_minimum_size.x = width
+	var words: String = s.text
+	if s.has("away") and not _in_view(host, _foe_at(host)):
+		words = s.away
+	var title: String = s.title if failed else "%s  %d/%d" % [s.title, step + 1, _steps.size()]
+	_show(title, words, at, corner)
 	# the result panel fills the middle of the screen: nothing may lie on it, its Back button is framed instead
-	_box.visible = not (host is Battle and (host as Battle).over) \
+	_box.visible = not (host is Battle and (host as Battle).over and not failed) \
 			and not (host is CampaignScene and not s.has("done")
 	and (host as CampaignScene).flow_visible())
+
+
+## The lesson's fight is over and was not won: the battle, or the campaign's assault (repulsed, or the army wiped out).
+func _lost() -> bool:
+	if host is Battle:
+		var b := host as Battle
+		return b.over and b.sim.winner() != b.human
+	var cs := host as CampaignScene
+	return cs.current.state.cities[FORT].owner != 0 and (
+		_my(cs).get("regiments", []).is_empty()
+		or (cs.flow_visible() and cs._flow_mode == "summary")
+	)
 
 
 ## The box at `corner`, or at the other side of the screen when it would cover `at`; the frame round `at`.
@@ -619,13 +663,22 @@ func _show(title: String, text: String, at: Rect2, corner: Vector2) -> void:
 
 ## Ends the lesson and goes to the main menu (stays put in a test, where the scene is not the current one).
 func skip() -> void:
+	stop()
+	_leave_to(MENU_SCENE)
+
+
+## The same lesson from its first step.
+func again() -> void:
+	_leave_to(begin(lesson))
+
+
+func _leave_to(path: String) -> void:
 	var tree := get_tree()
 	var current := tree.current_scene == host
-	stop()
 	Engine.time_scale = 1.0
 	queue_free()
 	if current:
-		tree.change_scene_to_file(MENU_SCENE)
+		tree.change_scene_to_file(path)
 
 
 ## What the box says, for tests.
@@ -715,14 +768,40 @@ static func _foe_at(b: Battle) -> Vector2:
 	return best.pos
 
 
+## The ground point `p` shows in the battle's view.
+static func _in_view(b: Battle, p: Vector2) -> bool:
+	if p == Vector2.INF:
+		return true
+	var at := Vector3(p.x, b.view.land_height_at(p), p.y)
+	var screen := Rect2(Vector2.ZERO, b.get_viewport().get_visible_rect().size)
+	var cam := b.camera.camera
+	return not cam.is_position_behind(at) and screen.has_point(cam.unproject_position(at))
+
+
+## Round the foe; while they are out of view, a mark at the edge of the screen on their side. The camera is the person's
+## to move.
 static func _foe(b: Battle) -> Rect2:
 	var p := _foe_at(b)
-	return Rect2() if p == Vector2.INF else _ground(b, p, p).grow(20.0)
+	if p == Vector2.INF:
+		return Rect2()
+	if _in_view(b, p):
+		return _ground(b, p, p).grow(20.0)
+	var local := b.camera.camera.global_transform.affine_inverse() * Vector3(
+		p.x,
+		b.view.land_height_at(p),
+		p.y,
+	)
+	var dir := Vector2(local.x, -local.y).normalized() # holds behind the camera too: it looks down
+	# between the top bar and the command bar, or the mark would seem to point at them
+	var area := Rect2(Vector2(0, 120), b.get_viewport().get_visible_rect().size - Vector2(0, 290))
+	var half := area.size * 0.5 - Vector2(48, 32)
+	var far := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+	return Rect2(area.get_center() + dir * far - Vector2(32, 32), Vector2(64, 64))
 
 # ---- campaign helpers ----
 
 
-## The person's army; { } when it is gone (a lost siege: only Skip is left).
+## The person's army; a stand-in when it is gone (a lost siege).
 static func _my(s: CampaignScene) -> Dictionary:
 	for a: Dictionary in s.current.state.armies:
 		if a.faction == 0:
