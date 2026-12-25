@@ -38,6 +38,7 @@ const PUSH := 3.0 # metres per second per overlapping same-side neighbour
 const STOP_AT := 0.9 # a unit stops at reach x this from its target
 const FACE_KEEP := 0.3 # a charging band keeps squaring to the face of its target it squares to while that is this close to the best (_square_to)
 const FOE_MARGIN := 0.3 # metres beyond touching at which a man in ranks no longer walks into a foe (_crowd_push, _update)
+const VOLLEY_AIM := 0.05 # radians: a machine that turns slowly (SimUnit.turn) shoots once it faces its target this closely
 const ENGINE_GAP := 3.0 # metres between shooting engines standing side by side (a mangonel's model is 2.3 m wide)
 const CAV_PREFERS_RANGED := 0.2 # cavalry scales squared distance to ranged units by this
 const WAVE_TIME := 25.0 # a wave's groups arrive spread over this many seconds
@@ -1336,7 +1337,7 @@ func ability_wait(side: int, k: int) -> float:
 ## Puts effect `key` (GameData.EFFECTS) on `u`: a new kind is added, one it already carries gets its time refreshed (no
 ## stacking); different kinds multiply (SimUnit.refresh_fx). `_fx_units` keeps the carriers in id order.
 func apply_effect(u: SimUnit, key: String) -> void:
-	if u.dead or u.engine or u.structure: # engines and gates are never buffed (the war cry, a mage's spell, a rot)
+	if u.dead or u.machine or u.structure: # machines and gates are never buffed (the war cry, a mage's spell, a rot)
 		return
 	if u.fx.is_empty():
 		_fx_units.append(u)
@@ -1867,7 +1868,11 @@ func _update(u: SimUnit) -> void:
 				mine.burst = band_key(t)
 				mine.over = Vector2.ZERO # until the next _aim
 		if u.cooldown <= 0.0 and dist <= rch + t.radius + slack and not u.mage:
-			if not u.ranged or can_shoot(u, t):
+			if u.turn > 0.0 and u.pos != t.pos and absf(u.facing.angle_to(u.pos.direction_to(t.pos))) > VOLLEY_AIM:
+				pass # still turning to it
+			elif not u.volley.is_empty() and not hits_melee(u, t): # its crew strikes at what stands beside it
+				_volley(u, t)
+			elif not u.ranged or can_shoot(u, t):
 				_hit(u, t)
 			else:
 				_reshoot(u)
@@ -1875,12 +1880,16 @@ func _update(u: SimUnit) -> void:
 		var cast := not u.routed and _cast(u) # a mage casts first; it stabs only when it has nothing to cast
 		if not cast and t != null and hits_melee(u, t):
 			_hit(u, t)
+	var faced := u.facing
 	if t != null and u.rank >= 0 and t.pos != u.pos: # in ranks he turns to his foe while he keeps his slot
 		u.facing = u.pos.direction_to(t.pos)
 	elif vel != Vector2.ZERO:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
 		u.facing = u.pos.direction_to(t.pos)
+	if u.turn > 0.0: # a steam cart swings round slowly
+		var by := deg_to_rad(u.turn) * STEP
+		u.facing = faced.rotated(clampf(faced.angle_to(u.facing), -by, by))
 	if vel == Vector2.ZERO and (u.rank < 0 or sides[u.side].bands[u.band].order != Order.CHARGE):
 		u.run = 0.0 # a man in the ranks of a charging band stands at his slot or at contact: his run counts until his first blow (_hit). Task 4 replaces the run by speed.
 	var mv := (vel + _push[u.id] * PUSH) * STEP
@@ -2175,7 +2184,55 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			if not o.dead:
 				_hit(u, o, true)
 	if not swept and not u.splash.is_empty() and t.structure:
-		_splash(u, t.pos) # phase 8 Part 3 Task 3: a boulder bursts where it lands on its mark (_engine_mark)
+		_splash(u, t.pos, u.splash) # phase 8 Part 3 Task 3: a boulder bursts where it lands on its mark (_engine_mark)
+
+
+## All barrels of `u` at once, towards `t`: a fan of `volley.barrels` balls over `volley.spread` degrees, each into the first man in
+## its line within reach. So a deep block suffers and a thin line lets most of the fan by. One that meets an own man is lost, as an
+## arrow into a melee is; with half of them lost `u` holds its fire and looks again GameData.RESHOOT_WAIT later. One `volley` event for the view.
+func _volley(u: SimUnit, t: SimUnit) -> void:
+	var aim_at := u.pos.direction_to(t.pos)
+	var rch := _reach[u.id]
+	var near: Array[SimUnit] = []
+	for i in _ids_near(u.pos, rch + CELL):
+		if i != u.id and _dead[i] == 0 and _wall[i] != 2 and aim_at.dot(_pos[i] - u.pos) > 0.0:
+			near.append(units[i])
+	var n: int = u.volley.barrels
+	var spread := deg_to_rad(u.volley.spread)
+	var struck: Array[SimUnit] = []
+	var lost := 0
+	for k in n:
+		var dir := aim_at.rotated(spread * ((k + rng.randf()) / n - 0.5))
+		var first: SimUnit = null
+		var at := rch
+		for o in near:
+			var d := o.pos - u.pos
+			var along := d.dot(dir)
+			if along > 0.0 and along < at and absf(d.cross(dir)) <= o.radius:
+				first = o
+				at = along
+		if first == null:
+			continue
+		if first.side == u.side:
+			lost += 1
+		elif can_shoot(u, first):
+			struck.append(first)
+	if lost * 2 > n:
+		u.cooldown = GameData.RESHOOT_WAIT
+		return
+	if u.ammo > 0:
+		u.ammo -= 1
+		if u.ammo == 0:
+			_reach[u.id] = u.min_reach
+	u.blocked = false
+	u.cooldown = u.attack_time * u.fx_attack
+	events.append({ kind = "volley", attacker = u.id, dir = aim_at, targets = struck.map(func(o: SimUnit) -> int: return o.id) })
+	for o in struck:
+		if o.dead: # an earlier ball of this volley killed him
+			continue
+		o.hp -= Combat.damage(u, o, Combat.FRONT, false)
+		if o.hp <= 0.0:
+			_die(o)
 
 
 ## A landed cavalry charge breaks into the block: the man it hits and the foes round him are thrown back, away from the
@@ -2201,13 +2258,14 @@ func _ride_in(u: SimUnit, t: SimUnit, imp: float) -> void:
 ## Combat.spell_damage, so the ground and the live effects count, never armour). Own men near the mark are hit too:
 ## friendly fire is part of it, and the thrower's own band stands out of range (its mark is reach away). Never a structure
 ## (the mark itself took the blow in _hit). One `rock` event for the view.
-func _splash(u: SimUnit, at: Vector2) -> void:
-	var sp: Dictionary = u.splash
+func _splash(u: SimUnit, at: Vector2, sp: Dictionary) -> void:
 	var r: float = sp.radius
 	var power: float = sp.dmg
 	for i in _ids_near(at, r + SPELL_EDGE):
 		if _pos[i].distance_to(at) <= r + _rad[i]:
 			var t := units[i]
+			if t.dead: # a boiler that burst in this burst took him
+				continue
 			t.hp -= Combat.spell_damage(u, t, power)
 			if t.hp <= 0.0:
 				_die(t)
@@ -2276,7 +2334,9 @@ func _die(t: SimUnit) -> void:
 		_breach(t)
 	elif t.structure:
 		events.append({ kind = "tower_break", id = t.id })
-	if _raisers and not t.structure and not t.summoned and not t.engine and t.cls != "hero": # BUG-27: no engine or hero rises
+	if not t.boiler.is_empty():
+		_splash(t, t.pos, t.boiler) # the boiler bursts: men of either side round it
+	if _raisers and not t.structure and not t.summoned and not t.machine and t.cls != "hero": # BUG-27: no machine or hero rises
 		_raise_fallen(t) # phase 8 Part 2: a raiser of either side near the spot may bring him back
 
 
@@ -3886,7 +3946,7 @@ func _think(u: SimUnit) -> void:
 		):
 			t = _nearest(u, u.slot, lim)
 			u.target = t if t != null and u.slot.distance_squared_to(t.pos) <= lim * lim else null
-		if u.target == null and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE:
+		if u.turn == 0.0 and u.target == null and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE:
 			var b: Dictionary = s.bands[u.band] # at its slot with nothing to fight: faces the way its formation does
 			u.facing = -out_at(u.pos) if u.column >= 0 else b.facing
 			if u.shape != "line" and GameData.SHAPES[u.shape].get("all_round", false):
@@ -4237,7 +4297,7 @@ func _cast_heal(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 	var martyrs: Array[SimUnit] = []
 	for i in _spell_ids(u.pos, rch, u.side, 1):
 		var t := units[i]
-		if not t.engine and t.hp < t.max_hp * sp.below:
+		if not t.machine and t.hp < t.max_hp * sp.below:
 			hurt.append(t)
 		if share > 0.0 and t.martyr:
 			martyrs.append(t)

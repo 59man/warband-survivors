@@ -1162,6 +1162,38 @@ const UNITS := {
 		charge = 2.5,
 		morale = 70.0,
 	},
+	"ribauldequin": { # The Sun-Forged Crown (note 72, docs/plans/sun-forged-crown.md): a steam cart that fires all its barrels at once.
+		# A shooter, not an `engine` (those never aim at troops). `volley`: the fan of balls, `boiler`: its end (BattleSim._volley, _die).
+		name = "Ribauldequin",
+		rig = "engine", attack_clip = "fire",
+		missile = "ball",
+		icon = "engine_ribauldequin",
+		faction = "crown",
+		cls = "rng",
+		sub = "engine",
+		tier = 1,
+		machine = true,
+		no_climb = true,
+		hp = 420.0,
+		dmg = 60.0, # one ball
+		volley = { barrels = 14, spread = 24.0 }, # degrees from the first ball to the last
+		turn = 40.0,
+		boiler = { radius = 5.0, dmg = 120.0 },
+		reach = 55.0,
+		min_reach = 4.0, # nearer than this its crew strikes with hammers and rammers
+		melee_dmg = 24.0,
+		ammo = 12,
+		attack_time = 14.0,
+		speed = 5.0,
+		armour = 2,
+		pierce = 3,
+		upkeep = 15.0,
+		food = 4.0,
+		radius = 1.2,
+		cost = 280,
+		recruit = { building = "workshop", level = 1 },
+		batch = 1,
+	},
 	"rock_thrower": { # phase 8 Part 3 Task 3: the Beasts' siege engine, a horned brute that hurls boulders (design D). It shoots
 		# the foe's towers, then its wall sections, then its gate like the Mangonel (BattleSim._engine_mark); `splash` is new:
 		# where the boulder lands, every man of either side within `radius` (wall-top men included) takes `dmg` (BattleSim._splash).
@@ -1855,7 +1887,7 @@ static func armour_factor(armour: float, pierce: float) -> float:
 ## True when a unit of data block `d` feels no fear (phase 8 Part 2, design Ruling 5): an undead troop, a called troop
 ## or an engine. The sim reads it in _fear_step.
 static func fear_immune(d: Dictionary) -> bool:
-	return d.get("undead", false) or d.get("summoned", false) or d.get("engine", false)
+	return d.get("undead", false) or d.get("summoned", false) or d.get("engine", false) or d.get("machine", false)
 
 
 ## The classes whose CLASSES `place` is `place`, in CLASSES order.
@@ -1928,6 +1960,7 @@ const MISSILES := {
 	javelin = { loose = "throw", lands = "arrow_hit", clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 2.0, radius = 0.026, colour = Color("#8a6a42"), head = Color("#d9cfae"), binding = Color("#6b4a30"), stick = 8.0, scatter = 1.0 },
 	sling_stone = { loose = "throw", lands = "shield", clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
 	stone = { loose = "catapult", lands = "boulder", speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
+	ball = { loose = "crossbow", lands = "arrow_hit", speed = 160.0, arc = 0.0, arc_max = 0.0, length = 0.5, radius = 0.05, colour = Color("#ffd98a"), glow = true, stick = 0.0, scatter = 0.6 }, # step 2 of docs/plans/sun-forged-crown.md gives it its own sound
 	rock = { loose = "throw", lands = "boulder", speed = 30.0, arc = 0.4, arc_max = 30.0, length = 1.4, radius = 0.7, colour = Color("#6e6558"), stick = 0.0, scatter = 0.0 },
 	bone_load = { loose = "catapult", lands = "boulder", speed = 33.0, arc = 0.35, arc_max = 25.0, length = 1.0, radius = 0.4, colour = Color("#d9d3bf"), stick = 0.0, scatter = 0.0 },
 }
