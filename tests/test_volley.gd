@@ -138,3 +138,28 @@ func test_it_never_fires_faster_than_it_reloads() -> void:
 				T.ok(not e.targets.is_empty(), "no volley into the empty field")
 				T.ok(s.time - last >= c.attack_time - 0.1, "%.1f s after the last" % (s.time - last))
 				last = s.time
+
+
+## The Great Cannon keeps the engines' rule: the town's towers first, never a man, and it brings one down.
+func test_the_cannon_breaks_towers_and_never_shoots_men() -> void:
+	var st := Presets.make("siege", 1)
+	for d in st.sides:
+		d.controller = "ai"
+	st.sides[0].hero = ""
+	st.sides[0].units = { great_cannon = 1, pikeman = 10 }
+	st.sides[1].units = { swarm = 20 }
+	var s := BattleSim.new(st)
+	var first := ""
+	var down := -1.0
+	while s.time < 400.0 and down < 0.0 and not s.over():
+		s.step()
+		for e in s.events:
+			if e.kind == "hit" and s.units[e.attacker].key == "great_cannon":
+				T.ok(s.units[e.target].structure, "it aims at stone")
+				if first == "":
+					first = s.units[e.target].key
+			if e.kind == "tower_break":
+				down = s.time
+	T.eq(first, "tower", "a tower first")
+	T.ok(down > 0.0, "a tower falls (%.0f s)" % down)
+	print("CANNON tower_down=%.0f" % down)

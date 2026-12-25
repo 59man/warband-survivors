@@ -2060,7 +2060,7 @@ func _update_tower(t: SimUnit) -> void:
 func apply_weather(u: SimUnit) -> void:
 	var w := weather
 	if u.powder: # a gun shoots as far and as hard in the rain, but slower, and not always; fog hides its marks too
-		if w.reach_cap > 0.0:
+		if w.reach_cap > 0.0 and not u.engine:
 			u.reach = minf(u.reach, w.reach_cap)
 		u.misfire = w.misfire
 		u.attack_time *= w.powder_reload

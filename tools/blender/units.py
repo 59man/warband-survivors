@@ -2723,7 +2723,7 @@ def martyr_ram(m):
             arm(m, L, (.26, -.40, 1.06), "sallow", "bone", "skin", r=.05)
 
 
-NO_VARIANTS = ("hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "brood_chief", "stone_seer", "howl_mother", "ash_prophet", "pyre_marshal", "veil_mother", "castellan", "bone_reeve", "sky_reader", "chain_warden", "ram", "martyr_ram", "mangonel", "bone_catapult", "rock_thrower", "ribauldequin", "centaur_bow")  # one look only: the Captain, the heroes, engines (their crew are tiny), a horned half-man
+NO_VARIANTS = ("great_cannon", "hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "brood_chief", "stone_seer", "howl_mother", "ash_prophet", "pyre_marshal", "veil_mother", "castellan", "bone_reeve", "sky_reader", "chain_warden", "ram", "martyr_ram", "mangonel", "bone_catapult", "rock_thrower", "ribauldequin", "centaur_bow")  # one look only: the Captain, the heroes, engines (their crew are tiny), a horned half-man
 
 
 def write_variants(keys, n):
@@ -3710,6 +3710,55 @@ def powder_master(m):
         m.blob(top + V((-.13, 0, .19)), .022, "lamp", n=5)
         m.limb(top - V((0, 0, .32)), top - V((0, 0, .12)), .027, .027, "bone", n=6)
     arm(m, L, (.24, -.30, 1.08), "cloth_dark", "cloth_dark", "leather", r=.054)
+
+
+@unit("great_cannon", "Great Cannon", "player")
+def great_cannon(m):
+    # a bronze siege gun on a two-wheeled carriage: two heavy cheeks run back to a trail on the ground, the barrel lies on its trunnions
+    # between them with a wedge under the breech, a sun in the band's colour over the vent; powder keg, balls and a crew of two
+    for sx in (L, R):
+        wheel(m, (sx * .82, -.55, .72), r=.72, t=.16)
+        m.limb((sx * .42, -1.05, 1.02), (sx * .42, .55, .92), .21, .21, "wood", n=4, wide=(1.1, .42))  # cheek, level part ...
+        m.limb((sx * .42, .45, .92), (sx * .20, 2.55, .22), .19, .13, "wood", n=4, wide=(.42, 1.1))    # ... and down to the trail
+        for y, z in ((-.95, 1.03), (.35, .95)):
+            m.box((sx * .42, y, z), (.21, .09, .46), "rust")                                            # iron bands
+        m.box((sx * .42, -.55, 1.24), (.22, .34, .10), "rust")                                          # trunnion caps
+    m.limb((-.86, -.55, .72), (.86, -.55, .72), .075, .075, "rust", n=8)                                # axle
+    m.box((0, -.55, .82), (.92, .26, .20), "wood")                                                      # axle bed, up to the cheeks
+    for y, z, w in ((.30, .92, .80), (1.20, .68, .66), (2.05, .40, .46)):
+        m.box((0, y, z), (w, .16, .16), "wood")                                                         # cross pieces
+    m.box((0, 2.56, .16), (.52, .30, .24), "rust")                                                      # shoe of the trail
+    m.box((0, .34, 1.06), (.34, .40, .16), "wood")                                                      # wedge under the breech
+    with m.part(ENGINE_ARM, (0, -.55, 1.24)):                                                           # rocks on its trunnions when it fires
+        m.limb((-.52, -.55, 1.24), (.52, -.55, 1.24), .075, .075, "brass", n=8)
+        m.limb((0, .62, 1.27), (0, -.60, 1.31), .275, .245, "brass", n=12)                              # breech ...
+        m.limb((0, -.58, 1.31), (0, -2.30, 1.37), .225, .165, "brass", n=12)                            # ... and chase
+        for y, r in ((.58, .305), (.05, .285), (-.58, .270), (-1.35, .222)):
+            z = 1.27 + (.62 - y) * .034
+            m.limb((0, y + .04, z), (0, y - .04, z), r, r, "brass", n=12)                               # rings
+        m.limb((0, -2.24, 1.368), (0, -2.42, 1.374), .205, .225, "brass", n=12)                         # muzzle swell ...
+        m.limb((0, -2.405, 1.374), (0, -2.43, 1.375), .115, .115, "mud", n=10)                          # ... and the bore
+        m.limb((0, .60, 1.27), (0, .84, 1.262), .07, .05, "brass", n=8)
+        m.blob((0, .88, 1.26), (.095, .095, .095), "brass", n=8)                                        # the knob
+        m.box((0, .24, 1.565), (.34, .34, .05), "team")                                                 # cloth over the vent ...
+        m.lathe([(.085, 0), (.085, .03), (0, .04)], 10, "brass", X((0, .24, 1.585)))                    # ... with the sun
+        for a in range(8):
+            t = a * pi / 4
+            m.limb((.08 * cos(t), .24 + .08 * sin(t), 1.595), (.155 * cos(t), .24 + .155 * sin(t), 1.59), .02, 0, "brass", n=4)
+    m.box((0, 1.62, .53), (.56, .30, .14), "wood")
+    m.limb((-.21, 1.62, .76), (.21, 1.62, .76), .17, .17, "wood", n=10)                                 # powder keg strapped on the trail: nothing stands on the ground
+    for x in (-.14, .14):
+        m.limb((x - .02, 1.62, .76), (x + .02, 1.62, .76), .182, .182, "rust", n=10)
+    for x, z in ((-.11, .575), (.11, .575), (0, .74)):
+        m.blob((x, 2.05, z), (.115, .115, .115), "char", n=8)                                           # balls behind it
+    crown_gunner(m, (1.30, .05, 0))
+    with m.at((-1.10, 1.55, 0)):
+        crown_crew(m, (0, 0, 0))
+        hand = arm(m, R, (-.24, -.36, 1.10), "padded", "padded", "leather", r=.05)
+        with m.carry(hand):  # sponge and rammer on one long pole
+            m.limb(hand + V((0, .25, -.95)), hand + V((0, -.22, .95)), .020, .020, "wood", n=5)
+            m.limb(hand + V((0, -.20, .86)), hand + V((0, -.27, 1.14)), .075, .075, "hide", n=8)
+        arm(m, L, (.20, -.36, 1.18), "padded", "padded", "leather", r=.05)
 
 
 @unit("ribauldequin", "Ribauldequin", "player")

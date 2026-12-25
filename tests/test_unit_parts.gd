@@ -40,6 +40,7 @@ const EXACT := {
 	"charger": [5, 6, 7, 8, 9],
 	# engines: the throwing arm or the wheels, and the crew's legs and arms where it has a crew
 	"mangonel": [1, 2, 3, 4, 10, 11],
+	"great_cannon": [1, 2, 3, 4, 10, 11],
 	"ribauldequin": [1, 2, 3, 4, 10, 11], # the rack of barrels is the engine arm; the gunner walks, the stoker rides
 	"bone_catapult": [1, 2, 3, 4, 10, 11],
 	"ram": [1, 2, 3, 4, 10, 11],

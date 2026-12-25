@@ -24,7 +24,7 @@ const BASES := {
 	"cowl": ["torch", "scourge", "shield", "pyre", "sling", "cross", "marshal", "mother", "chain"], # the Cult, foot and shooters
 	"staff": ["lamp", "candle", "grave", "rot", "veil", "brazier", "ember", "fiend", "binder", "prophet", "wrench", "linstock"], # every mage
 	"imp": ["ash", "bound"], # summoned
-	"engine": ["ram", "catapult", "martyr", "bone", "rock", "ribauldequin"],
+	"engine": ["ram", "catapult", "martyr", "bone", "rock", "ribauldequin", "cannon"],
 }
 const WOOD := Color("#6a4a2a")
 const LEATHER := Color("#8a6a45")
@@ -692,6 +692,10 @@ static func _engine(g: G, d: String) -> void:
 			g.dot(0.76, 0.04, 0.05, BONE.darkened(0.1))
 			g.dot(0.745, 0.035, 0.014, Ink.INK)
 			g.dot(0.775, 0.035, 0.014, Ink.INK)
+		"cannon": # a bronze barrel on its carriage
+			g.poly([Vector2(0.04, 0.8), Vector2(0.36, 0.46), Vector2(0.62, 0.46), Vector2(0.62, 0.62), Vector2(0.44, 0.64), Vector2(0.16, 0.86)], wood)
+			g.poly([Vector2(0.2, 0.3), Vector2(0.96, 0.18), Vector2(0.98, 0.32), Vector2(0.24, 0.52)], GOLD)
+			g.dot(0.17, 0.42, 0.05, GOLD)
 		"ribauldequin": # the Crown's steam cart: a boiler with its chimney, the row of barrels in front
 			g.poly([Vector2(0.06, 0.7), Vector2(0.94, 0.7), Vector2(0.94, 0.79), Vector2(0.06, 0.79)], wood)
 			g.poly([Vector2(0.08, 0.4), Vector2(0.5, 0.4), Vector2(0.5, 0.7), Vector2(0.08, 0.7)], LEATHER)
