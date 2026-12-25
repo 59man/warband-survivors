@@ -32,7 +32,8 @@ OUT = os.path.abspath(kit.A.out) if kit.A.out else os.path.join(menu.UI, "ending
 CAM = {"height": 3.0, "back": 8.0, "lens": 27}  # level, so that the soldiers' feet stay above the words at the bottom
 FOOT = V((0, 6.0, 0))  # where the standard stands
 # Where the victory's soldiers stand, the hero first: (x, y, big). The game puts its riders and giants on the big places.
-SPOTS = [(0, 4.2, False), (-1.1, 3.6, False), (1.1, 3.6, False), (-2.15, 3.3, False), (2.15, 3.3, False), (-.75, 5.2, False),
+# The hero stands left of the standard, so the banner on his back does not cover its sign.
+SPOTS = [(-1.6, 3.3, False), (0, 3.8, False), (1.1, 3.6, False), (-2.7, 3.7, False), (2.15, 3.3, False), (-.75, 5.2, False),
          (.75, 5.2, False), (-.8, 7.2, False), (.8, 7.2, False), (-1.6, 7.0, False), (1.6, 7.0, False), (-1.95, 4.8, True), (1.95, 4.8, True)]
 
 

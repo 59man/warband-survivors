@@ -1508,3 +1508,10 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **Counted on 120 maps** (`tests/map_check.gd`, 40 seeds a size): maps with double roads 79 before, 0 after; road cells no link uses 1886 before, 0 after.
 - **Armies walk better too**, all factions alike: of 1776 town pairs the way was dearer than the cheapest in 1306, by 8 to 11 % on average and 62 % at most; now in none. A search takes 0.08 to 0.16 ms instead of 0.04 to 0.11.
 - Some neutral towns change their size on the same seed: it follows the length of the way to the nearest home. The balance of a campaign was not measured again.
+
+## Victory and defeat (owner note 31, 2026-12-25)
+
+- **Battle:** standard unrolls in 0.9 s, stays to 3.0 s with its fade (`EndBanner`), 34 % of the window high under the top bar, the word at 74 % so the winners are seen between. It counts real seconds, also at double speed.
+- **Campaign:** standard raised in 2.6 s or falls after 1.1 s in 1.7 s (`EndingScreen`), then the words fade in; a sentence a line so the longest fits 1280.
+- **Cheer:** loops of 1.2 s (men, beasts), 1.4 s (riders), 1.5 s (giants), `GameData.CHEER`. All 63 clip ids are in use, so it is a second clip texture, not new clips.
+- **Music:** `victory_music.ogg` 51 s and `defeat_music.ogg` 53 s, ACE-Step, looped; spectrograms show notes and beats, not noise. Not yet heard by the owner.

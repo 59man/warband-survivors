@@ -48,13 +48,13 @@ func _ready() -> void:
 	_tween.tween_callback(skip)
 
 
-## The standard over the upper middle, about half the window high, the word under it.
+## The standard under the top bar, the word low: the middle of the window stays free for the winners' cheer.
 func _fit() -> void:
 	var view := get_viewport_rect().size
-	var k := view.y * 0.5 / banner.size.y
+	var k := view.y * 0.34 / banner.size.y
 	roll.scale = Vector2.ONE * k
-	roll.position = Vector2((view.x - banner.size.x * k) * 0.5, view.y * 0.08)
-	word.position = Vector2(0, view.y * 0.6)
+	roll.position = Vector2((view.x - banner.size.x * k) * 0.5, view.y * 0.1)
+	word.position = Vector2(0, view.y * 0.74)
 	word.size.x = view.x
 
 

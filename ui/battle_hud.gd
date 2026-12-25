@@ -687,6 +687,7 @@ func show_result(r: BattleResult) -> void:
 
 ## The side's standard first, then the panel: it is there already (result_visible), only not seen or pressed yet.
 func _unroll_banner(won: bool) -> void:
+	Tips.clear(self) # a first-time tip would lie over the standard and the losses; it shows again another time
 	_result.modulate.a = 0.0
 	var h := _battle.human
 	end_banner = EndBanner.new(_battle.sim.sides[h].faction, _battle.view.side_colour(h), won)

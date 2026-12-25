@@ -11,7 +11,7 @@ signal closed # the button
 const SKIP_KEYS: Array[StringName] = [&"ui_accept", &"ui_cancel"]
 const RAISE_S := 2.6
 const FALL_S := 1.7
-const BIG_RIGS := ["rider", "giant"] # they stand on the big places
+const GIANT_X := 2.8 # metres left or right of the standard
 
 var info := { } # describe()
 var button: Button
@@ -178,11 +178,11 @@ func _stand_soldiers(places: Dictionary) -> void:
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = light.lerp(Color(0.5, 0.55, 0.75), 0.6)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 1.3
 	var sky := WorldEnvironment.new()
 	sky.environment = env
 	world.add_child(sky)
-	for l: Array in [[Vector3(-35, -35, 0), light.lerp(Color.WHITE, 0.55), 1.1], [Vector3(-20, 140, 0), light, 0.9]]:
+	for l: Array in [[Vector3(-35, -35, 0), light.lerp(Color.WHITE, 0.75), 2.0], [Vector3(-20, 140, 0), light, 1.4]]:
 		var sun := DirectionalLight3D.new()
 		sun.rotation_degrees = l[0]
 		sun.light_color = l[1]
@@ -232,6 +232,8 @@ func _muster(spots: Array) -> Array[SimUnit]:
 		u.radius = d.get("radius", 0.5)
 		u.band = -1
 		u.pos = Vector2(spots[i][0], spots[i][1])
+		if GameData.rig_of(u.key) == "giant": # as wide as the standard: further out, or it covers the sign
+			u.pos.x = signf(u.pos.x) * GIANT_X
 		u.facing = Vector2(-u.pos.x * 0.06, 1.0).normalized() # towards the one who looks, a little to the middle
 		out.append(u)
 	return out
@@ -323,7 +325,7 @@ func _write_words() -> void:
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 4)
 	row.add_child(words)
-	_text = UiTheme.label(words, info.text, 26, Color("#f3e6c8"))
+	_text = UiTheme.label(words, info.text.replace(". ", ".\n"), 26, Color("#f3e6c8")) # a sentence a line: fits 1280
 	UiTheme.label(words, info.stats, 20, Color("#cbb98f"))
 	button = UiTheme.button(row, "Main menu", Vector2(240, 52))
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
