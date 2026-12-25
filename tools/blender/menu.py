@@ -504,10 +504,12 @@ def picture():
         render(os.path.join(out, key + ".webp"), SAMPLES)
 
 
-if WHAT == "oak":
-    oak()
-else:
+if WHAT != "oak":
     N = NIGHTS[WHAT]
     import menu_scenes as scenes  # noqa: E402
-    ST = look()
-    picture()
+if __name__ == "__main__":  # endings.py takes the places, the signs' looks and the camera maths from here
+    if WHAT == "oak":
+        oak()
+    else:
+        ST = look()
+        picture()

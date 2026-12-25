@@ -45,6 +45,7 @@ class Group extends RefCounted:
 	var side := 0
 	var mm: MultiMesh
 	var node: MultiMeshInstance3D
+	var arm := "" # the GameData.ARMS block its blow leads with (a weapon led by both hands, a drawn bow), for the cheer
 	var buf := PackedFloat32Array()
 	var n := 0
 
@@ -133,6 +134,8 @@ var _last_sim_time := -1.0
 var _since_step := 0.0 # seconds of frames since the sim last stepped
 var _step_dt := 0.0333 # sim seconds between the last two steps
 var _tables: Dictionary # GameData.ANIM packed for the shader (anim_tables)
+var _cheers := { } # arm kind to the clip texture whose idle rows cheer (cheer_texture)
+var _cheer_side := -1
 var _gone: Array[int] = [] # scratch list, reused
 
 
@@ -252,7 +255,7 @@ func play(event: Dictionary) -> void:
 							"block" if t.shield and t.rig == "man" else "flinch",
 						),
 					)
-			if a != null and a.dying < 0.0:
+			if a != null and a.dying < 0.0 and a.side != _cheer_side:
 				a.foe = event.target
 				if a.side_arm:
 					a.armed = not event.get("ranged", false) # too late for the change of weapons: it is in hand
@@ -356,6 +359,49 @@ func set_pointed(key: int, human: int) -> void:
 
 func _point_colour(side: int) -> Color:
 	return POINT_OWN if side == _human else POINT_FOE
+
+
+## Side `side` has won: its living men throw up their arms until the renderer goes (note 31). View only. All 63 clip ids
+## are taken, so the winners' looks get a clip texture of their own in which the idle rows are GameData.CHEER.
+func cheer(side: int) -> void:
+	_cheer_side = side
+	for g: Group in _groups.values():
+		_dress(g)
+	for s: Slot in _slots.values():
+		if s.side == side and s.dying < 0.0:
+			s.once = ""
+			s.aim = ""
+			s.armed = false
+			s.close = -1.0
+			s.lunge = 0.0
+
+
+func cheering() -> int:
+	return _cheer_side
+
+
+func _dress(g: Group) -> void:
+	if g.side == _cheer_side:
+		g.node.material_override.set_shader_parameter("clip_tex", cheer_texture(g.arm))
+
+
+## The clip texture of a winner whose weapon is held by the ARMS block `arm` ("" for a plain arm).
+func cheer_texture(arm: String) -> Texture2D:
+	if not _cheers.has(arm):
+		var over := { }
+		for name: String in GameData.CHEER:
+			var a: Dictionary = GameData.CHEER[name].duplicate(true)
+			a.merge({ id = GameData.ANIM[name].id, rig = GameData.ANIM[name].rig, loop = true, swings = { } })
+			if arm == "":
+				a.keys.erase("hand_r")
+				a.keys.erase("pole")
+			else:
+				a.arm = arm
+				if not GameData.ARMS[arm].has("shaft"):
+					a.keys.erase("arm_r") # the hand's path bends the elbow arm: a swing on top would turn it twice
+			over[name] = a
+		_cheers[arm] = _pack(over).texture
+	return _cheers[arm]
 
 
 func set_selected(ids: Array[int]) -> void:
@@ -613,6 +659,9 @@ func _new_slot(u: SimUnit) -> Slot:
 	s.radius = u.radius
 	if multimesh:
 		s.group = _group_of(u.key, u.side, u.id % meshes.size(), meshes[u.id % meshes.size()])
+		var blow := GameData.clip_for(s.rig, s.attack)
+		s.group.arm = GameData.ANIM[blow].get("arm", "") if blow != "" else ""
+		_dress(s.group)
 		_slots[u.id] = s
 		return s
 	var n: MeshInstance3D = _free.pop_back() if not _free.is_empty() else MeshInstance3D.new()
@@ -722,40 +771,45 @@ const HIPS := { man = 0.85, rider = 1.5, mount = 1.5, beast = 9.0, giant = 1.5, 
 ## `clips[id]` = the clip's block (id 0 is empty), for the renderer's own timing. Built once.
 func anim_tables() -> Dictionary:
 	if _tables.is_empty():
-		var img := Image.create_empty(
-			CLIP_FRAMES + 1,
-			GameData.ANIM_MAX_CLIPS * CLIP_ROWS,
-			false,
-			Image.FORMAT_RGBAF,
-		)
-		var clips: Array[Dictionary] = []
-		clips.resize(GameData.ANIM_MAX_CLIPS)
-		for name: String in GameData.ANIM:
-			var a: Dictionary = GameData.ANIM[name]
-			clips[a.id] = a
-			var row: int = a.id * CLIP_ROWS
-			for x in CLIP_FRAMES + 1:
-				var led: bool = a.has("arm") and GameData.ARMS[a.arm].has("shaft")
-				img.set_pixel(
-					x,
-					row,
-					Color(
-						a.length,
-						1.0 if a.loop else 0.0,
-						HIPS[a.rig],
-						GameData.ARMS[a.arm].hand.y if led else 0.0,
-					),
-				)
-				for part: String in GameData.PARTS:
-					if part != "body":
-						img.set_pixel(
-							x,
-							row + GameData.PARTS[part],
-							pose_at(a, part, x / float(CLIP_FRAMES)),
-						)
-				img.set_pixel(x, row + CLIP_ROWS - 1, pose_at(a, "body", x / float(CLIP_FRAMES)))
-		_tables = { texture = ImageTexture.create_from_image(img), clips = clips }
+		_tables = _pack({ })
 	return _tables
+
+
+## GameData.ANIM packed, with the blocks of `over` (by clip name) in place of its own.
+static func _pack(over: Dictionary) -> Dictionary:
+	var img := Image.create_empty(
+		CLIP_FRAMES + 1,
+		GameData.ANIM_MAX_CLIPS * CLIP_ROWS,
+		false,
+		Image.FORMAT_RGBAF,
+	)
+	var clips: Array[Dictionary] = []
+	clips.resize(GameData.ANIM_MAX_CLIPS)
+	for name: String in GameData.ANIM:
+		var a: Dictionary = over.get(name, GameData.ANIM[name])
+		clips[a.id] = a
+		var row: int = a.id * CLIP_ROWS
+		for x in CLIP_FRAMES + 1:
+			var led: bool = a.has("arm") and GameData.ARMS[a.arm].has("shaft")
+			img.set_pixel(
+				x,
+				row,
+				Color(
+					a.length,
+					1.0 if a.loop else 0.0,
+					HIPS[a.rig],
+					GameData.ARMS[a.arm].hand.y if led else 0.0,
+				),
+			)
+			for part: String in GameData.PARTS:
+				if part != "body":
+					img.set_pixel(
+						x,
+						row + GameData.PARTS[part],
+						pose_at(a, part, x / float(CLIP_FRAMES)),
+					)
+			img.set_pixel(x, row + CLIP_ROWS - 1, pose_at(a, "body", x / float(CLIP_FRAMES)))
+	return { texture = ImageTexture.create_from_image(img), clips = clips }
 
 
 ## The pose of `part` at u = 0 to 1 along clip block `a`: its swing plus its keys. (pitch, sweep, slide, bend), for "body"

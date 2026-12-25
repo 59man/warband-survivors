@@ -1414,6 +1414,8 @@ func _check_end() -> bool:
 	last_result = r
 	if human >= 0 and r.winner >= 0:
 		audio.victory() if r.winner == human else audio.defeat()
+	if r.winner >= 0:
+		view.cheer(r.winner)
 	hud.show_result(r)
 	finished.emit(r)
 	return true

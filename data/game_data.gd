@@ -1995,6 +1995,37 @@ const BOW_LOOSE := { # the string snaps back, the hand flies off it, goes up ove
 	spare = [[0.4, -69, 30], [0.54, -69, 30], [0.64, -20, -30], [0.79, 0, 0]],
 	leg_l = [[0.0, 10, 0, 0, 6], [0.2, 10, 0, 0, 6], [0.5]], leg_r = [[0.0, -8, 0, 0, 4], [0.2, -8, 0, 0, 4], [0.5]],
 }
+## The winners at a battle's end and on the victory screen (UnitRenderer.cheer): loops that take the place of the idle clips,
+## in the winners' clip texture only. Keys as in ANIM, the first and last alike; `length` divides the idle clip's. `arm_r`
+## swings a plain weapon arm, `hand_r` and `pole` lift a weapon that leads its arms (spear, pole, great, flail, bow, sling,
+## crossbow, javelin).
+const CHEER := {
+	idle = {
+		length = 1.2, bob = [0.1, 1.0, 0.75],
+		keys = {
+			arm_r = [[0.0, 115, -8], [0.45, 165, -12], [1.0, 115, -8]], arm_l = [[0.0, 60, -20], [0.45, 150, -35], [1.0, 60, -20]],
+			hand_r = [[0.0, 0.4, -0.05, -0.05], [0.45, 0.72, -0.08, 0.04], [1.0, 0.4, -0.05, -0.05]], pole = [[0.0, 34, 0], [0.45, 48, 0], [1.0, 34, 0]],
+			body = [[0.0, -2], [0.45, -7, 0, -8], [1.0, -2]], leg_l = [[0.0, 6, 0, 0, 20], [0.45, 4], [1.0, 6, 0, 0, 20]], leg_r = [[0.0, -6, 0, 0, 20], [0.45, -3], [1.0, -6, 0, 0, 20]],
+			load = [[0.0, 0, 0, 0, 1], [1.0, 0, 0, 0, 1]],
+		},
+	},
+	mount_idle = { # the riders raise their arms, the mounts toss their heads and paw
+		length = 1.4, bob = [0.06, 1.0, 0.75],
+		keys = {
+			arm_r = [[0.0, 110, -10], [0.45, 165, -12], [1.0, 110, -10]], arm_l = [[0.0, 25], [0.45, 55, -15], [1.0, 25]],
+			hand_r = [[0.0, 0.35, -0.05, 0], [0.45, 0.65, -0.08, 0.05], [1.0, 0.35, -0.05, 0]], pole = [[0.0, 30, 0], [0.45, 45, 0], [1.0, 30, 0]],
+			neck = [[0.0, 0], [0.3, -14], [0.65, 8], [1.0, 0]], mount_fl = [[0.0], [0.3, 38, 0, 0, 70], [0.55], [1.0]], mount_fr = [[0.0], [0.55], [0.75, 30, 0, 0, 60], [1.0]],
+			load = [[0.0, 0, 0, 0, 1], [1.0, 0, 0, 0, 1]],
+		},
+	},
+	giant_idle = {
+		length = 1.5, bob = [0.14, 1.0, 0.75],
+		keys = {
+			arm_r = [[0.0, 95, -10], [0.45, 155, -15], [1.0, 95, -10]], arm_l = [[0.0, 95, 10], [0.45, 155, 15], [1.0, 95, 10]],
+			body = [[0.0, -2], [0.45, -8, 0, -6], [1.0, -2]],
+		},
+	},
+}
 const ANIM_MAX_CLIPS := 64 # the shader packs a clip id in 6 bits
 const ANIM := {
 	idle = { # breathing, the weight from foot to foot, a look to each side

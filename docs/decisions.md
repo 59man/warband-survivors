@@ -1526,5 +1526,12 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **Shown** for a right drag, in battle and deploying, and while the button is held still on a plain click that moves (none on a foe, on a ladder or aiming engines, and none with Ctrl, Shift or Alt: those give a face order or a route). Also on the wall-top.
 - **After the order** they stay 2.5 s and fade in 1 s; a new order or another selection clears them at once. Not tied to the men arriving: a long march would keep them up for a minute.
 - **A man whose place is in water or a house gets no mark** (in battle); deploying, he is shown where the order will really put him.
-- **Cost** (headless, one update when the pointer has moved 0.25 m): 615 men about 8 ms in battle, 17 to 37 ms deploying (the order's own search for free spots); 1320 men 16 ms and up to 160 ms.
+- **Cost** (headless, one update when the pointer has moved 0.25 m): 615 men about 8 ms in battle, 17 to 37 ms deploying (the order's own search for free spots); 1320 men 16 ms and up to 160 ms. So a costly update is followed by a pause of `MARK_PACE` 3 times
+  its own length: the drag stays smooth and the marks follow a little later, also when the pointer rests.
 
+## Victory and defeat (owner note 31, 2026-12-25)
+
+- **Battle:** standard unrolls in 0.9 s, stays to 3.0 s with its fade (`EndBanner`), 34 % of the window high under the top bar, the word at 74 % so the winners are seen between. It counts real seconds, also at double speed.
+- **Campaign:** standard raised in 2.6 s or falls after 1.1 s in 1.7 s (`EndingScreen`), then the words fade in; a sentence a line so the longest fits 1280.
+- **Cheer:** loops of 1.2 s (men, beasts), 1.4 s (riders), 1.5 s (giants), `GameData.CHEER`. All 63 clip ids are in use, so it is a second clip texture, not new clips.
+- **Music:** `victory_music.ogg` 51 s and `defeat_music.ogg` 53 s, ACE-Step, looped; spectrograms show notes and beats, not noise. Not yet heard by the owner.
