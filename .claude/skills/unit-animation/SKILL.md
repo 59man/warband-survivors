@@ -5,6 +5,8 @@ description: Use when making, changing or judging how a troop, mount, monster or
 
 # How units move in this game
 
+**First read [mistakes.md](mistakes.md), all of it.** It lists what went wrong before. Go through it again at the end.
+
 Units have no Godot skeleton. A model's vertices carry a part id and a joint, and the vertex shader turns each stiff part round its joint, from clips
 in `GameData.ANIM`. That is what lets one MultiMesh draw a whole troop type.
 
@@ -15,6 +17,7 @@ in `GameData.ANIM`. That is what lets one MultiMesh draw a whole troop type.
 | Which clip a unit plays | `GameData.rig_of`, `attack_clip_of`, `clip_for`; a block's `rig` and `attack_clip` |
 | Playing and blending | `view/unit_renderer.gd`, `view/unit_anim.gdshaderinc` |
 | Parts and joints of the models | `tools/blender/units.py` |
+| How each weapon is really used, and how good each clip was on 2026-12-23 | `docs/refs/weapon-animation-reference.md` |
 
 ## Order of work
 
@@ -36,6 +39,17 @@ in `GameData.ANIM`. That is what lets one MultiMesh draw a whole troop type.
 - **Looks never change a rule:** a clip changes no damage, no reload and no time in `sim/`. It fits the time the sim gives it.
 - **Few clips:** at most `ANIM_MAX_CLIPS` ids. Use an existing clip where it fits.
 
+## What makes a motion good
+
+- **Weight is time.** Small and light: short and quick. Big and heavy: slow to start, slow to stop, and the whole body takes part.
+- **Contrast.** A strike looks fast because the wind-up before it was slow. Hold the wind-up for a moment.
+- **Speed changes.** Slow out of a pose, fast through the middle, slow into the next.
+- **Arcs.** Hands, weapon tips and heads travel in curves; only a thrust is straight.
+- **What hangs comes late:** cloak, tail, chain and plume start after the body and stop after it.
+- **Alive when idle:** breathing, weight from foot to foot, a look aside. Small and slow, so it does not draw the eye.
+- **Guard is the normal pose in a fight:** feet wide, left foot forward, knees bent, hips low, both hands on the weapon, a pause between blows.
+- **Quick test when it feels wrong:** play it a third faster and a third slower (`tools/anim_page.sh 1.3`, then `0.7`). Often only the time is wrong.
+
 ## Checks
 
 | What | Command |
@@ -53,14 +67,15 @@ frozen in battle while every posed picture was right.
 - **Parts first.** Can it be done with stiff parts and the present clips? Men, conquistadors and engines: yes.
 - **Baked bones** (bones in Blender, their positions saved in a texture, read by the shader, still one MultiMesh) are an idea for animals and snakes, not built and not
   measured: note 75 in `docs/notes.md`. Do not start them for one troop alone. No `Skeleton3D` per unit: battles have 500 to 3000 men.
-- **Spider:** eight legs in two groups of four that take turns, neighbours on a side never in the same group; the body stays level.
+- **Spider:** eight legs in two groups of four that take turns, neighbours on a side never in the same group; the body stays level. A planted foot stays on its spot until its next step.
 - **Snake:** a wave that runs from head to tail and grows towards the tail; the body follows the path of the head.
 - **Volley by ranks:** the front rank shoots, crouches and reloads low; the rank behind shoots over it.
 
-## The owner's corrections: ask each one
+## Before saying it is done
 
-- The weapon visibly moves when seen from the battle camera (2026-12-22).
-- A shooter really moves when he shoots in a battle (2026-12-22).
-- The movement starts from the feet: a step, weight on the front leg; walking and running have knees and feet that meet the ground (note 29).
+1. Go through `mistakes.md` line by line for this motion.
+2. Say in the reply what was looked at (film strip, page, battle) and what was not.
+3. A correction from the owner goes into `mistakes.md` at once, in the commit that queues his note.
 
-Each new correction of his becomes a line here at once, in the commit that queues his note.
+The section "What makes a motion good" and some of the known traps are put in our own words from dylantarre/animation-principles (MIT) and
+linegel/threejs-complete-set-of-skill, `threejs-procedural-creatures` (ISC), read 2026-12-25.
