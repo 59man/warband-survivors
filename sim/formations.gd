@@ -256,19 +256,21 @@ static func _spacing(band: Dictionary) -> Dictionary:
 	var sh: Dictionary = GameData.SHAPES[band.shape]
 	var classes: Array = sh.get("classes", [])
 	var cls: String = GameData.UNITS[band.key].cls
-	return spacing_of(band.shape if classes.is_empty() or cls in classes else "line", cls)
+	return spacing_of(band.shape if classes.is_empty() or cls in classes else "line", band.key)
 
 
-static var _roomy := { } # [shape, class] to its spacing, for the classes with `room`
+static var _roomy := { } # [shape, troop] to its spacing, for the troops with `room`
 
 
-## SHAPES[shape] with the file and row that class `cls` needs (CLASSES `room`: riders stand wider and deeper).
-static func spacing_of(shape: String, cls: String) -> Dictionary:
+## SHAPES[shape] with the file and row that troop `key` needs (`room` of its block, else of its class: riders and steam carts
+## stand wider and deeper).
+static func spacing_of(shape: String, key: String) -> Dictionary:
 	var sh: Dictionary = GameData.SHAPES[shape]
-	var room: Vector2 = GameData.CLASSES.get(cls, { }).get("room", Vector2.ONE)
+	var d: Dictionary = GameData.UNITS[key]
+	var room: Vector2 = d.get("room", GameData.CLASSES.get(d.cls, { }).get("room", Vector2.ONE))
 	if room == Vector2.ONE:
 		return sh
-	var k := [shape, cls]
+	var k := [shape, key]
 	if not _roomy.has(k):
 		_roomy[k] = sh.merged({ file = sh.file * room.x, row = sh.row * room.y }, true)
 	return _roomy[k]
@@ -533,4 +535,4 @@ static func _block(list: Array, c: Vector2, f: Vector2, w := 0) -> void:
 
 ## The shape the units of one class block stand in (all of them share their band's): its file and row spacing.
 static func _shape(list: Array) -> Dictionary:
-	return spacing_of(list[0].shape, list[0].cls) if not list.is_empty() else GameData.SHAPES.line
+	return spacing_of(list[0].shape, list[0].key) if not list.is_empty() else GameData.SHAPES.line

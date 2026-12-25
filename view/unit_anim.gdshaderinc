@@ -18,6 +18,7 @@
 // other clip fades out (k / 14 is its share); k 15: the other clip is a gait and moves the legs, while the first moves the
 // rest. roll = a wheel's turn, 0 to 1: the WHEEL part turns by it about its hub.
 uniform sampler2D clip_tex : filter_nearest, repeat_disable;
+uniform int clip_page = 0; // GameData.clip_page: added to the 6-bit clip ids of this model's rig
 const int CLIP_ROWS = 25;
 const int BODY_ROW = 24;
 const int SPARE_AT_ROW = 23;
@@ -99,6 +100,8 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, vec4 grip,
 	}
 	int b = int(blend + 0.5);
 	int other = b & 63;
+	id += clip_page;
+	other += other > 0 ? clip_page : 0;
 	int k = b >> 6;
 	float other_u = float(c >> 6) / 32.0;
 	int part = int(part_tag.x + 0.5);

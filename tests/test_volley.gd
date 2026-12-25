@@ -121,3 +121,20 @@ func test_a_machine_has_no_morale_and_is_not_healed() -> void:
 	T.ok(c.machine, "a machine")
 	T.eq(c.max_morale, 0.0, "no morale of its own")
 	T.ok(GameData.fear_immune(GameData.UNITS.ribauldequin), "fears nothing")
+
+
+## A cart has no blade to draw: with it, it fired whole volleys at the speed of a sword (found 2026-12-26).
+func test_it_never_fires_faster_than_it_reloads() -> void:
+	var s := battle(Vector2(100, 100), { swarm = 60 }, Vector2(135, 100))
+	var c := cart(s)
+	T.ok(not BattleSim.has_blade(c), "no blade")
+	s.set_blades(0, [c.id] as Array[int], true)
+	T.ok(c.ranged and c.bow.is_empty(), "the order changes nothing")
+	var last := -INF
+	while s.time < 45.0 and not c.dead:
+		s.step()
+		for e in s.events:
+			if e.kind == "volley":
+				T.ok(not e.targets.is_empty(), "no volley into the empty field")
+				T.ok(s.time - last >= c.attack_time - 0.1, "%.1f s after the last" % (s.time - last))
+				last = s.time

@@ -264,6 +264,10 @@ func play(event: Dictionary) -> void:
 			if a != null and t != null and not event.get("ranged", false): # an archer shooting does not lunge
 				a.lunge = LUNGE_TIME
 				a.lunge_dir = (t.cur_pos - a.cur_pos).normalized()
+		"volley":
+			var v: Slot = _slots.get(event.attacker)
+			if v != null and v.dying < 0.0 and v.side != _cheer_side:
+				_play_once(v, _blow_of(v, true))
 		"spell":
 			var c: Slot = _slots.get(event.get("caster", -1))
 			if c != null and c.dying < 0.0:
@@ -361,7 +365,7 @@ func _point_colour(side: int) -> Color:
 	return POINT_OWN if side == _human else POINT_FOE
 
 
-## Side `side` has won: its living men throw up their arms until the renderer goes (note 31). View only. All 63 clip ids
+## Side `side` has won: its living men throw up their arms until the renderer goes (note 31). View only. All 63 clip ids of the men's page
 ## are taken, so the winners' looks get a clip texture of their own in which the idle rows are GameData.CHEER.
 func cheer(side: int) -> void:
 	_cheer_side = side
@@ -597,14 +601,14 @@ func _u_of(s: Slot) -> float:
 
 ## The clip number for the shader: the clip, and the time of the one that fades out or moves the legs (unit_anim.gdshaderinc).
 func _clip_code(s: Slot) -> int:
-	return s.clip + 64 * (int((s.under_u if s.under > 0 else s.last_u) * 32.0) % 32)
+	return s.clip % GameData.CLIP_PAGE + 64 * (int((s.under_u if s.under > 0 else s.last_u) * 32.0) % 32)
 
 
 ## The other clip and its share: 15 = it is a gait that moves the legs, 1 to 14 = it fades out.
 func _blend_code(s: Slot) -> int:
 	if s.clip > 0 and s.under > 0:
-		return s.under + 64 * 15
-	return s.last_clip + 64 * ceili(s.fade * 14.0) if s.clip > 0 and s.last_clip > 0 else 0
+		return s.under % GameData.CLIP_PAGE + 64 * 15
+	return s.last_clip % GameData.CLIP_PAGE + 64 * ceili(s.fade * 14.0) if s.clip > 0 and s.last_clip > 0 else 0
 
 
 ## Shows every drawn unit at its sim position at once, without the slide from the previous step: for units the sim
@@ -710,6 +714,7 @@ func _group_of(key: String, side: int, look: int, mesh: Mesh) -> Group:
 		var m := ShaderMaterial.new()
 		m.shader = _mm_shader
 		m.set_shader_parameter("clip_tex", anim_tables().texture)
+		m.set_shader_parameter("clip_page", GameData.clip_page(GameData.rig_of(key)))
 		m.set_shader_parameter("side_color", _colour_of(side))
 		m.set_shader_parameter("tint_jitter", TINT_JITTER)
 		m.set_shader_parameter("point_color", _point_colour(side))

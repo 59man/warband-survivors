@@ -23,7 +23,7 @@ const BASES := {
 	"cowl": ["torch", "scourge", "shield", "pyre", "sling", "cross", "marshal", "mother", "chain"], # the Cult, foot and shooters
 	"staff": ["lamp", "candle", "grave", "rot", "veil", "brazier", "ember", "fiend", "binder", "prophet"], # every mage
 	"imp": ["ash", "bound"], # summoned
-	"engine": ["ram", "catapult", "martyr", "bone", "rock"],
+	"engine": ["ram", "catapult", "martyr", "bone", "rock", "ribauldequin"],
 }
 const WOOD := Color("#6a4a2a")
 const LEATHER := Color("#8a6a45")
@@ -649,6 +649,12 @@ static func _engine(g: G, d: String) -> void:
 			g.dot(0.76, 0.04, 0.05, BONE.darkened(0.1))
 			g.dot(0.745, 0.035, 0.014, Ink.INK)
 			g.dot(0.775, 0.035, 0.014, Ink.INK)
+		"ribauldequin": # the Crown's steam cart: a boiler with its chimney, the row of barrels in front
+			g.poly([Vector2(0.06, 0.7), Vector2(0.94, 0.7), Vector2(0.94, 0.79), Vector2(0.06, 0.79)], wood)
+			g.poly([Vector2(0.08, 0.4), Vector2(0.5, 0.4), Vector2(0.5, 0.7), Vector2(0.08, 0.7)], LEATHER)
+			g.poly([Vector2(0.34, 0.1), Vector2(0.46, 0.1), Vector2(0.44, 0.4), Vector2(0.36, 0.4)], IRON.darkened(0.2))
+			for y: float in [0.42, 0.51, 0.6]:
+				g.ln([Vector2(0.52, y), Vector2(0.97, y - 0.03)], IRON, W + 0.6)
 		"rock": # the Beasts' rock thrower: a frame and arm hurling a big horned boulder
 			g.poly([Vector2(0.08, 0.7), Vector2(0.92, 0.7), Vector2(0.92, 0.8), Vector2(0.08, 0.8)], wood)
 			g.poly([Vector2(0.34, 0.7), Vector2(0.5, 0.34), Vector2(0.66, 0.7)], wood.darkened(0.1))
@@ -656,5 +662,5 @@ static func _engine(g: G, d: String) -> void:
 			g.ln([Vector2(0.68, 0.03), Vector2(0.62, 0.13)], BONE, W)
 			g.ln([Vector2(0.84, 0.03), Vector2(0.9, 0.13)], BONE, W)
 			g.dot(0.76, 0.1, 0.13, IRON)
-	for x: float in ([0.22, 0.78] if d in ["catapult", "bone", "rock"] else [0.24, 0.56]):
+	for x: float in ([0.22, 0.78] if d in ["catapult", "bone", "rock", "ribauldequin"] else [0.24, 0.56]):
 		g.dot(x, 0.88, 0.09, Ink.INK)

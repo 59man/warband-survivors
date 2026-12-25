@@ -76,6 +76,7 @@ PALETTE = {
     "rot": ("#4e563f", 0.95, 0.0),        # darker rotten patches
     "hide": ("#6e4f38", 0.9, 0.0),
     "glow": ("#a8e63a", 0.5, 0.0),
+    "brass": ("#a87f35", 0.42, 0.55),     # fittings and the sun of the Crown (note 72); does not glow
     "lamp": ("#e9b04c", 0.5, 0.0),        # warm lantern light of the Humans
     "hair": ("#33291f", 1.0, 0.0),        # dark beard
     "grey": ("#8c8a84", 1.0, 0.0),        # grey beard and feather
@@ -446,7 +447,7 @@ RZ = Matrix.Rotation(pi / 2, 4, "Z")  # turns a plate so its u axis runs along Y
 
 
 def legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "leather"), shin=None, stance=.16,
-         fy=(-.12, .10), r=.075, boot_h=.30, bone=.46):
+         fy=(-.12, .10), r=.075, boot_h=.30, bone=.46, still=False):
     """Both legs in a battle stance. Per-leg materials are (left, right) pairs so the two legs can differ.
     bone: length of thigh and shin, shorter = straighter knees (under a long robe)."""
     for i, sx in enumerate((L, R)):
@@ -454,7 +455,7 @@ def legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "leather"),
         ank = V((sx * stance, fy[i], .11))
         knee, _ = ik(hip, ank, bone, bone, (0, -1, 0))
         top = ank + V((0, 0, boot_h))
-        with m.part(LEG_L if sx == L else LEG_R, hip):
+        with m.part(BODY if still else LEG_L if sx == L else LEG_R, hip):
             m.limb(hip, knee, r * 1.15, r * .85, trousers[i])
             m.limb(knee, top, r * .85, r * .72, (shin or trousers)[i])
             m.limb(top, ank, r * .95, r * .88, boots[i])
@@ -560,12 +561,12 @@ def tabard(m, mat_, zt=1.47, zb=.52, w=.155, y=.14, flip=1.0):
         m.plate(pts, .025, mat_, X((0, s * y, 0)))
 
 
-def arm(m, sx, hand, sleeve, forearm, glove="leather", hint=(0, .4, -1), r=.052, l=(.30, .28), shoulder_z=1.40, sw=.25, elbow=False, free=False):
+def arm(m, sx, hand, sleeve, forearm, glove="leather", hint=(0, .4, -1), r=.052, l=(.30, .28), shoulder_z=1.40, sw=.25, elbow=False, free=False, still=False):
     """An arm to `hand`; elbow: a clip can put its hand anywhere (GameData.ANIM `reach`), else it swings stiff from the shoulder; free: it belongs to the trunk and follows
     the weapon (see wield). Returns the hand."""
     sh = V((sx * sw, 0, shoulder_z))
     el, hand = ik(sh, hand, l[0], l[1], hint if free else (sx * .3, hint[1], hint[2]))
-    pid = BODY if free else ARM_L if sx == L else ARM_R
+    pid = BODY if free or still else ARM_L if sx == L else ARM_R
     upper, fore = (UPPER_LEFT, FORE_LEFT) if free and sx == L else (UPPER, FORE)
     with m.part(pid, sh):
         m.shoulder = sh.x + m.off.x if elbow else 0.0
@@ -2722,7 +2723,7 @@ def martyr_ram(m):
             arm(m, L, (.26, -.40, 1.06), "sallow", "bone", "skin", r=.05)
 
 
-NO_VARIANTS = ("hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "brood_chief", "stone_seer", "howl_mother", "ash_prophet", "pyre_marshal", "veil_mother", "castellan", "bone_reeve", "sky_reader", "chain_warden", "ram", "martyr_ram", "mangonel", "bone_catapult", "rock_thrower", "centaur_bow")  # one look only: the Captain, the heroes, engines (their crew are tiny), a horned half-man
+NO_VARIANTS = ("hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "brood_chief", "stone_seer", "howl_mother", "ash_prophet", "pyre_marshal", "veil_mother", "castellan", "bone_reeve", "sky_reader", "chain_warden", "ram", "martyr_ram", "mangonel", "bone_catapult", "rock_thrower", "ribauldequin", "centaur_bow")  # one look only: the Captain, the heroes, engines (their crew are tiny), a horned half-man
 
 
 def write_variants(keys, n):
@@ -3423,6 +3424,107 @@ def boulder(m, c, r=.16):
         p = V(c) + V((cos(a) * r * .7, sin(a) * r * .55, r * .45))
         m.limb(p, p + V((cos(a) * r * .5, sin(a) * r * .35, r * .3)), r * .3, 0, "grey", n=4)
     return c
+
+
+# ---------------------------------------------------------------- The Sun-Forged Crown (note 72)
+@unit("ribauldequin", "Ribauldequin", "player")
+def ribauldequin(m):
+    # a steam cart: two long beams on four wheels carry all of it. At the front fourteen barrels in two rows lie in an iron
+    # cradle that rocks on trunnions between two posts; behind it the boiler lies in saddles, its firebox at the rear, its
+    # chimney riveted to the top; a cylinder on each side drives a crank on the rear wheel. The gunner walks at the left with a
+    # match on a pole, the stoker stands on the footboard at the rear, shovel in the coal box
+    for sx in (L, R):
+        m.box((sx * .62, .20, .78), (.18, 4.0, .20), "wood")                     # the beams
+        for y, r in ((-1.15, .50), (1.25, .60)):
+            wheel(m, (sx * .92, y, r), r=r, t=.14)
+            m.box((sx * .62, y, (r + .70) / 2), (.20, .34, .72 - r + .16), "wood")  # axle beds under the beams
+    m.limb((-.92, -1.15, .50), (.92, -1.15, .50), .055, .055, "rust", n=6)      # axles
+    m.limb((-.92, 1.25, .60), (.92, 1.25, .60), .055, .055, "rust", n=6)
+    for y in (-1.70, -.70, .10, 1.0, 1.95):
+        m.box((0, y, .78), (1.10, .16, .16), "wood")                             # cross beams
+    # the barrels: posts, trunnions, cradle, two rows of seven, a sun plate in the band's colour
+    for sx in (L, R):
+        m.box((sx * .62, -1.20, 1.12), (.16, .30, .52), "wood")                  # posts on the beams
+        m.box((sx * .62, -1.20, 1.40), (.18, .22, .10), "rust")                  # iron caps the trunnions turn in
+        m.limb((sx * .62, -.88, .88), (sx * .62, -1.12, 1.30), .05, .045, "wood", n=4)  # braces
+    with m.part(ENGINE_ARM, (0, -1.20, 1.40)):                                   # rocks on the trunnions when it fires
+        m.limb((-.72, -1.20, 1.40), (.72, -1.20, 1.40), .055, .055, "steel", n=8)
+        for y in (-1.62, -1.20, -.78):
+            m.box((0, y, 1.40), (1.02, .09, .38), "rust")                        # iron bands round all the barrels
+        for z in (1.31, 1.49):
+            for k in range(7):
+                x = (k - 3) * .145
+                m.limb((x, -.62, z), (x, -2.12, z), .062, .050, "steel", n=8)    # a barrel ...
+                m.limb((x, -2.05, z), (x, -2.14, z), .064, .064, "rust", n=8)    # ... its muzzle ring
+                m.limb((x, -2.135, z), (x, -2.145, z), .032, .032, "mud", n=6)   # ... and its bore
+        m.box((0, -.60, 1.40), (1.06, .10, .42), "wood")                         # breech board
+        m.box((0, -1.20, 1.605), (.84, .60, .05), "team")                        # cloth over the cradle
+        m.lathe([(.15, 0), (.15, .035), (0, .05)], 10, "brass", X((0, -1.20, 1.625)))  # the sun: a brass disc ...
+        for a in range(8):
+            t = a * pi / 4
+            m.limb((.14 * cos(t), -1.20 + .14 * sin(t), 1.64), (.27 * cos(t), -1.20 + .27 * sin(t), 1.635), .035, 0, "brass", n=4)  # ... with its rays
+    # the boiler in its saddles
+    for y in (-.15, .85):
+        m.box((0, y, .98), (.90, .14, .28), "rust")                              # saddles on the cross beams' height
+        m.box((0, y, .87), (1.30, .16, .08), "wood")
+    m.lathe([(0, -.84), (.30, -.82), (.44, -.74), (.44, .80), (.40, .88), (0, .92)], 12, "rust", X((0, .35, 1.42)) @ Matrix.Rotation(-pi / 2, 4, "X"))
+    for y in (-.38, .10, .60, 1.05):
+        m.limb((0, y - .035, 1.42), (0, y + .035, 1.42), .465, .465, "steel", n=12)  # hoops
+    m.box((0, 1.42, 1.28), (.92, .56, .84), "steel")                             # firebox on the beams, joined to the boiler
+    m.box((0, 1.715, 1.18), (.44, .04, .34), "rust")                             # its door ...
+    m.box((0, 1.74, 1.10), (.30, .02, .06), "lamp")                              # ... with the glow in the slit
+    m.limb((0, -.20, 1.80), (0, -.20, 2.75), .15, .13, "rust", n=10)             # chimney out of the boiler's top
+    m.limb((0, -.20, 1.80), (0, -.20, 1.92), .20, .18, "steel", n=10)            # its collar
+    m.lathe([(.13, 0), (.22, .16), (.20, .20), (.12, .20)], 10, "steel", X((0, -.20, 2.70)))  # its crown
+    m.limb((0, .60, 1.84), (0, .60, 2.02), .11, .09, "brass", n=8)               # brass steam dome
+    m.blob((0, .60, 2.03), (.10, .10, .07), "brass", n=8)
+    # a cylinder on each beam, its rod into the gear case on the rear axle, inside the wheel (a crank on the wheel's face
+    # would stand still while the wheel turns)
+    for sx in (L, R):
+        m.box((sx * .74, .02, .98), (.20, .16, .24), "rust")                     # bracket on the beam
+        m.limb((sx * .84, -.26, 1.02), (sx * .84, .34, 1.02), .12, .12, "steel", n=8)
+        m.limb((sx * .82, .30, 1.02), (sx * .775, 1.05, .84), .035, .035, "steel", n=5)  # the rod
+        m.limb((sx * .70, 1.25, .60), (sx * .84, 1.25, .60), .27, .27, "rust", n=10)     # the gear case round the axle
+        m.limb((sx * .72, 1.02, .82), (sx * .83, 1.02, .82), .09, .09, "rust", n=8)      # its neck, where the rod goes in
+        m.limb((sx * .84, -.10, 1.10), (sx * .40, -.10, 1.42), .035, .035, "brass", n=5)  # steam pipe into the boiler
+    # the footboard with its coal box
+    m.box((0, 2.05, .91), (1.40, .62, .06), "wood")
+    m.box((-.44, 2.10, 1.14), (.48, .44, .40), "wood")
+    for x, y, r in ((-.54, 2.04, .10), (-.36, 2.16, .11), (-.42, 2.00, .09), (-.55, 2.20, .09)):
+        m.blob((x, y, 1.35), (r, r, .07), "mud", n=5)                            # coal
+    crown_gunner(m, (1.42, -.60, 0))
+    crown_stoker(m, (.30, 2.12, .94))
+
+
+def crown_crew(m, off, still=False):
+    """A crew man of the Crown: breeches, a padded jack, a kettle hat; still: he rides, his legs never walk."""
+    legs(m, trousers=("cloth_dark", "cloth"), boots=("leather", "leather"), stance=.15, fy=(-.10, .08), r=.068, still=still)
+    padded_torso(m, bulk=1.0)
+    belt(m, "leather", w=.34, d=.24)
+    head(m, 1.60)
+    kettle(m, 1.67, 1.05)
+
+
+def crown_gunner(m, off):
+    with m.at(off):
+        crown_crew(m, off)
+        hand = arm(m, R, (-.28, -.42, 1.12), "padded", "cloth_dark", "leather", r=.05)
+        with m.carry(hand):
+            m.limb((-.28, -.42, .30), (-.28, -.42, 2.0), .022, .018, "wood", n=5)  # the linstock, upright through his fist
+            m.limb((-.28, -.42, 1.92), (-.28, -.56, 2.04), .016, .014, "rust", n=4)
+            m.blob((-.28, -.57, 2.05), .03, "lamp", n=4)                          # the burning match
+        arm(m, L, (.24, -.14, .92), "padded", "cloth_dark", "leather", r=.05)
+
+
+def crown_stoker(m, off):
+    with m.at(off), m.part(BODY, (0, 0, 0)):
+        crown_crew(m, off, still=True)
+        hr = arm(m, R, (-.24, -.34, 1.04), "padded", "cloth_dark", "leather", r=.05, still=True)
+        hl = arm(m, L, (.10, -.40, .84), "padded", "cloth_dark", "leather", r=.05, still=True)
+        d = (V(hl) - V(hr)).normalized()
+        m.limb(V(hr) - d * .18, V(hl) + d * .22, .02, .02, "wood", n=5)           # the shovel through both fists
+        m.box(V(hl) + d * .30, (.18, .20, .03), "steel", rot=(.6, 0, 0))
+
 
 
 @unit("rock_thrower", "Rock Thrower", "enemy")

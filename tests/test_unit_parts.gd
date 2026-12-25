@@ -40,6 +40,7 @@ const EXACT := {
 	"charger": [5, 6, 7, 8, 9],
 	# engines: the throwing arm or the wheels, and the crew's legs and arms where it has a crew
 	"mangonel": [1, 2, 3, 4, 10, 11],
+	"ribauldequin": [1, 2, 3, 4, 10, 11], # the rack of barrels is the engine arm; the gunner walks, the stoker rides
 	"bone_catapult": [1, 2, 3, 4, 10, 11],
 	"ram": [1, 2, 3, 4, 10, 11],
 	"martyr_ram": [1, 2, 3, 4, 10, 11], # the ram's beam on its chains is the engine arm
@@ -254,7 +255,7 @@ func _same_arm(key: String, built: Array, arm: Dictionary, hand: Vector3) -> voi
 func test_shooters_have_something_to_shoot():
 	for key: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[key]
-		if not u.has("missile") or u.get("cls", "") == "structure" or key == "shooter": # the hex comes from the head of the staff
+		if not u.has("missile") or u.get("cls", "") == "structure" or key == "shooter" or u.has("volley"): # the hex comes from the head of the staff, the balls out of barrels
 			continue
 		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
 		var clip := GameData.clip_for(GameData.rig_of(key), GameData.attack_clip_of(key))
@@ -282,7 +283,7 @@ func test_shooters_have_something_to_shoot():
 func test_weapons_move_with_the_arms():
 	for key: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[key]
-		if u.get("structure", false) or NOT_CHECKED_CLASSES.has(u.get("cls", "")):
+		if u.get("structure", false) or u.get("machine", false) or NOT_CHECKED_CLASSES.has(u.get("cls", "")):
 			continue
 		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
 		if FAR_BODY.has(key):

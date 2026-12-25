@@ -50,6 +50,7 @@ func _initialize() -> void:
 	var rams := 0
 	var mangonels := 0
 	var rocks := 0
+	var volley_wait := false # --volley: step on until the first Ribauldequin fires, --live=S later is the picture
 	var rock_wait := false # phase 8 Part 3: step on until the first rock event and look at its dust burst
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -111,6 +112,8 @@ func _initialize() -> void:
 			rocks = int(a.get_slice("=", 1))
 		elif a == "--rock":
 			rock_wait = true
+		elif a == "--volley":
+			volley_wait = true
 		elif a == "--captain-wall":
 			captain_wall = true
 		elif a == "--captain-gate":
@@ -256,6 +259,19 @@ func _initialize() -> void:
 		print("ROCK at ", seen, " t=", sim.time)
 		if seen != Vector2.INF:
 			rig.focus = seen # the boulder's landing point is what this shot is for
+	if volley_wait:
+		sim.sides[0].controller = "ai" # somebody leads the carts to their place
+		var end := sim.time + 60.0
+		var fired := false
+		while not fired and sim.time < end:
+			sim.step()
+			view.sync(1.0, BattleSim.STEP, sim.events) # no frame drawn until it fires: the march is long
+			for e in sim.events:
+				if e.kind == "volley" and not fired:
+					fired = true
+					rig.focus = sim.units[e.attacker].pos + e.dir * 6.0 if focus == Vector2.INF else focus
+					focus = rig.focus
+					print("VOLLEY t=", sim.time, " targets=", e.targets.size())
 	var live_end := sim.time + live
 	while sim.time < live_end:
 		sim.step()

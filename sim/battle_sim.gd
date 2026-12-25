@@ -886,9 +886,9 @@ func set_run(side: int, ids: Array[int], on: bool) -> void:
 		sides[side].bands[units[id].band].run = on
 
 
-## True if `u` can change between bow and blade (set_blades): a shooter on foot or mounted, no mage, engine or hero.
+## True if `u` can change between bow and blade (set_blades): a shooter on foot or mounted, no mage, machine or hero.
 static func has_blade(u: SimUnit) -> bool:
-	return (u.ranged or not u.bow.is_empty()) and u.melee_dmg > 0.0 and u.band >= 0 and not u.mage and not u.engine and u.cls != "hero"
+	return (u.ranged or not u.bow.is_empty()) and u.melee_dmg > 0.0 and u.band >= 0 and not u.mage and not u.machine and u.cls != "hero"
 
 
 ## Bow or blade for the whole bands of `ids` (owner note 22): with blades a shooter is a melee man in everything (he closes in on
@@ -2189,7 +2189,7 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 
 ## All barrels of `u` at once, towards `t`: a fan of `volley.barrels` balls over `volley.spread` degrees, each into the first man in
 ## its line within reach. So a deep block suffers and a thin line lets most of the fan by. One that meets an own man is lost, as an
-## arrow into a melee is; with half of them lost `u` holds its fire and looks again GameData.RESHOOT_WAIT later. One `volley` event for the view.
+## arrow into a melee is; with half of them lost, or none on a foe, `u` holds its fire and looks again GameData.RESHOOT_WAIT later. One `volley` event for the view.
 func _volley(u: SimUnit, t: SimUnit) -> void:
 	var aim_at := u.pos.direction_to(t.pos)
 	var rch := _reach[u.id]
@@ -2217,7 +2217,7 @@ func _volley(u: SimUnit, t: SimUnit) -> void:
 			lost += 1
 		elif can_shoot(u, first):
 			struck.append(first)
-	if lost * 2 > n:
+	if lost * 2 > n or struck.is_empty():
 		u.cooldown = GameData.RESHOOT_WAIT
 		return
 	if u.ammo > 0:
@@ -4086,7 +4086,7 @@ func _brawl_target(u: SimUnit, b: Dictionary) -> SimUnit:
 			return man
 	if t == null: # not fighting: is a foe near its block at all? Found once per band per step, not by every man (step cost)
 		if b.near_at != _step_index:
-			var sh: Dictionary = Formations.spacing_of(u.shape, u.cls)
+			var sh: Dictionary = Formations.spacing_of(u.shape, u.key)
 			var deep: float = ceilf(b.ranks.size() / float(b.width)) * sh.row
 			b.near_at = _step_index
 			b.near = _enemy_cell_within(u.side, b.anchor, b.width * sh.file * 0.5 + deep + wide + sqrt(_moved2) + 1.0)

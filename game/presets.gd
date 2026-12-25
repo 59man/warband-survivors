@@ -51,13 +51,16 @@ const SIEGE_DEAD := { swarm = 300, shooter = 40, charger = 20 }
 const DEFENCE_HUMANS := { spearman = 100, recruit = 60, archer = 80 }
 const DEFENCE_DEAD := { swarm = 600, charger = 60, shooter = 40 }
 const SIEGE_LADDERS := 2 # the attacker of siege and defence brings this many ladders (phase 4 Ruling 7)
-const OPEN_FIELD := ["field", "crossing", "roster", "starters"] # army against army in a field arena, both on open ground
+## The Sun-Forged Crown (note 72) as far as it is built: three steam carts behind foot lent by the Humans.
+const CROWN_ARMY := { ribauldequin = 3, halberdier = 60, swordsman = 40, crossbowman = 40 }
+const CROWN_FOE := { swarm = 160, ossuary_guard = 60, bone_spear = 60, barrow_rider = 30 }
+const OPEN_FIELD := ["field", "crossing", "roster", "starters", "crown"] # army against army in a field arena, both on open ground
 const HUMANS_AT := Vector2(40, 50)
 const MIRROR_AT := Vector2(120, 50)
 
 
 static func names() -> Array[String]:
-	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence", "crossing", "roster", "starters"]
+	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence", "crossing", "roster", "starters", "crown"]
 
 
 ## `size` multiplies every troop count exactly (no ceiling here, the measurement needs that); the game applies
@@ -122,6 +125,11 @@ static func make(
 			st.sides = [
 				_side("beasts", "human", "", STARTERS_BEASTS.duplicate(), Vector2.ZERO),
 				_side("cult", "ai", "", STARTERS_FOE.duplicate(), Vector2.ZERO),
+			]
+		"crown":
+			st.sides = [
+				_side("humans", "human", "hero", CROWN_ARMY.duplicate(), Vector2.ZERO),
+				_side("dead", "ai", "", CROWN_FOE.duplicate(), Vector2.ZERO),
 			]
 		"crossing":
 			st.sides = [

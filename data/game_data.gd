@@ -1165,7 +1165,7 @@ const UNITS := {
 	"ribauldequin": { # The Sun-Forged Crown (note 72, docs/plans/sun-forged-crown.md): a steam cart that fires all its barrels at once.
 		# A shooter, not an `engine` (those never aim at troops). `volley`: the fan of balls, `boiler`: its end (BattleSim._volley, _die).
 		name = "Ribauldequin",
-		rig = "engine", attack_clip = "fire",
+		rig = "engine", attack_clip = "volley",
 		missile = "ball",
 		icon = "engine_ribauldequin",
 		faction = "crown",
@@ -1177,6 +1177,7 @@ const UNITS := {
 		hp = 420.0,
 		dmg = 60.0, # one ball
 		volley = { barrels = 14, spread = 24.0 }, # degrees from the first ball to the last
+		muzzle = { ahead = 2.2, height = 1.4, wide = 0.9 }, # metres: where the view draws flash and smoke
 		turn = 40.0,
 		boiler = { radius = 5.0, dmg = 120.0 },
 		reach = 55.0,
@@ -1190,6 +1191,7 @@ const UNITS := {
 		upkeep = 15.0,
 		food = 4.0,
 		radius = 1.2,
+		room = Vector2(2.4, 3.2), # the cart is 2 m wide and 4.2 m long, and its gunner walks beside it
 		cost = 280,
 		recruit = { building = "workshop", level = 1 },
 		batch = 1,
@@ -1960,7 +1962,7 @@ const MISSILES := {
 	javelin = { loose = "throw", lands = "arrow_hit", clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 2.0, radius = 0.026, colour = Color("#8a6a42"), head = Color("#d9cfae"), binding = Color("#6b4a30"), stick = 8.0, scatter = 1.0 },
 	sling_stone = { loose = "throw", lands = "shield", clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
 	stone = { loose = "catapult", lands = "boulder", speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
-	ball = { loose = "crossbow", lands = "arrow_hit", speed = 160.0, arc = 0.0, arc_max = 0.0, length = 0.5, radius = 0.05, colour = Color("#ffd98a"), glow = true, stick = 0.0, scatter = 0.6 }, # step 2 of docs/plans/sun-forged-crown.md gives it its own sound
+	ball = { loose = "musket", lands = "arrow_hit", rise = 0.4, speed = 160.0, arc = 0.0, arc_max = 0.0, length = 0.5, radius = 0.05, colour = Color("#ffd98a"), glow = true, stick = 0.0, scatter = 0.6 }, # a lead ball: a streak of light, gone at once
 	rock = { loose = "throw", lands = "boulder", speed = 30.0, arc = 0.4, arc_max = 30.0, length = 1.4, radius = 0.7, colour = Color("#6e6558"), stick = 0.0, scatter = 0.0 },
 	bone_load = { loose = "catapult", lands = "boulder", speed = 33.0, arc = 0.35, arc_max = 25.0, length = 1.0, radius = 0.4, colour = Color("#d9d3bf"), stick = 0.0, scatter = 0.0 },
 }
@@ -2059,7 +2061,8 @@ const CHEER := {
 		},
 	},
 }
-const ANIM_MAX_CLIPS := 64 # the shader packs a clip id in 6 bits
+const CLIP_PAGE := 64 # the shader packs a clip id in 6 bits: ids 1 to 63 are one page, 65 to 127 the next; all clips of a rig are on one (clip_page)
+const ANIM_MAX_CLIPS := 128
 const ANIM := {
 	idle = { # breathing, the weight from foot to foot, a look to each side
 		id = 1, rig = "man", length = 6.0, loop = true, bob = [0.012, 2.0, 0.0], swings = { arm_l = [3.0, 0.0, 2.0], arm_r = [3.0, 0.5, 2.0] },
@@ -2495,17 +2498,17 @@ const ANIM := {
 	},
 	# Engines (wheels roll with the distance travelled, the renderer keeps the angle; crew walk beside it). `then` = the clip that
 	# plays when this one ends: the arm is flung forward at the shot, then winds back while the crew crank the windlass.
-	engine_idle = { id = 26, rig = "engine", length = 4.0, loop = true, swings = { arm_l = [2.0, 0.0], arm_r = [2.0, 0.5] } },
+	engine_idle = { id = 65, rig = "engine", length = 4.0, loop = true, swings = { arm_l = [2.0, 0.0], arm_r = [2.0, 0.5] } },
 	engine_push = {
-		id = 27, rig = "engine", length = 1.0, loop = true, stride = 2.4, bob = [0.012, 3.0, 0.0],
+		id = 66, rig = "engine", length = 1.0, loop = true, stride = 2.4, bob = [0.012, 3.0, 0.0],
 		swings = { leg_l = [28.0, 0.0], leg_r = [28.0, 0.5], arm_l = [6.0, 0.5], arm_r = [6.0, 0.0], engine_arm = [2.0, 0.0, 2.0] },
 	},
 	engine_fire = {
-		id = 28, rig = "engine", length = 0.4, loop = false, then = "engine_wind", swings = { engine_arm = [-125.0, 0.0, 0.25] },
+		id = 67, rig = "engine", length = 0.4, loop = false, then = "engine_wind", swings = { engine_arm = [-125.0, 0.0, 0.25] },
 		keys = { load = [[0.0], [0.02, 0, 0, 0, 1], [1.0, 0, 0, 0, 1]] }, # the stone is on its way
 	},
 	engine_wind = { # the crew crank the arm down, then lift the next stone into the cup
-		id = 29, rig = "engine", length = 7.5, loop = false, # the engines' attack_time (8 s) less the fling
+		id = 68, rig = "engine", length = 7.5, loop = false, # the engines' attack_time (8 s) less the fling
 		swings = {},
 		keys = {
 			engine_arm = [[0.0, -125], [0.76]], load = [[0.0, 0, 0, 0, 1], [0.8, -0.55, 0.75, -0.1, 1], [0.81, -0.55, 0.75, -0.1], [0.94]],
@@ -2513,7 +2516,18 @@ const ANIM := {
 			arm_r = [[0.06], [0.12, -10], [0.18, 25], [0.24, -10], [0.3, 25], [0.36, -10], [0.42, 25], [0.48, -10], [0.54, 25], [0.6, -10], [0.66, 25], [0.72, -10], [0.8, -25], [0.93, 55], [0.99]],
 		},
 	},
-	engine_ram = { id = 30, rig = "engine", length = 0.9, loop = false, swings = { engine_arm = [4.0, 0.0, 1.0, 0.7], leg_l = [20.0, 0.0, 2.0], leg_r = [20.0, 0.5, 2.0] } },
+	engine_volley = { # all barrels at once: the muzzles jump, the cart rocks back; the gunner's match goes down before and up after
+		id = 70, rig = "engine", length = 1.2, loop = false, then = "engine_reload", swings = {},
+		keys = { engine_arm = [[0.0, -7], [0.12, -4], [0.3, 1.5], [0.5, -0.5], [0.7]], body = [[0.0, -2.2], [0.2, 0.8], [0.4, -0.3], [0.6]], arm_r = [[0.0, 22], [0.3, 18], [1.0]] },
+	},
+	engine_reload = { # the barrels tip up, the gunner rams them one after another
+		id = 71, rig = "engine", length = 11.0, loop = false, swings = {},
+		keys = {
+			engine_arm = [[0.0], [0.1, -9], [0.85, -9], [0.95]],
+			arm_l = [[0.1], [0.16, 45], [0.22, 15], [0.28, 45], [0.34, 15], [0.4, 45], [0.46, 15], [0.52, 45], [0.58, 15], [0.64, 45], [0.7, 15], [0.76, 45], [0.86]],
+		},
+	},
+	engine_ram = { id = 69, rig = "engine", length = 0.9, loop = false, swings = { engine_arm = [4.0, 0.0, 1.0, 0.7], leg_l = [20.0, 0.0, 2.0], leg_r = [20.0, 0.5, 2.0] } },
 }
 
 ## What a rig plays while it moves: [share of the troop's top speed it moves at least at, clip] from the slowest up; the clip of
@@ -3877,6 +3891,11 @@ const SPELLS := {
 ## its own), else the key itself (view/unit_renderer.gd, view/map_view.gd, tests).
 static func model_of(key: String) -> String:
 	return UNITS.get(key, { }).get("model", key)
+
+
+## What the shader adds to the 6-bit clip ids of a model of `rig` (CLIP_PAGE).
+static func clip_page(rig: String) -> int:
+	return CLIP_PAGE if rig == "engine" else 0
 
 
 ## The rig a troop's model is drawn with (phase 10 Part 2): its block's `rig`, else man (infantry, shooters, mages, heroes),

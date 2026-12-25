@@ -247,6 +247,9 @@ var spell_fx: SpellFx ## what a spell looks like (phase 10 Part 1), by GameData.
 var _held_deaths := { } # id of a unit a missile in flight kills -> true; it falls when that missile lands (flush_deaths)
 var _rock_pool: Array[CPUParticles3D] = [] # finished dust bursts, reused
 var _puff_pool: Array[CPUParticles3D] = [] # finished arrow-landing puffs, reused
+var _powder_pool: Array[CPUParticles3D] = [] # finished muzzle smoke, reused
+var _flash_pool: Array[CPUParticles3D] = [] # finished muzzle flashes, reused
+var _flash_mesh: QuadMesh
 var _spell_rings: Array[SpellRing] = []
 var _spell_mesh: TorusMesh
 var _markers := { } # side to its pooled MeshInstance3D markers
@@ -455,6 +458,8 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 				_show_raise(e) # phase 8 Part 2: a short rising ring where the fallen came back
 			elif e.kind == "rock":
 				_show_rock(e) # phase 8 Part 3: a dust burst where a boulder landed
+			elif e.kind == "volley":
+				_show_volley(e)
 		_rock_flying.clear()
 
 
@@ -1372,6 +1377,76 @@ func _show_rock(e: Dictionary) -> void:
 	_dust(e.at, _rock_pool, 24, 3.0, 1.0)
 
 
+## All barrels of a cart at once (BattleSim._volley): a flash along the row of muzzles, a bank of smoke, one sound.
+func _show_volley(e: Dictionary) -> void:
+	var u: SimUnit = _sim.units[e.attacker]
+	var muzzle: Dictionary = GameData.UNITS[u.key].muzzle
+	var at := u.pos + u.facing * float(muzzle.ahead)
+	_powder(at, u.facing, ground_height_at(at) + float(muzzle.height), muzzle.wide, u.volley.barrels)
+	noises.append({ clip = "volley", at = u.pos })
+
+
+## Flash and smoke of `shots` shots fired from `at` towards `dir`, side by side over `wide` metres, `height` up.
+func _powder(at: Vector2, dir: Vector2, height: float, wide: float, shots: int) -> void:
+	for smoke: bool in [true, false]:
+		var pool := _powder_pool if smoke else _flash_pool
+		var p: CPUParticles3D = pool.pop_back() if not pool.is_empty() else _new_powder(smoke, pool)
+		p.amount = maxi(2, roundi(shots * (3.5 if smoke else 1.5) * BURST_SHARE[Settings.detail]))
+		p.emission_box_extents = Vector3(wide * 0.5, 0.12, 0.1)
+		p.transform = Transform3D(Basis.looking_at(Vector3(dir.x, 0, dir.y)), Vector3(at.x, height, at.y))
+		p.restart()
+
+
+func _new_powder(smoke: bool, pool: Array[CPUParticles3D]) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.direction = Vector3.FORWARD
+	p.local_coords = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.custom_aabb = AABB(Vector3(-15, -5, -20), Vector3(30, 20, 30))
+	var fade := Gradient.new()
+	if smoke:
+		p.lifetime = POWDER_TIME
+		p.explosiveness = 0.93
+		p.spread = 16.0
+		p.initial_velocity_min = 3.0
+		p.initial_velocity_max = 9.0
+		p.damping_min = 4.0
+		p.damping_max = 6.0
+		p.gravity = Vector3(0.35, 0.22, 0.0) # the slight wind of the smoke columns
+		p.scale_amount_min = 1.8
+		p.scale_amount_max = 3.6
+		var grow := Curve.new()
+		grow.add_point(Vector2(0.0, 0.25))
+		grow.add_point(Vector2(0.25, 0.75))
+		grow.add_point(Vector2(1.0, 1.0))
+		p.scale_amount_curve = grow
+		fade.set_color(0, POWDER_SMOKE)
+		fade.set_color(1, Color(POWDER_SMOKE, 0.0))
+		fade.add_point(0.35, Color(POWDER_SMOKE, POWDER_SMOKE.a * 0.8))
+		p.mesh = _soft_puff()
+	else:
+		p.lifetime = FLASH_TIME
+		p.explosiveness = 0.6 # not quite together: the volley ripples along the row
+		p.spread = 10.0
+		p.initial_velocity_min = 4.0
+		p.initial_velocity_max = 9.0
+		p.gravity = Vector3.ZERO
+		p.scale_amount_min = 0.35
+		p.scale_amount_max = 0.8
+		fade.set_color(0, FLASH_COLOUR)
+		fade.set_color(1, Color(FLASH_COLOUR.darkened(0.3), 0.0))
+		if _flash_mesh == null:
+			_flash_mesh = _soft_puff().duplicate(true)
+			(_flash_mesh.material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		p.mesh = _flash_mesh
+	p.color_ramp = fade
+	add_child(p)
+	p.finished.connect(pool.append.bind(p))
+	return p
+
+
 ## A one-shot burst of `amount` dust specks at `at`, from the pool `pool` (finished bursts wait in it, OPT-25): the rock's
 ## big burst and an arrow's small puff (PLAY-18) are the same node, so the stone mesh is shared.
 func _dust(at: Vector2, pool: Array[CPUParticles3D], amount: int, speed: float, size: float) -> void:
@@ -1476,6 +1551,10 @@ func _launch_shots(evs: Array) -> void:
 				_flown[i] = true
 				if not _sim.units[e.attacker].splash.is_empty() and _sim.units[e.target].structure:
 					_rock_flying[e.attacker] = _rock_flying.get(e.attacker, 0) + 1
+		elif e.kind == "volley":
+			for id: int in e.targets:
+				if _show_shot(_sim.units[e.attacker], _sim.units[id]):
+					shot[id] = true
 		elif e.kind == "death" and shot.has(e.id):
 			_held_deaths[e.id] = true
 
@@ -1508,7 +1587,8 @@ func _show_shot(from: SimUnit, to: SimUnit) -> bool:
 	missiles.launch(kind, a, b, to.id, _wall_lift(from, to, a, b))
 	if missiles.in_flight() == flying: # MAX_FLYING is reached
 		return false
-	noises.append({ clip = GameData.MISSILES[kind].loose, at = from.pos })
+	if from.volley.is_empty(): # a volley is one sound (_show_volley)
+		noises.append({ clip = GameData.MISSILES[kind].loose, at = from.pos })
 	return true
 
 
@@ -2250,6 +2330,11 @@ const DEBRIS_AMOUNT := 14 # chunks of one burst
 const DEBRIS_TIME := 1.1 # seconds a burst lives
 const DEBRIS_COLOUR := Color("#6b6256")
 const SMOKE_MAX := 12 # columns of a battle: a town has few towers and one gate
+## Black powder (note 72): a flash of a few frames at the muzzle, then white smoke that is blown out, stops and drifts off.
+const POWDER_SMOKE := Color(0.86, 0.85, 0.81, 0.7)
+const POWDER_TIME := 4.5 # seconds a puff hangs in the air
+const FLASH_TIME := 0.12
+const FLASH_COLOUR := Color(1.0, 0.78, 0.36)
 const SMOKE_COLOUR := Color(0.16, 0.15, 0.14, 0.6)
 
 var _rock_flying := { } # attacker id -> boulders it flew this frame, whose `rock` event must not burst a second time
