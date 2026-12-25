@@ -259,4 +259,4 @@ Added 2026-12-24 ("do every note, in order"):
   here); (2) more detail: thicker grass in clumps, pebbles and worn ground in battle; mixed forests, rocks on hills, fields round towns and a softer edge on the map; (3) the battlefield matches its place on the map: its road,
   a town or hills on the horizon, the same kind of forest; (4) perhaps the Forward+ renderer: both scenes draw with it on the RX 9060 XT, but all lights need setting again and the frame rate is not measured. No photo
   textures (`docs/design.md`: low-poly, readable from above). Step 1 can go before note 68; the battlefield's ground in steps 2 and 3 comes after 68, which replaces that ground. Build after the notes round is merged, its
-  branches change both view files. Start step 1 with before and after pictures for him.
+  branches change both view files. Start step 1 with before and after pictures for him. Skills for it: `godot-3d-essentials`, `godot-shaders`.
