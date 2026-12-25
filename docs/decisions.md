@@ -1500,3 +1500,11 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **The computer** draws blades when a regiment has no shot left or half its men fight hand to hand (`BLADES_CLOSE` 0.5), and takes the bows again with no foe within `BLADES_FAR` 20 m.
 - **Wavering and routing have a shape of their own**, not only a colour: an exclamation mark, a torn white flag that flashes, cracks for the Dead, who crumble.
 - **One click on the Captain's portrait selects him**, Shift adds him, a second click brings the camera to him.
+
+## Roads one cell wide, ways that are the cheapest (owner note 61, 2026-12-24)
+
+- **Cause of the double roads:** `AStarGrid2D` guesses 1 a cell for the way still to go, a road cost 0.6, so its answer was often not the cheapest way. Links then took different ways side by side.
+  The path grid's weights are now counted in roads (`MapGrid._weight`), so no cell weighs less than the guess; and a road cell no link uses in the end is land again (`_settle_roads`).
+- **Counted on 120 maps** (`tests/map_check.gd`, 40 seeds a size): maps with double roads 79 before, 0 after; road cells no link uses 1886 before, 0 after.
+- **Armies walk better too**, all factions alike: of 1776 town pairs the way was dearer than the cheapest in 1306, by 8 to 11 % on average and 62 % at most; now in none. A search takes 0.08 to 0.16 ms instead of 0.04 to 0.11.
+- Some neutral towns change their size on the same seed: it follows the length of the way to the nearest home. The balance of a campaign was not measured again.
