@@ -300,3 +300,10 @@ Added 2026-12-24 ("do every note, in order"):
 - [ ] **77. The skulls look funny and odd; they should be more realistic, grimmer and more detailed** (owner, 2026-12-25, after looking at the pictures of the finished towns). Looked up: three simple shapes make them all: `skull` in
   `tools/blender/town_kit.py` (the towns of the Dead, the menu's boards and posts), `beast_skull` in `tools/blender/town_beasts.py` (the Kin's camp and its menu picture) and `skull` in `tools/blender/city.py` (a cube, on the walls and
   buildings in battle). Correcting these three corrects every place. Then draw the towns of the Dead and the Kin and the menu pictures with skulls again.
+- [ ] **78. A proper skill, MCP server or plugin for listening to music and making it with our music model** (owner, 2026-12-25). Looked up and tried: (1) our own ACE-Step build has a listener we never used, `ace-understand`: it writes what it
+  hears (instruments, mood, tempo, key; about 35 s a track). Menu and campaign music 1 fit what was ordered, but `battle_music` is heard as a rock band with electric guitars and `battle_music_dead` as electronic music with
+  synthesizers. A control piece of known notes: key right, tempo 81 for 80, "orchestral fanfare" right, choir missed. So: good for the broad direction, not for details. (2) ACE-Step's own skill `acestep-songwriting` (MIT) tells how to order
+  music: whole sentences with instruments and place, sections in the lyrics field, tempo and key as their own fields. `tools/make_music.sh` does none of that. One remake of the Dead's track that way is heard as "a somber and
+  dramatic orchestral piece" (choir and bell not named). (3) `audio-analyzer-rs` (MCP server, MIT, runs on this computer) measures loudness, tempo, key and sections; it does not judge style. (4) Not fitting: `claude-music` and
+  SongForge need an NVIDIA card; MOSS-Music and the ACE-Step captioner need engines of their own. Recommendation: a project skill `game-music` made of (1) and (2), the listener built into `make_music.sh`, then all tracks listened to and
+  the wrong ones made again.
