@@ -44,6 +44,7 @@ const LADDER_PICK_PX := 16.0 # a right click this near a ladder on the screen pi
 const CURSOR_EVERY := 0.1 # seconds between two looks at what the mouse points at (cursor_at)
 const EDGE_TIME := 4.0 # seconds over which a regiment's losses are smoothed to say who wins a melee (_watch_bands)
 const EDGE_RATIO := 1.5 # it wins (or loses) when it loses this many times less (or more) of itself than its foe
+const MARK_PACE := 3 # the marks of a very large army (50 ms at 1,300 men) wait this many times their own cost, so the drag stays smooth
 const MARK_STEP := 0.25 # metres the pointer moves before the formation marks are computed again
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
@@ -110,6 +111,8 @@ var _drag_from := Vector2.ZERO
 var _drag_add := false # shift was down at the press
 var _marks_from := Vector2.ZERO # the line the marks were last computed for (_preview)
 var _marks_to := Vector2.ZERO
+var _marks_due := Vector2.INF # where the pointer is while the marks wait for their turn (MARK_PACE)
+var _marks_next := 0 # Time.get_ticks_msec() from which they may be computed again
 var _marked_bands := { } # the selection's bands when they were shown
 var _right_down := false # right button down, from _right_from (a ground point) / _right_px (the pixel)
 var _right_from := Vector2.ZERO
@@ -212,6 +215,8 @@ func _process(delta: float) -> void:
 		return
 	var blend := _acc / BattleSim.STEP
 	var move := Vector2.ZERO
+	if _right_down and _marks_due != Vector2.INF:
+		_preview(_marks_due)
 	if view.marks_visible() and _band_set() != _marked_bands: # another selection: these are not its places
 		view.hide_marks()
 	_hold_pointer_for_alt()
@@ -370,6 +375,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					_route_raw.append(p)
 				view.show_route_drag(_route_raw)
 				view.hide_marks()
+				_marks_due = Vector2.INF
 			else:
 				var to := _point_at(e.position)
 				view.show_drag_line(_right_from, to)
@@ -679,9 +685,16 @@ func _band_set() -> Dictionary:
 func _preview(to: Vector2) -> void:
 	if view.marks_visible() and to.distance_squared_to(_marks_to) < MARK_STEP * MARK_STEP and _marks_from == _right_from:
 		return
+	if view.marks_visible() and _marks_from == _right_from and Time.get_ticks_msec() < _marks_next:
+		_marks_due = to # _process shows them when it is time, also if the pointer rests by then
+		return
+	_marks_due = Vector2.INF
 	_marks_to = to
 	_marks_from = _right_from
+	var began := Time.get_ticks_msec()
 	_show_marks(preview_order(_right_from, to))
+	var now := Time.get_ticks_msec()
+	_marks_next = now + (now - began) * MARK_PACE
 
 
 ## True when a right click at screen point `px` would be a move, not an attack, a climb or an aim (right_click_target).
@@ -999,6 +1012,7 @@ func _hit_block(px: Vector2, r: Rect2) -> Variant:
 
 func _end_right() -> void:
 	_right_down = false
+	_marks_due = Vector2.INF
 	view.hide_drag_line()
 	view.hide_marks()
 

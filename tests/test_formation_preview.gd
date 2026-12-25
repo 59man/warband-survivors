@@ -43,7 +43,10 @@ func _button(at: Vector2, down: bool) -> void:
 	vp.push_input(e, true)
 
 
-func _move(at: Vector2) -> void:
+func _move(at: Vector2, paced := false) -> void:
+	for b in vp.get_children():
+		if b is Battle and not paced:
+			b._marks_next = 0 # as if enough time had passed (Battle.MARK_PACE)
 	var e := InputEventMouseMotion.new()
 	e.position = at
 	e.button_mask = MOUSE_BUTTON_MASK_RIGHT
@@ -126,6 +129,24 @@ func test_drag_with_two_classes_of_regiments() -> void:
 	_button(Vector2(980, 500), false)
 	_walk(b)
 	_same(b, marks, func(u: SimUnit) -> Vector2: return u.slot, "several regiments")
+
+
+func test_costly_marks_wait_their_turn_but_end_where_the_pointer_rests() -> void:
+	var b := _start("field")
+	_pick(b)
+	_button(Vector2(300, 540), true)
+	_move(Vector2(980, 500))
+	var first := b.view.mark_places
+	b._marks_next = Time.get_ticks_msec() + 100000
+	_move(Vector2(980, 300), true)
+	T.ok(b.view.mark_places == first, "not yet computed again")
+	b._marks_next = 0
+	b._process(0.0) # the pointer rests: no further mouse event
+	var last := b.view.mark_places
+	T.ok(last != first, "the marks follow without another movement")
+	_button(Vector2(980, 300), false)
+	_walk(b)
+	_same(b, last, func(u: SimUnit) -> Vector2: return u.slot, "after the wait")
 
 
 func test_plain_click_held_shows_the_marks() -> void:
