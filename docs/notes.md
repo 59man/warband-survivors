@@ -265,10 +265,14 @@ Added 2026-12-24 ("do every note, in order"):
   picture and victory and defeat scenes. The rigs of `GameData.GAITS` are man, rider, beast, giant and engine: a spider (eight legs) and a snake each need a new rig and new clips. An invented people, not a real one (`docs/design.md`, setting).
   **His answers, 2026-12-25:** the people are mostly snake hybrids. Being cannibals does three things: they heal in battle by eating the fallen (needs note 74), captives are their food on the campaign map, and they cause fear.
   To settle in the design: how their fear differs from the Hollow Host's (`fear` in a unit block).
+  Bodies are mixed: common troops and spider riders have legs, with a snake head, scales and a tail (the present animations fit); elites and heroes have a snake's lower body instead of legs (new rig). They live in real towns that look
+  like Mayan pyramids.
 - [ ] **72. New faction: Spanish conquistadors with steam, about 17th century** (owner, 2026-12-25). His words: guns, muskets, pistols, carbines, big cannons and the ribauldequin (a cart with many small barrels side by side);
   **the ribauldequin is what he wants most.** Looked up: no troop has gunpowder today; shooters are bows, crossbows and slings, engines are the Mangonel, Bone Catapult and Rock Thrower. New: straight shots with smoke and noise,
   reloading in ranks, a cart that fires a whole volley. The same list of parts as note 71. Our own names and signs, no real crown or order.
   **His answer, 2026-12-25:** the ribauldequin is a mix of the war wagon and the volley cart: it drives by itself on steam, then shoots all its barrels at once.
+  Steam is for the machines only (ribauldequin, big cannons, a few engines); the men look like the 17th century. Weak sides: slow reload; machines need coal; rain raises the chance of a misfire and slows the reload, but not by much.
+  Volley fire by ranks: the first rank shoots and crouches, then the second shoots over it, and so on. Pistols and small carbines reload faster, but are less accurate and reach less far.
 - [ ] **73. More varied land on the generated campaign map: deep forest, jungle (a new kind), mountains, plains; a map need not have all of them** (owner, 2026-12-25). Looked up: the land kinds are plain, hills, forest, marsh, road and ford
   (`CampaignData.MAP_TERRAIN`), laid from noise over the whole map (`campaign/map_grid.gd`), so every map looks like the same mix. New: large areas drawn by lot per map, with jungle, deep forest and mountains as kinds of their own,
   and a battle ground for each (`CampaignData.GROUND`). Belongs with notes 68 and 70. Before 71, whose people live in the jungle.
