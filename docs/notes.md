@@ -119,17 +119,6 @@ Added 2026-12-24 ("do every note, in order"):
   of 3, with a border on the ground round each town that can be raided. Two things to mind: the same number also serves the Cult's converts
   (`own_town_near`) and the supply of a besieger, so raiding needs a number of its own; and towns may lie only 5.5 cells apart, so the areas will
   overlap, and `foe_town_near` takes the first town of the list: it must take the nearest. The computer's Beasts use the same number. Change the help text with it.
-- [ ] **31. Proper animations for the victory and defeat screens, not these bland ones.** Picture: `docs/refs/2026-12-23_defeat_screen_too_bland.png` (the end of a campaign: a red bar
-  "DEFEAT", one sentence, one button on a dark map). Looked up: three places show it, all plain panels that appear at once: the end of a campaign and the
-  result of a battle on the campaign (`game/campaign_scene.gd`), and the end of a battle (`BattleHud.show_result`); only a sound differs. Recommendation: the end of a
-  campaign as a full moving scene, victory: the player's banner is raised over a town, soldiers cheer, fires and sparks; defeat: the town burns, the
-  banner falls, ash and crows; then the sentence and what was reached (turns, towns, battles won). The end of a battle short, about 3 seconds: the winners cheer on
-  the field, a banner with VICTORY or DEFEAT unrolls, then the losses; a click skips it. Look at references first. To ask: one scene for all
-  factions with their own banner and soldiers, or a scene of its own for each faction.
-  **Music too** (second message: no defeat and probably no victory music in the campaign). True for both: at the end of a campaign (`"over"` in
-  `game/campaign_scene.gd`) nothing changes the music, the map's music simply plays on; only the end of a battle has a short sound for each
-  (`BattleAudio.victory` / `defeat`). Recommendation: one victory and one defeat track, made with `tools/make_music.sh`, starting with the scene; the
-  spectrogram checked before they go in, and the owner listens to them.
 - [ ] **32. More pictures for the main menu, like the present street, one for the town of each faction; which one is shown is random at each start of the game.** Looked up: the
   present picture is a street of the Lantern Holds (`tools/blender/menu.py` writes `assets/ui/menu/street.png`, the hanging signs and `places.json`; about 6 minutes to
   draw, 6.5 MB), and `game/main_menu.gd` takes the places of signs and fires from `places.json`, so a second picture needs its own places and little code.
