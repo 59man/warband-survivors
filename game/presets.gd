@@ -128,7 +128,7 @@ static func make(
 			]
 		"crown":
 			st.sides = [
-				_side("humans", "human", "hero", CROWN_ARMY.duplicate(), Vector2.ZERO),
+				_side("crown", "human", "captain_general", CROWN_ARMY.duplicate(), Vector2.ZERO),
 				_side("dead", "ai", "", CROWN_FOE.duplicate(), Vector2.ZERO),
 			]
 		"crossing":

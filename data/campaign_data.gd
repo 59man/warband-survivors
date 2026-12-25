@@ -141,6 +141,16 @@ const CAPTAIN_NAMES := {
 		"Gallow Kess",
 		"The Hollow Reeve",
 	],
+	"crown": [
+		"Rodrigo Vasceal",
+		"Ines Caldera",
+		"Tomas Quillon",
+		"Baltasar Orrante",
+		"Leonor Vexa",
+		"Duarte Salvan",
+		"Isidro Montefer",
+		"Catalina Ruedo",
+	],
 	"cult": [
 		"Brother Ashmael",
 		"Mother Cinder",

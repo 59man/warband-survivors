@@ -34,6 +34,7 @@ const EXACT := {
 	"centaur_bow": [3, 4, 5, 6, 7, 8],
 	"stampede_lord": [3, 4, 5, 6, 7, 8],
 	"brood_chief": [3, 4, 5, 6, 7, 8],
+	"grand_lancer": [1, 2, 3, 4, 5, 6, 7, 8, 9], # a hero on a horse with a neck
 	# riderless beasts: four legs only (the charger is a horse with a neck and no rider)
 	"ghoul_hound": [5, 6, 7, 8],
 	"war_hound": [5, 6, 7, 8],
@@ -53,6 +54,7 @@ const EXACT := {
 const WEAPON_REACH := 0.62
 const WEAPON_UP := 2.6
 const FAR_BODY := {
+	"grand_lancer": "a rider: the horse's cloth lies in front of the man and his plumes are 3 m up, the lance is tagged with the arm",
 	"hero": "the banner on the Captain's back, a standard carried on the body, 4.3 m up",
 	"bramblehide": "its horns and briars grow from the body, they are not carried",
 	"gorehorn": "a bull-man's horns are part of the head",
@@ -68,7 +70,7 @@ const FAR_BODY := {
 	"brood_chief": "a centaur-bodied chief: the horse half's head and horns are body, the glaive is tagged (bone_spear is @held)",
 }
 const NOT_CHECKED_CLASSES := ["cav", "siege"] # mounts and engines: the horse's head and the engine's frame are body
-const HORSES := ["squire", "rider", "outrider", "knight", "barrow_rider", "doom_rider", "pistoleer", "cuirassier"] # man on a horse: man parts + 5 to 9
+const HORSES := ["squire", "rider", "outrider", "knight", "barrow_rider", "doom_rider", "pistoleer", "cuirassier", "grand_lancer"] # man on a horse: man parts + 5 to 9
 
 
 ## {count, ids, uv_ok, uv2_ok, integral, pivots_ok} of one single-surface model.

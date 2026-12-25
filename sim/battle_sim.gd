@@ -1326,7 +1326,8 @@ func use_ability(side: int, k := 0) -> bool:
 	var r2: float = a.radius * a.radius
 	for u in units:
 		if u.side == side and not u.dead and u.pos.distance_squared_to(s.hero.pos) < r2:
-			apply_effect(u, a.effect)
+			if u.powder or not a.get("guns", false):
+				apply_effect(u, a.effect, a.get("guns", false))
 	return true
 
 

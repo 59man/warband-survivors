@@ -308,6 +308,14 @@ static func engine_words(d: Dictionary) -> String:
 static func role_words(key: String) -> String:
 	var d: Dictionary = GameData.UNITS[key]
 	var out: Array[String] = []
+	if d.has("volley"):
+		out.append("fires %d barrels at once, not over your own men" % d.volley.barrels)
+	if d.get("salvo", false):
+		out.append("shoots rank by rank")
+	if d.has("splash") and not d.get("engine", false): # an engine says it itself below
+		out.append("its shot bursts among them")
+	if d.get("powder", false):
+		out.append("may misfire in rain")
 	if int(d.get("cleave", 1)) > 1:
 		out.append("hits %d men at a blow" % d.cleave)
 	if float(d.get("gate_mult", 1.0)) > 1.0:

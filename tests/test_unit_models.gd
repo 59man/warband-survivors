@@ -101,6 +101,7 @@ func test_beasts_models_exist():
 ## Phase E Task 10: variety inside a regiment. Troops with a human head have the plain model plus <key>_v1 and <key>_v2
 ## (tools/blender/units.py --variants 3); the Captain, engines and monsters keep one look.
 const VARIED := [
+	"pikeman", "musketeer", "swordbearer", "grenadier", "pistoleer", "cuirassier", "engineer", "powder_master", # the Crown (note 72)
 	"recruit", "spearman", "hunter", "archer", "squire", "rider", "swordsman", "halberdier", "crossbowman", "longbowman",
 	"outrider", "knight", "lamp_sister", "chaplain", "ossuary_guard", "gravebow", "barrow_rider", "zealot", "flagellant",
 	"ashguard", "pyre_warden", "slinger", "penitent_xbow", "pyre_priest", "veiled_seer", "ember_mother", "horror_binder",

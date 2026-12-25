@@ -47,7 +47,7 @@ Each step ends with its tests, pictures where something is visible, and an entry
 - [x] 4. The other troops: Pikeman, Swordbearer, Grenadier, Pistoleer, Cuirassier, with models, clips (skill `unit-animation`) and portraits.
 - [x] 5. Engineer and Powder Master: repair, reload, grenades. As mage-class data without magic, so a silencing spell does not touch them.
 - [x] 6. Great Cannon: a tower falls in 112 s (`tests/test_volley.gd`). Sieges with it are measured in step 10.
-- [ ] 7. The faction block, four heroes, two rivals, quick battle and army builder. Playable in battle from here.
+- [x] 7. The faction block, four heroes, two rivals, quick battle and army builder. Playable in battle from here.
 - [ ] 8. Campaign: home, start, computer, their buildings, the coal mine and coal, town screen, help pages.
 - [ ] 9. Menu picture, victory and defeat scenes, music track, lessons.
 - [ ] 9b. The computer side sets carts and musketeers on the same ground (seen in the battle picture of 2026-12-26): its shooters' regiments need places beside each other.

@@ -415,8 +415,8 @@ func _build_side(parent: Control, side: int) -> void:
 	ui.clear = UiTheme.button(pick, "Clear", Vector2(76, 44))
 	ui.clear.tooltip_text = "Take every regiment out of this army. The hero stays."
 	ui.clear.pressed.connect(clear_army.bind(side))
-	ui.hero_row = HBoxContainer.new()
-	ui.hero_row.add_theme_constant_override("separation", 6)
+	ui.hero_row = HFlowContainer.new() # long names take a second line instead of widening the panel
+	ui.hero_row.add_theme_constant_override("h_separation", 6)
 	box.add_child(ui.hero_row)
 	ui.hero_buttons = { }
 	_rebuild_heroes(side)
@@ -477,7 +477,7 @@ func _rebuild_cards(side: int) -> void:
 ## none). The chosen one stays pressed; a click sets it (set_hero).
 func _rebuild_heroes(side: int) -> void:
 	var ui: Dictionary = _ui[side]
-	var row: HBoxContainer = ui.get("hero_row")
+	var row: HFlowContainer = ui.get("hero_row")
 	if row == null:
 		return
 	for ch in row.get_children():

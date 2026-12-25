@@ -2723,7 +2723,7 @@ def martyr_ram(m):
             arm(m, L, (.26, -.40, 1.06), "sallow", "bone", "skin", r=.05)
 
 
-NO_VARIANTS = ("great_cannon", "hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "brood_chief", "stone_seer", "howl_mother", "ash_prophet", "pyre_marshal", "veil_mother", "castellan", "bone_reeve", "sky_reader", "chain_warden", "ram", "martyr_ram", "mangonel", "bone_catapult", "rock_thrower", "ribauldequin", "centaur_bow")  # one look only: the Captain, the heroes, engines (their crew are tiny), a horned half-man
+NO_VARIANTS = ("captain_general", "engine_master", "grand_lancer", "navigator", "great_cannon", "hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "brood_chief", "stone_seer", "howl_mother", "ash_prophet", "pyre_marshal", "veil_mother", "castellan", "bone_reeve", "sky_reader", "chain_warden", "ram", "martyr_ram", "mangonel", "bone_catapult", "rock_thrower", "ribauldequin", "centaur_bow")  # one look only: the Captain, the heroes, engines (their crew are tiny), a horned half-man
 
 
 def write_variants(keys, n):
@@ -3759,6 +3759,149 @@ def great_cannon(m):
             m.limb(hand + V((0, .25, -.95)), hand + V((0, -.22, .95)), .020, .020, "wood", n=5)
             m.limb(hand + V((0, -.20, .86)), hand + V((0, -.27, 1.14)), .075, .075, "hide", n=8)
         arm(m, L, (.20, -.36, 1.18), "padded", "padded", "leather", r=.05)
+
+
+def hero_sash(m, front=.150, back=.150):
+    """A broad sash from the left shoulder to the right hip, chest and back, a knot at the hip."""
+    for sy, d in ((-1, front), (1, back)):
+        path = [(.18, sy * d * .62, 1.475), (.0, sy * (d + .035), 1.27), (-.19, sy * d * .85, 1.03)]
+        for a, b in zip(path, path[1:]):
+            m.limb(a, b, .042, .042, "team", n=4, wide=(1.6, .6))
+    m.limb((.18, -front * .62, 1.475), (.18, back * .62, 1.475), .042, .042, "team", n=4, wide=(1.4, .6))
+    m.blob((-.215, -.02, 1.02), (.05, .07, .05), "team", n=6)
+    m.limb((-.225, -.02, 1.02), (-.25, .0, .74), .035, .050, "team", n=4, wide=(.5, 1))
+
+
+@unit("captain_general", "Captain-General", "player")
+def captain_general(m):
+    m.scale = FOOT * 1.07
+    # the commander of the Crown's foot: blackened three-quarter armour edged in brass, a morion with a great plume, a cloak, a drawn sword and a baton
+    legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "leather"), stance=.18, fy=(-.13, .11), r=.082)
+    torso(m, ["padded", "steel", "steel"], bulk=1.12, d=.13)
+    skirt(m, "cloth_dark", 1.03, .66, .185, .14, n=8, flare=1.32)
+    skirt(m, "team", 1.48, .45, .20, .14, cy=.11, n=8, flare=1.42, mud=None, jit=(0, .10, .04, .14, .06, .12, .0, .08))  # cloak
+    cuirass(m)
+    for z in (1.10, 1.425):
+        m.limb((0, 0, z - .015), (0, 0, z + .015), .228, .240, "brass", n=8, wide=(1, .73))  # brass edges of the plate
+    belt(m, "leather", w=.39, d=.28)
+    m.lathe([(.05, 0), (.05, .02), (0, .03)], 8, "brass", X((0, -.185, 1.33)) @ Matrix.Rotation(pi / 2, 4, "X"))  # the sun on his chest
+    for a in range(8):
+        t = a * pi / 4
+        m.limb((.045 * cos(t), -.188, 1.33 + .045 * sin(t)), (.095 * cos(t), -.186, 1.33 + .095 * sin(t)), .014, 0, "brass", n=4)
+    for sx in (L, R):
+        m.blob((sx * .295, 0, 1.43), (.13, .14, .10), "steel", n=8)
+    m.limb((0, 0, 1.45), (0, 0, 1.545), .17, .11, "bone", n=9)  # white collar
+    head(m, 1.62)
+    morion(m, 1.70, 1.08)
+    for k in range(3):
+        m.limb((0, .10 + k * .05, 1.86 - k * .02), (0, .33 + k * .05, 1.96 - k * .11), .045, .020, "team", n=5, wide=(.6, 1))  # the plume
+    hand = arm(m, R, (-.27, -.32, 1.22), "steel", "steel", "leather", r=.058)
+    sword(m, hand, V((-.02, -.45, .90)), blade=.95)
+    hl = arm(m, L, (.27, -.32, 1.10), "steel", "steel", "leather", r=.058)
+    with m.carry(hl):
+        m.limb(V(hl) + V((-.03, .08, -.10)), V(hl) + V((.04, -.16, .24)), .026, .026, "wood", n=8)  # baton with brass caps
+        m.limb(V(hl) + V((.036, -.145, .22)), V(hl) + V((.045, -.175, .262)), .034, .034, "brass", n=8)
+
+
+@unit("engine_master", "Master of Engines", "player")
+def engine_master(m):
+    m.scale = FOOT * 1.08
+    # broad and scorched: a long leather coat, a heavy apron, goggles over his eyes, a two-handed sledge, a coil of brass pipe and tools on the back
+    legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "steel"), stance=.19, fy=(-.13, .11), r=.086)
+    torso(m, ["leather", "leather", "leather"], bulk=1.26, d=.14)
+    skirt(m, "leather", 1.05, .42, .205, .155, n=8, flare=1.32)
+    m.box((0, -.180, 1.22), (.30, .035, .40), "hide")           # apron, bib and lap
+    m.box((0, -.215, .80), (.32, .035, .46), "hide", rot=(.10, 0, 0))
+    m.box((0, -.200, 1.30), (.13, .02, .13), "team")            # the band's cloth sewn on it
+    belt(m, "team", w=.43, d=.31)
+    for sx in (L, R):
+        m.blob((sx * .33, 0, 1.45), (.14, .14, .10), "steel", n=8)
+        path = [(sx * .13, -.175, 1.41), (sx * .14, 0, 1.50), (sx * .12, .185, 1.38)]
+        for a, b in zip(path, path[1:]):
+            m.limb(a, b, .024, .024, "leather", n=4, wide=(1.3, .7))
+    for z, r in ((1.12, .15), (1.17, .15), (1.22, .15), (1.27, .15)):  # a coil of pipe on his back
+        m.lathe([(r, -.022), (r + .022, 0), (r, .022), (r - .022, 0), (r, -.022)], 10, "brass", X((0, .30, z)))
+    m.box((0, .19, 1.20), (.30, .06, .34), "wood")               # the board it hangs on
+    m.limb((0, 0, 1.45), (0, 0, 1.55), .17, .12, "team", n=8)
+    head(m, 1.62)
+    m.lathe([(.135, .02), (.13, .08), (.08, .14), (0, .155)], 9, "leather", X((0, -.01, 1.655)))  # leather cap
+    m.limb((0, -.01, 1.665), (0, -.01, 1.695), .145, .145, "leather", n=9)
+    for sx in (L, R):
+        m.limb((sx * .052, -.125, 1.665), (sx * .052, -.180, 1.667), .040, .040, "brass", n=8)
+        m.limb((sx * .052, -.178, 1.667), (sx * .052, -.186, 1.667), .028, .028, "mud", n=8)
+    m.limb((0, -.10, 1.55), (0, -.13, 1.43), .085, .035, "cloth_dark", n=6)  # beard
+    with wield(m, "great", ("leather", "leather", "leather"), ("leather", "leather", "leather"), r=.062) as (g, d, edge):
+        side = d.cross(V(edge)).normalized()
+        m.limb(g - d * .30, g + d * .92, .024, .024, "wood", n=6)
+        c = g + d * .92
+        m.limb(c - V(edge) * .19, c + V(edge) * .19, .085, .085, "steel", n=8)
+        for s in (-1, 1):
+            m.limb(c + V(edge) * s * .15, c + V(edge) * s * .19, .097, .097, "brass", n=8)
+        m.limb(c - d * .10, c + d * .12, .036, .036, "rust", n=6)
+
+
+@unit("grand_lancer", "Grand Lancer", "player")
+def grand_lancer(m):
+    m.scale = 1.08
+    # leader of the Crown's horse: bright armour, a burgonet with a crest of plumes, a long lance with a sun pennon, a caparisoned charger
+    horse(m, "hide")
+    barrel_cloth(m, "team", .98, -.62, k=1.16, steps=8, drops=(.10, .26, .26, .26, .26, .26, .26, .10))
+    with neck(m):
+        m.limb((0, -1.10, 1.70), (0, -1.55, 1.50), .13, .08, "steel", n=4, wide=(.95, 1.0))
+        m.lathe([(.045, 0), (.045, .02), (0, .03)], 8, "brass", X((0, -1.34, 1.690)) @ Matrix.Rotation(.45, 4, "X"))
+        m.plate([(-.05, 0), (.05, 0), (.08, .30), (-.03, .42)], .035, "team", X((0, -1.03, 1.90)) @ RZ)
+    m.box((0, .08, 1.55), (.36, .54, .10), "leather")
+    with m.at((0, 0, .70)):
+        seat(m, sx_leg=.40, foot_y=-.06, trousers="steel", boots="steel")
+        torso(m, ["steel", "steel", "steel"], bulk=1.14, d=.13)
+        skirt(m, "team", 1.03, .76, .185, .135, flare=1.30)
+        cuirass(m)
+        hero_sash(m, .165, .165)
+        belt(m, "leather", w=.39, d=.28)
+        m.limb((0, 0, 1.45), (0, 0, 1.56), .165, .125, "steel", n=8)
+        head(m, 1.62)
+        m.lathe([(.145, -.09), (.155, .06), (.125, .15), (0, .20)], 8, "steel", X((0, -.01, 1.64)))
+        m.box((0, -.155, 1.64), (.17, .02, .026), "mud")
+        m.box((0, -.165, 1.70), (.21, .11, .018), "steel", rot=(.25, 0, 0))
+        for k in range(3):
+            m.limb((0, .02 + k * .05, 1.82 - k * .01), (0, .20 + k * .08, 2.00 - k * .10), .045, .025, "team", n=5, wide=(.6, 1))
+        for sx in (L, R):
+            m.blob((sx * .295, 0, 1.43), (.13, .14, .10), "steel", n=8)
+        arm(m, L, (.16, -.44, 1.12), "steel", "steel", "leather", r=.056, hint=(0, .2, -1))
+        hand = arm(m, R, (-.27, -.28, 1.20), "steel", "steel", "steel", r=.056)
+        tip = polearm(m, hand, V((0, -.97, .10)), back=.8, front=3.2, head="spear", r=.026)
+        with m.carry(hand):
+            m.plate([(0, .05), (.44, .17), (.30, .04), (.70, -.04), (.42, -.13), (0, -.06)], .02, "team", X(tip + V((0, .12, 0))) @ RZ)
+
+
+@unit("navigator", "Navigator", "player")
+def navigator(m):
+    m.scale = FOOT * 1.05
+    # the one who found the way here: a long weathered coat, a cloak, a wide hat, a brass star-ring in the left hand, a curved hanger in the right, a spyglass
+    legs(m, trousers=("cloth", "cloth"), boots=("leather", "leather"), stance=.17, fy=(-.12, .10))
+    torso(m, ["cloth_dark", "cloth_dark", "cloth_dark"], bulk=1.06)
+    skirt(m, "cloth_dark", 1.03, .46, .18, .135, n=8, flare=1.36)
+    skirt(m, "team", 1.48, .62, .19, .135, cy=.10, n=8, flare=1.42, mud=None, jit=(0, .12, .04, .18, .06, .14, .0, .1))  # half cloak
+    m.box((0, -.150, 1.24), (.12, .03, .40), "bone")      # shirt front between the lapels
+    belt(m, "leather", w=.38, d=.27)
+    m.limb((.21, -.10, .96), (.24, .16, .84), .034, .030, "leather", n=8)  # spyglass at the belt
+    m.limb((.205, -.13, .973), (.212, -.08, .95), .042, .042, "brass", n=8)
+    m.limb((.236, .12, .858), (.246, .19, .826), .037, .037, "brass", n=8)
+    m.limb((0, 0, 1.44), (0, 0, 1.54), .15, .105, "bone", n=8)
+    head(m, 1.62)
+    m.limb((0, -.10, 1.55), (0, -.125, 1.46), .07, .025, "cloth_dark", n=6)  # short beard
+    felt_hat(m, 1.70, 1.10)
+    hand = arm(m, R, (-.28, -.32, 1.18), "cloth_dark", "cloth_dark", "leather", r=.052)
+    sword(m, hand, V((-.04, -.50, .80)), blade=.78)
+    hl = arm(m, L, (.25, -.36, 1.24), "cloth_dark", "cloth_dark", "leather", r=.052)
+    with m.carry(hl):  # astrolabe: a ring on a loop, a bar across it
+        c = V(hl) + V((0, -.02, -.20))
+        m.limb(V(hl), c + V((0, 0, .13)), .010, .010, "brass", n=4)
+        for k in range(10):
+            a, b = k * pi / 5, (k + 1) * pi / 5
+            m.limb(c + V((.12 * cos(a), 0, .12 * sin(a))), c + V((.12 * cos(b), 0, .12 * sin(b))), .017, .017, "brass", n=4)
+        m.limb(c + V((-.115, 0, -.05)), c + V((.115, 0, .05)), .014, .014, "brass", n=4)
+        m.blob(c, (.026, .026, .026), "brass", n=6)
 
 
 @unit("ribauldequin", "Ribauldequin", "player")

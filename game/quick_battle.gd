@@ -14,7 +14,7 @@ const DESCRIPTIONS := {
 	"mirror": "Two computer armies fight each other. You only watch.",
 	"roster": "Every troop type of both sides in the open, mages too: lamp sisters mend, chaplains steady, corpse-candles burn and rot cantors curse.",
 	"starters": "You lead the Beasts, every type of them: brutes, centaurs, hounds, horn-callers and two Horned Colossi, against the Cult and its summoned demons.",
-	"crown": "The Sun-Forged Crown's first machine: three Ribauldequins, steam carts that fire fourteen barrels at once, behind foot lent by the Humans, against the Dead. Keep their front clear.",
+	"crown": "The Sun-Forged Crown: pikes hold the line, musketeers fire rank by rank, three steam carts fire fourteen barrels at once, against the Dead. Keep the ground before the guns clear: they do not shoot through your own men.",
 	"crossing": "Your army faces twice its number of the dead across a river. They cross by the bridge or the ford.",
 	"build": "Pick two factions of the four, each side's gold (5000 to 40000) and who plays it, then buy troops by the batch. A siege prices the wall, the towers and the ladders too.",
 	"siege": "Your army storms a walled town with %d ladders. Break the gate or climb, then hold the yard in front of the keep for %d s."

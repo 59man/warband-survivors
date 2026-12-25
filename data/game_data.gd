@@ -1165,7 +1165,7 @@ const UNITS := {
 	"musketeer": { # The Sun-Forged Crown (note 72): fires by ranks (`salvo`, BattleSim._ranks_turn), hard and flat, and reloads long
 		name = "Musketeer",
 		missile = "ball",
-		icon = "bow_musket",
+		icon = "hat_musket",
 		faction = "crown",
 		cls = "rng",
 		sub = "musket",
@@ -1183,12 +1183,78 @@ const UNITS := {
 		arc = false,
 		attack_time = 9.0,
 		speed = 8.0,
-		pierce = 4,
+		pierce = 3,
 		upkeep = 1.6,
 		radius = 0.45,
 		cost = 45,
 		recruit = { building = "range", level = 1 },
 		morale = 48.0,
+		up = 55,
+		next = ["grenadier"],
+	},
+	"captain_general": { # The Sun-Forged Crown (note 72)
+		name = "Captain-General",
+		icon = "hat_plume",
+		faction = "crown",
+		cls = "hero",
+		abilities = ["pike_and_shot"],
+		start = { army_dmg = 0.05, army_morale = 0.05 },
+		skill_weights = { banner_of_war = 3, shield_drill = 2, iron_resolve = 2, blade_master = 2, field_rations = 1, hard_to_kill = 1 },
+		hp = 720.0,
+		dmg = 21.0,
+		reach = 6.0,
+		attack_time = 0.42,
+		speed = 9.2,
+		radius = 0.65,
+	},
+	"engine_master": {
+		blow = "club",
+		attack_clip = "cleave",
+		name = "Master of Engines",
+		icon = "hat_goggles",
+		faction = "crown",
+		cls = "hero",
+		abilities = ["full_steam"],
+		start = { upkeep = -0.1 },
+		skill_weights = { field_rations = 3, hardened = 2, iron_swing = 2, iron_resolve = 1, shield_drill = 1, hard_to_kill = 1 },
+		hp = 780.0,
+		dmg = 24.0,
+		reach = 6.0,
+		attack_time = 0.55,
+		speed = 8.6,
+		radius = 0.67,
+	},
+	"grand_lancer": {
+		attack_clip = "thrust",
+		rig = "rider",
+		name = "Grand Lancer",
+		icon = "horse_pennon",
+		faction = "crown",
+		cls = "hero",
+		abilities = ["sound_the_charge"],
+		start = { army_speed = 0.05, hero_dmg = 0.1 },
+		skill_weights = { blade_master = 3, forced_march = 2, iron_swing = 2, hardened = 2, plunderer = 1, hard_to_kill = 1 },
+		hp = 740.0,
+		dmg = 24.0,
+		reach = 6.5,
+		attack_time = 0.5,
+		speed = 12.5,
+		radius = 0.7,
+	},
+	"navigator": {
+		name = "Navigator",
+		icon = "hat_ring",
+		faction = "crown",
+		cls = "hero",
+		abilities = [],
+		start = { sight = 2, points = 2 },
+		skill_weights = { scout_eyes = 3, forced_march = 3, swift_march = 2, plunderer = 2, field_rations = 1, hard_to_kill = 1 },
+		hp = 620.0,
+		dmg = 18.0,
+		reach = 6.0,
+		attack_time = 0.42,
+		speed = 10.0,
+		radius = 0.62,
 	},
 	"pikeman": { # The Sun-Forged Crown (note 72)
 		name = "Pikeman",
@@ -1212,6 +1278,8 @@ const UNITS := {
 		cost = 28,
 		recruit = { building = "barracks", level = 1 },
 		morale = 60.0,
+		up = 45,
+		next = ["swordbearer"],
 	},
 	"swordbearer": { # The Sun-Forged Crown (note 72)
 		name = "Swordbearer",
@@ -1329,6 +1397,8 @@ const UNITS := {
 		cost = 48,
 		recruit = { building = "stable", level = 1 },
 		morale = 50.0,
+		up = 70,
+		next = ["cuirassier"],
 	},
 	"cuirassier": { # The Sun-Forged Crown (note 72)
 		name = "Cuirassier",
@@ -1406,6 +1476,7 @@ const UNITS := {
 		room = Vector2(2.4, 3.2), # the cart is 2 m wide and 4.2 m long, and its gunner walks beside it
 		cost = 280,
 		recruit = { building = "workshop", level = 1 },
+		regiment = 1, # each cart is a regiment of its own, as an engine is
 		batch = 1,
 	},
 	"rock_thrower": { # phase 8 Part 3 Task 3: the Beasts' siege engine, a horned brute that hurls boulders (design D). It shoots
@@ -1988,6 +2059,18 @@ const FACTIONS := {
 		rivals = [
 			{ name = "The Redmaw Clan", colour = Color("#a4572f") },
 			{ name = "The Stormhoof Herd", colour = Color("#4f7a52") },
+		],
+	},
+	"crown": { # note 72, docs/plans/sun-forged-crown.md
+		name = "The Sun-Forged Crown",
+		colour = Color("#d9a520"),
+		campaign = false, # until its towns are built (step 8)
+		hero = "captain_general",
+		heroes = ["captain_general", "engine_master", "grand_lancer", "navigator"],
+		recruits = [["pikeman", "musketeer"], ["pistoleer"], ["engineer", "powder_master"], ["ribauldequin", "great_cannon"]],
+		rivals = [
+			{ name = "The Bronze Meridian", colour = Color("#b5562b") },
+			{ name = "The Salt Dominion", colour = Color("#2f8a86") },
 		],
 	},
 	"cult": {
@@ -3181,6 +3264,9 @@ const EFFECTS := {
 	"grave_vigour": { time = 10.0, attack_speed = 1.25, dmg_taken = 0.85 }, # the Bone Reeve's
 	"tail_wind": { time = 8.0, speed = 1.35 }, # the Sky Reader's
 	"chained": { time = 10.0, morale_loss = 0.25 }, # the Chain Warden's
+	"pike_and_shot": { time = 9.0, attack_speed = 1.2, armour = 1.0 }, # the Captain-General's (the three are first guesses, see tests/hero_check.gd)
+	"full_steam": { time = 10.0, attack_speed = 1.4, speed = 1.4 }, # the Master of Engines'
+	"charge_call": { time = 8.0, speed = 1.25, dmg = 1.15 }, # the Grand Lancer's
 	"quick_match": { time = 9.0, attack_speed = 1.3 }, # the Powder Master's
 }
 ## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
@@ -3200,6 +3286,31 @@ const ABILITIES := {
 		wait = 30.0,
 		effect = "steadfast",
 		desc = "troops within 20 m of the hero have 2 more armour and lose half as much morale for 8 s (ready again after 30 s).",
+	},
+	"pike_and_shot": {
+		name = "Pike and shot",
+		icon = "war_cry",
+		radius = 20.0,
+		wait = 30.0,
+		effect = "pike_and_shot",
+		desc = "troops within 20 m of the hero attack and load 20 % faster and have 1 more armour for 9 s (ready again after 30 s).",
+	},
+	"full_steam": {
+		name = "Full steam",
+		icon = "charge",
+		radius = 25.0,
+		wait = 35.0,
+		effect = "full_steam",
+		guns = true, # guns and machines only, which no other ability reaches
+		desc = "guns and machines within 25 m of the hero load 40 % faster and move 40 % faster for 10 s (ready again after 35 s).",
+	},
+	"sound_the_charge": {
+		name = "Sound the charge",
+		icon = "charge",
+		radius = 20.0,
+		wait = 30.0,
+		effect = "charge_call",
+		desc = "troops within 20 m of the hero move 25 % faster and deal 15 % more damage for 8 s (ready again after 30 s).",
 	},
 	"war_horn": {
 		name = "War horn",
@@ -3934,7 +4045,97 @@ const HERO_STORIES := {
 				{ label = "Burn them in the square", effect = { "trait": { army_morale = 0.08, upkeep = -0.06 } } },
 			],
 		},
-	],	"chain_warden": [
+	],
+	"captain_general": [
+		{
+			trigger = { level = 2 },
+			title = "The empty purse",
+			text = "The pay chest is two months behind. The pikes stand in their ranks as always, but nobody sings, and an old sergeant asks what the men should write home.",
+			choices = [
+				{ label = "Pay them from his own chest", effect = { "gold": -150, "trait": { army_morale = 0.1 } } },
+				{ label = "Read them the articles of war", effect = { "trait": { army_dmg = 0.06, army_morale = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "The flag with nine holes",
+			text = "The band's flag has nine shot holes now. The bearers will not have it mended: one hole for each of them who carried it.",
+			choices = [
+				{ label = "Leave the holes", effect = { "trait": { army_morale = 0.08 } } },
+				{ label = "Sew it whole and drill the square", effect = { "trait": { army_armour = 1, army_speed = -0.04 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "Keys on a cushion",
+			text = "The town's elders bring the keys on a cushion and do not look up. Behind them the street is silent, every shutter closed.",
+			choices = [
+				{ label = "Give the keys back", effect = { "trait": { upkeep = -0.08 } } },
+				{ label = "Hang them at the belt", effect = { "gold": 200, "trait": { army_morale = -0.03 } } },
+			],
+		},
+	],
+	"engine_master": [
+		{
+			trigger = { level = 2 },
+			title = "The boiler that sang",
+			text = "One cart hums at night with its fire out. The stokers say it is the men who burst with the last one. The Master of Engines lays an ear to the iron and says nothing.",
+			choices = [
+				{ label = "Take it apart to the last rivet", effect = { "trait": { upkeep = -0.08 } } },
+				{ label = "Let it sing", effect = { "trait": { army_dmg = 0.08, army_morale = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "Three fingers",
+			text = "A valve took three fingers of the left hand. The Master of Engines asks for a hook, a file and a quiet hour.",
+			choices = [
+				{ label = "A hook of good steel", effect = { "trait": { hero_dmg = 0.12 } } },
+				{ label = "A better valve", effect = { "trait": { army_armour = 1 } } },
+			],
+		},
+	],
+	"grand_lancer": [
+		{
+			trigger = { level = 2 },
+			title = "The horse that would not turn",
+			text = "The old charger has begun to run at the guns' smoke as if it were a hedge. It has never yet turned aside.",
+			choices = [
+				{ label = "Ride it still", effect = { "trait": { army_speed = 0.06, hero_hp = -0.06 } } },
+				{ label = "Put it out to grass", effect = { "trait": { hero_hp = 0.1 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "A lance for a stranger",
+			text = "A beaten rider asks for his lance back, to be buried with it. He is not dead yet and does not expect to be long about it.",
+			choices = [
+				{ label = "Give it to him", effect = { "trait": { army_morale = 0.08 } } },
+				{ label = "Keep it over the tent door", effect = { "trait": { hero_dmg = 0.12 } } },
+			],
+		},
+	],
+	"navigator": [
+		{
+			trigger = { level = 2 },
+			title = "The star that is not there",
+			text = "The star ring shows a star where the sky is black. The Navigator has checked it on four nights. On the fifth it has moved nearer.",
+			choices = [
+				{ label = "Steer by it", effect = { "trait": { sight = 1, army_morale = -0.04 } } },
+				{ label = "Scratch it off the ring", effect = { "trait": { army_morale = 0.06 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "The way home",
+			text = "The men ask how far it is to the harbour they came from. The Navigator knows the number of days and knows that no harbour stands there any more.",
+			choices = [
+				{ label = "Tell them", effect = { "trait": { army_dmg = 0.08, army_morale = -0.04 } } },
+				{ label = "Say it is not far", effect = { "trait": { army_speed = 0.06 } } },
+			],
+		},
+	],
+	"chain_warden": [
 		{
 			trigger = { level = 2 },
 			title = "The link that opened",

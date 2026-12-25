@@ -41,7 +41,7 @@ func _campaign_troop(key: String) -> bool:
 
 
 func test_next_is_a_list_of_units_one_tier_up() -> void:
-	T.ok(_pairs().size() == 27, "the four rosters have their promotions (the Beasts 5, the Cult 4; the Dead's second choices add 6): %d" % _pairs().size())
+	T.ok(_pairs().size() == 30, "the four rosters have their promotions (the Beasts 5, the Cult 4; the Dead's second choices add 6, the Crown 3): %d" % _pairs().size())
 	for p in _pairs():
 		var src: Dictionary = GameData.UNITS[p[0]]
 		var dst: Dictionary = GameData.UNITS[p[1]]

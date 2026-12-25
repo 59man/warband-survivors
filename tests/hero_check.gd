@@ -8,6 +8,7 @@ const ARMY := {
 	humans = { swordsman = 40, archer = 30, rider = 20 },
 	dead = { ossuary_guard = 60, gravebow = 30, barrow_rider = 20 },
 	beasts = { gorehorn = 40, centaur_bow = 20, centaur_lancer = 20 },
+	crown = { pikeman = 40, musketeer = 40, cuirassier = 16, ribauldequin = 1 },
 	cult = { ashguard = 40, slinger = 30, fiend_caller = 2 },
 }
 const LIMIT := 400.0 # s; a battle still going then is nobody's

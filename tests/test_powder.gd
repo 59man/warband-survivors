@@ -208,3 +208,25 @@ func test_the_powder_master_hastens_guns_only() -> void:
 	for u in s.units:
 		if u.side == 0:
 			T.eq(u.fx.has("quick_match"), u.powder, "%s" % u.key)
+
+
+## The Master of Engines: his ability reaches guns and machines and nobody else; the Captain-General's reaches men, no machine.
+func test_the_heroes_abilities_reach_their_own() -> void:
+	for hero: String in ["engine_master", "captain_general"]:
+		var st := Presets.make("crown", 1)
+		st.sides[0].hero = hero
+		st.sides[0].units = { ribauldequin = 1, musketeer = 10, pikeman = 10 }
+		var s := BattleSim.new(st)
+		for u in s.units:
+			if u.side == 0:
+				u.pos = s.sides[0].hero.pos + Vector2(1, 1)
+		T.ok(s.use_ability(0), hero + " uses it")
+		var effect: String = GameData.ABILITIES[GameData.UNITS[hero].abilities[0]].effect
+		var got := { }
+		for u in s.units:
+			if u.side == 0 and u.fx.has(effect):
+				got[u.key] = true
+		var want := ["musketeer", "ribauldequin"] if hero == "engine_master" else ["captain_general", "musketeer", "pikeman"]
+		var keys := got.keys()
+		keys.sort()
+		T.eq(keys, want, hero + "'s reaches")
