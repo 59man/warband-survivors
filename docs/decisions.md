@@ -1511,3 +1511,12 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **Counted on 120 maps** (`tests/map_check.gd`, 40 seeds a size): maps with double roads 79 before, 0 after; road cells no link uses 1886 before, 0 after.
 - **Armies walk better too**, all factions alike: of 1776 town pairs the way was dearer than the cheapest in 1306, by 8 to 11 % on average and 62 % at most; now in none. A search takes 0.08 to 0.16 ms instead of 0.04 to 0.11.
 - Some neutral towns change their size on the same seed: it follows the length of the way to the nearest home. The balance of a campaign was not measured again.
+
+## Every man's place while the right button is held (owner note 67, 2026-12-25)
+
+- **A mark for every man**, a small light arrowhead with a dark rim pointing the way he will look, and a yellow arrowhead at the front of each regiment. The yellow drag line stays; the old front-row dots are gone.
+- **Shown** for a right drag, in battle and deploying, and while the button is held still on a plain click that moves (none on a foe, on a ladder or aiming engines, and none with Ctrl, Shift or Alt: those give a face order or a route). Also on the wall-top.
+- **After the order** they stay 2.5 s and fade in 1 s; a new order or another selection clears them at once. Not tied to the men arriving: a long march would keep them up for a minute.
+- **A man whose place is in water or a house gets no mark** (in battle); deploying, he is shown where the order will really put him.
+- **Cost** (headless, one update when the pointer has moved 0.25 m): 615 men about 8 ms in battle, 17 to 37 ms deploying (the order's own search for free spots); 1320 men 16 ms and up to 160 ms.
+
