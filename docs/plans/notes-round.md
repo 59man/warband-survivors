@@ -67,6 +67,8 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [ ] 31. Victory and defeat: eight scenes, two music tracks, a short ending on the battlefield.
 - [ ] 70. The battle map and the campaign map look alike and get more detail. After the merge of this round; step 1 (one look) first, with before and after pictures for him; the battlefield's ground after 68.
 - [ ] 76. The new campaign screen: a hand-drawn map with its land, and faction cards with story, strong and weak sides, playstyle and heroes. A picture of the layout for him first.
+- [ ] 77. Realistic, grim, detailed skulls (three shared shapes in `tools/blender/`), then the pictures that show them drawn again.
+- [x] 78, first half. Skills `game-music` and `acestep-songwriting`, the listening check and the MCP server `audio-analyzer` are installed. Remaking the tracks is put off by the owner (`docs/notes.md`).
 
 ## Part 5: last
 
