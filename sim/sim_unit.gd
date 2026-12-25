@@ -39,6 +39,9 @@ var martyr := false # a Zealot-line troop: an ember_mend heal takes its share fr
 var machine := false # an engine or a steam cart (GameData.UNITS machine): no morale, no fear, no effects, no healing, never raised
 var volley := { } # { barrels, spread }: a shot is a fan of balls (BattleSim._volley)
 var boiler := { } # { radius, dmg }: what its end does round it (BattleSim._die)
+var powder := false # a gun: the weather's powder rule instead of the bows' (BattleSim.apply_weather)
+var misfire := 0.0 # chance that a shot does not go off, from the weather
+var salvo := false # his regiment fires rank by rank (BattleSim._ranks_turn)
 var turn := 0.0 # degrees a second it can turn; 0 = at once. It shoots only at what it faces
 var no_climb := false # a giant (GameData.UNITS no_climb): never climbs a ladder, stands on a wall-top or uses a stair door (audit BUG-22)
 var engine := false # a siege engine (GameData.UNITS engine): hits only structures, not fighting, no morale, never healed
@@ -145,6 +148,8 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.machine = d.get("machine", u.engine)
 	u.volley = d.get("volley", { })
 	u.turn = d.get("turn", 0.0)
+	u.powder = d.get("powder", false)
+	u.salvo = d.get("salvo", false)
 	u.boiler = d.get("boiler", { })
 	if not u.boiler.is_empty():
 		u.boiler = u.boiler.duplicate()

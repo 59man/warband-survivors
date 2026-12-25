@@ -1377,6 +1377,26 @@ func _show_rock(e: Dictionary) -> void:
 	_dust(e.at, _rock_pool, 24, 3.0, 1.0)
 
 
+## The shots of one regiment in one frame: one flash and one bank of smoke along the men who fired, not one a man; one sound too.
+func _show_salvo(men: Array[SimUnit]) -> void:
+	var dir := Vector2.ZERO
+	var mid := Vector2.ZERO
+	for u in men:
+		dir += u.facing
+		mid += u.pos / men.size()
+	dir = dir.normalized() if dir != Vector2.ZERO else men[0].facing
+	var across := dir.orthogonal()
+	var lo := 0.0
+	var hi := 0.0
+	for u in men:
+		lo = minf(lo, (u.pos - mid).dot(across))
+		hi = maxf(hi, (u.pos - mid).dot(across))
+	var muzzle: Dictionary = GameData.UNITS[men[0].key].muzzle
+	var at := mid + dir * float(muzzle.ahead) + across * (lo + hi) * 0.5
+	_powder(at, dir, shot_height(men[0]) - SHOT_HEIGHT + float(muzzle.height), hi - lo + float(muzzle.wide), mini(men.size(), 24))
+	noises.append({ clip = "volley" if men.size() >= 6 else "musket", at = mid })
+
+
 ## All barrels of a cart at once (BattleSim._volley): a flash along the row of muzzles, a bank of smoke, one sound.
 func _show_volley(e: Dictionary) -> void:
 	var u: SimUnit = _sim.units[e.attacker]
@@ -1542,6 +1562,7 @@ func shot_height(u: SimUnit) -> float:
 ## flies is held in `_held_deaths`: it stands till the missile lands (a shot never drawn holds nothing).
 func _launch_shots(evs: Array) -> void:
 	var shot := { } # id of a target a missile flies at
+	var guns := { } # band_key: the men of one regiment who shot, for one bank of smoke
 	_flown.clear()
 	for i in evs.size():
 		var e: Dictionary = evs[i]
@@ -1549,6 +1570,9 @@ func _launch_shots(evs: Array) -> void:
 			if _show_shot(_sim.units[e.attacker], _sim.units[e.target]):
 				shot[e.target] = true
 				_flown[i] = true
+				var by: SimUnit = _sim.units[e.attacker]
+				if by.powder:
+					guns.get_or_add(BattleSim.band_key(by), [] as Array[SimUnit]).append(by)
 				if not _sim.units[e.attacker].splash.is_empty() and _sim.units[e.target].structure:
 					_rock_flying[e.attacker] = _rock_flying.get(e.attacker, 0) + 1
 		elif e.kind == "volley":
@@ -1557,6 +1581,8 @@ func _launch_shots(evs: Array) -> void:
 					shot[id] = true
 		elif e.kind == "death" and shot.has(e.id):
 			_held_deaths[e.id] = true
+	for k: int in guns:
+		_show_salvo(guns[k])
 
 
 ## The lift a shot from `a` to `b` needs to clear every wall on its way (owner 2026-12-22: slingers' stones flew through the
@@ -1587,7 +1613,7 @@ func _show_shot(from: SimUnit, to: SimUnit) -> bool:
 	missiles.launch(kind, a, b, to.id, _wall_lift(from, to, a, b))
 	if missiles.in_flight() == flying: # MAX_FLYING is reached
 		return false
-	if from.volley.is_empty(): # a volley is one sound (_show_volley)
+	if not from.powder: # guns: one sound for all who fired (_show_salvo, _show_volley)
 		noises.append({ clip = GameData.MISSILES[kind].loose, at = from.pos })
 	return true
 

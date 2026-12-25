@@ -38,6 +38,7 @@ const PUSH := 3.0 # metres per second per overlapping same-side neighbour
 const STOP_AT := 0.9 # a unit stops at reach x this from its target
 const FACE_KEEP := 0.3 # a charging band keeps squaring to the face of its target it squares to while that is this close to the best (_square_to)
 const FOE_MARGIN := 0.3 # metres beyond touching at which a man in ranks no longer walks into a foe (_crowd_push, _update)
+const SALVO_SHIFT := 1.7 # seconds between the first ranks of two regiments that fire by ranks
 const VOLLEY_AIM := 0.05 # radians: a machine that turns slowly (SimUnit.turn) shoots once it faces its target this closely
 const ENGINE_GAP := 3.0 # metres between shooting engines standing side by side (a mangonel's model is 2.3 m wide)
 const CAV_PREFERS_RANGED := 0.2 # cavalry scales squared distance to ranged units by this
@@ -1870,6 +1871,11 @@ func _update(u: SimUnit) -> void:
 		if u.cooldown <= 0.0 and dist <= rch + t.radius + slack and not u.mage:
 			if u.turn > 0.0 and u.pos != t.pos and absf(u.facing.angle_to(u.pos.direction_to(t.pos))) > VOLLEY_AIM:
 				pass # still turning to it
+			elif u.salvo and not hits_melee(u, t) and not _ranks_turn(u):
+				pass # another rank fires now
+			elif u.misfire > 0.0 and not hits_melee(u, t) and rng.randf() < u.misfire: # wet powder: the reload is spent, the ball is not
+				u.cooldown = u.attack_time * u.fx_attack
+				events.append({ kind = "misfire", attacker = u.id })
 			elif not u.volley.is_empty() and not hits_melee(u, t): # its crew strikes at what stands beside it
 				_volley(u, t)
 			elif not u.ranged or can_shoot(u, t):
@@ -2050,7 +2056,12 @@ func _update_tower(t: SimUnit) -> void:
 ## engine's speed, every unit's charge impact. Also the Space card's way to show a troop as it fights (UnitStats).
 func apply_weather(u: SimUnit) -> void:
 	var w := weather
-	if u.ranged and not u.engine: # an engine keeps its reach and its blow in every weather
+	if u.powder: # a gun shoots as far and as hard in the rain, but slower, and not always; fog hides its marks too
+		if w.reach_cap > 0.0:
+			u.reach = minf(u.reach, w.reach_cap)
+		u.misfire = w.misfire
+		u.attack_time *= w.powder_reload
+	elif u.ranged and not u.engine: # an engine keeps its reach and its blow in every weather
 		u.reach = minf(u.reach * w.reach_mult, w.reach_cap) if w.reach_cap > 0.0 else u.reach * w.reach_mult
 		if u.mage:
 			if GameData.SPELLS[u.spell].kind == "area":
@@ -2185,6 +2196,20 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 				_hit(u, o, true)
 	if not swept and not u.splash.is_empty() and t.structure:
 		_splash(u, t.pos, u.splash) # phase 8 Part 3 Task 3: a boulder bursts where it lands on its mark (_engine_mark)
+
+
+## Volley by ranks (note 72): the reload is shared out among the ranks of `u`'s band, the front rank first, and a rank fires only in
+## its own share. So a deep block fires all the time and a thin one in bursts, and the ranks before the firing one are down reloading
+## (the view draws them kneeling). Read off the clock alone: nothing to keep, and a man who steps up a rank falls in by himself.
+func _ranks_turn(u: SimUnit) -> bool:
+	if u.rank < 0:
+		return true
+	var band: Dictionary = sides[u.side].bands[u.band]
+	var n := ceili(band.ranks.size() / float(maxi(band.width, 1)))
+	if n <= 1:
+		return true
+	var cycle := u.attack_time * u.fx_attack
+	return int(fposmod(time + u.band * SALVO_SHIFT, cycle) / cycle * n) == u.rank % n
 
 
 ## All barrels of `u` at once, towards `t`: a fan of `volley.barrels` balls over `volley.spread` degrees, each into the first man in

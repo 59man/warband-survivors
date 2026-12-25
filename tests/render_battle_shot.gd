@@ -51,6 +51,7 @@ func _initialize() -> void:
 	var mangonels := 0
 	var rocks := 0
 	var volley_wait := false # --volley: step on until the first Ribauldequin fires, --live=S later is the picture
+	var volley_by := "" # --volley=musketeer: until the first shot of this troop
 	var rock_wait := false # phase 8 Part 3: step on until the first rock event and look at its dust burst
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -114,6 +115,9 @@ func _initialize() -> void:
 			rock_wait = true
 		elif a == "--volley":
 			volley_wait = true
+		elif a.begins_with("--volley="):
+			volley_wait = true
+			volley_by = a.trim_prefix("--volley=")
 		elif a == "--captain-wall":
 			captain_wall = true
 		elif a == "--captain-gate":
@@ -267,17 +271,18 @@ func _initialize() -> void:
 			sim.step()
 			view.sync(1.0, BattleSim.STEP, sim.events) # no frame drawn until it fires: the march is long
 			for e in sim.events:
-				if e.kind == "volley" and not fired:
+				if (e.kind == "volley" or (e.kind == "hit" and e.ranged and sim.units[e.attacker].key == volley_by)) and not fired:
 					fired = true
-					rig.focus = sim.units[e.attacker].pos + e.dir * 6.0 if focus == Vector2.INF else focus
+					rig.focus = sim.units[e.attacker].pos + sim.units[e.attacker].facing * 6.0 if focus == Vector2.INF else focus
 					focus = rig.focus
-					print("VOLLEY t=", sim.time, " targets=", e.targets.size())
+					print("VOLLEY t=", sim.time, " by=", sim.units[e.attacker].key)
 	var live_end := sim.time + live
 	while sim.time < live_end:
 		sim.step()
 		view.set_banners(sim.band_banners(viewer), { }) # as in the game: a landed charge is marked over them
 		view.sync(1.0, BattleSim.STEP, sim.events)
-		await process_frame
+		if not volley_wait or sim.time > live_end - 0.7: # after a volley only the last moments are drawn: the frames are slow without a graphics card
+			await process_frame
 	if live > 0.0 and focus == Vector2.INF: # look where the newest arrows came down
 		for m in view.missiles._queue:
 			if m.stuck:

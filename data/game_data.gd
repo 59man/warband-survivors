@@ -1162,6 +1162,34 @@ const UNITS := {
 		charge = 2.5,
 		morale = 70.0,
 	},
+	"musketeer": { # The Sun-Forged Crown (note 72): fires by ranks (`salvo`, BattleSim._ranks_turn), hard and flat, and reloads long
+		name = "Musketeer",
+		missile = "ball",
+		icon = "bow_musket",
+		faction = "crown",
+		cls = "rng",
+		sub = "musket",
+		tier = 1,
+		powder = true,
+		salvo = true,
+		side_arm = true,
+		muzzle = { ahead = 1.1, height = 1.4, wide = 0.1 },
+		hp = 55.0,
+		dmg = 34.0,
+		reach = 62.0,
+		min_reach = 4.0,
+		ammo = 16,
+		melee_dmg = 13.6,
+		arc = false,
+		attack_time = 9.0,
+		speed = 8.0,
+		pierce = 4,
+		upkeep = 0.8,
+		radius = 0.45,
+		cost = 45,
+		recruit = { building = "range", level = 1 },
+		morale = 48.0,
+	},
 	"ribauldequin": { # The Sun-Forged Crown (note 72, docs/plans/sun-forged-crown.md): a steam cart that fires all its barrels at once.
 		# A shooter, not an `engine` (those never aim at troops). `volley`: the fan of balls, `boiler`: its end (BattleSim._volley, _die).
 		name = "Ribauldequin",
@@ -1179,6 +1207,7 @@ const UNITS := {
 		volley = { barrels = 14, spread = 24.0 }, # degrees from the first ball to the last
 		muzzle = { ahead = 2.2, height = 1.4, wide = 0.9 }, # metres: where the view draws flash and smoke
 		turn = 40.0,
+		powder = true,
 		boiler = { radius = 5.0, dmg = 120.0 },
 		reach = 55.0,
 		min_reach = 4.0, # nearer than this its crew strikes with hammers and rammers
@@ -1962,7 +1991,7 @@ const MISSILES := {
 	javelin = { loose = "throw", lands = "arrow_hit", clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 2.0, radius = 0.026, colour = Color("#8a6a42"), head = Color("#d9cfae"), binding = Color("#6b4a30"), stick = 8.0, scatter = 1.0 },
 	sling_stone = { loose = "throw", lands = "shield", clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
 	stone = { loose = "catapult", lands = "boulder", speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
-	ball = { loose = "musket", lands = "arrow_hit", rise = 0.4, speed = 160.0, arc = 0.0, arc_max = 0.0, length = 0.5, radius = 0.05, colour = Color("#ffd98a"), glow = true, stick = 0.0, scatter = 0.6 }, # a lead ball: a streak of light, gone at once
+	ball = { loose = "musket", lands = "arrow_hit", clip = "musket", rise = 0.4, speed = 160.0, arc = 0.0, arc_max = 0.0, length = 0.5, radius = 0.05, colour = Color("#ffd98a"), glow = true, stick = 0.0, scatter = 0.6 }, # a lead ball: a streak of light, gone at once
 	rock = { loose = "throw", lands = "boulder", speed = 30.0, arc = 0.4, arc_max = 30.0, length = 1.4, radius = 0.7, colour = Color("#6e6558"), stick = 0.0, scatter = 0.0 },
 	bone_load = { loose = "catapult", lands = "boulder", speed = 33.0, arc = 0.35, arc_max = 25.0, length = 1.0, radius = 0.4, colour = Color("#d9d3bf"), stick = 0.0, scatter = 0.0 },
 }
@@ -2260,6 +2289,19 @@ const ANIM := {
 			string = [[0.0], [0.02, -0.05, 0, 0.45], [0.2, -0.05, 0, 0.45], [0.3, -0.03, 0, 0.22], [0.36, -0.03, 0, 0.22], [0.48]], load = [[0.0], [0.02, 0, 0, 0, 1], [0.79, 0, 0, 0, 1], [0.8]],
 			body = [[0.0, -2, -4, -3], [0.05], [0.18, 0, 0, 34, -0.06], [0.3, 0, 0, 26, -0.03], [0.36, 0, 0, 32, -0.05], [0.48, 0, 0, 22, -0.02], [0.6, 0, -10, 8], [0.84, 0, 0, 8], [0.94]],
 			leg_r = [[0.06], [0.18, 30, 0, 0, 24], [0.48, 30, 0, 0, 24], [0.6]], leg_l = [[0.06], [0.18, -10, 0, 0, 20], [0.48, -10, 0, 0, 10], [0.6]],
+		},
+	},
+	# The musket (volley by ranks, note 72): the kick, down on the right knee, the butt to the ground before him and the muzzle up, a charge
+	# poured in, the ramrod down three times, the match blown on, up again and to the shoulder. Low the whole time: the next rank shoots over him.
+	musket = {
+		id = 26, rig = "man", length = 7.8, loop = false, arm = "crossbow", swings = {},
+		keys = {
+			body = [[0.0, -5, -6, -4, 0.0], [0.03, -2, -3, 0], [0.05], [0.12, 2, 0, 10, -0.44], [0.16, 0, 6, 12, -0.44], [0.3, 0, 6, 16, -0.44], [0.4, 0, 6, 6, -0.44], [0.46, 0, 6, 16, -0.44], [0.52, 0, 6, 6, -0.44], [0.58, 0, 6, 16, -0.44], [0.64, 0, 6, 6, -0.44], [0.7, 0, 6, 16, -0.44], [0.8, 0, 0, 10, -0.44], [0.88, 0, 0, 8, -0.43], [0.95]],
+			leg_l = [[0.05], [0.12, 82, 0, 0, 88], [0.88, 82, 0, 0, 88], [0.95]], leg_r = [[0.05], [0.12, 6, 0, 0, 90], [0.88, 6, 0, 0, 90], [0.95]],
+			hand_r = [[0.0, 0.04, 0, -0.1], [0.05], [0.16, -0.36, 0.06, 0.04], [0.76, -0.36, 0.06, 0.04], [0.84, -0.14, 0.02, 0.05], [0.95]],
+			pole = [[0.0, 9], [0.05, 2], [0.16, 66, 6], [0.76, 66, 6], [0.84, 30, 4], [0.95]],
+			hand_l = [[0.12], [0.18, -0.3, -0.12, 0.2, 1], [0.24, 0.3, -0.12, 0.36, 1], [0.3, 0.3, -0.12, 0.36, 1], [0.34, 0.1, -0.12, 0.3, 1], [0.4, 0.5, -0.12, 0.42, 1], [0.46, 0.16, -0.12, 0.3, 1], [0.52, 0.5, -0.12, 0.42, 1], [0.58, 0.16, -0.12, 0.3, 1], [0.64, 0.5, -0.12, 0.42, 1], [0.7, 0.16, -0.12, 0.3, 1], [0.76, -0.1, -0.06, 0.24, 1], [0.8]],
+			spare = [[0.36, -114, -6], [0.74, -114, -6]],
 		},
 	},
 	# The sling (slinging.org/25.html, Wikipedia "Sling (weapon)"): one cord is looped to a finger, the knot of the other held in the
@@ -4000,6 +4042,8 @@ const WEATHER := {
 		reach_mult = 1.0,
 		reach_cap = 0.0,
 		ranged_dmg_mult = 1.0,
+		misfire = 0.0,
+		powder_reload = 1.0,
 		harm_mult = 1.0,
 		mount_speed_mult = 1.0,
 		engine_speed_mult = 1.0,
@@ -4011,10 +4055,12 @@ const WEATHER := {
 	},
 	"rain": {
 		name = "Rain",
-		desc = "wet strings and slick arrows: shooters reach 12 % less and hit 12 % softer, fire spells burn 15 % weaker. On the map a march costs 10 % more.",
+		desc = "wet strings and slick arrows: shooters reach 12 % less and hit 12 % softer, fire spells burn 15 % weaker. Guns keep both, but one shot in ten misfires and they reload 15 % slower. On the map a march costs 10 % more.",
 		reach_mult = 0.88,
 		reach_cap = 0.0,
 		ranged_dmg_mult = 0.88,
+		misfire = 0.1,
+		powder_reload = 1.15,
 		harm_mult = 0.85,
 		mount_speed_mult = 1.0,
 		engine_speed_mult = 1.0,
@@ -4030,6 +4076,8 @@ const WEATHER := {
 		reach_mult = 1.0,
 		reach_cap = 55.0,
 		ranged_dmg_mult = 1.0,
+		misfire = 0.0,
+		powder_reload = 1.0,
 		harm_mult = 1.0,
 		mount_speed_mult = 1.0,
 		engine_speed_mult = 1.0,
@@ -4041,10 +4089,12 @@ const WEATHER := {
 	},
 	"storm": {
 		name = "Storm",
-		desc = "rain's effects, and heavy mud: riders and engines move 15 % slower and a charge hits 15 % softer. On the map a march costs 30 % more.",
+		desc = "rain's effects (guns: 15 % misfires, 25 % slower reload), and heavy mud: riders and engines move 15 % slower and a charge hits 15 % softer. On the map a march costs 30 % more.",
 		reach_mult = 0.88,
 		reach_cap = 0.0,
 		ranged_dmg_mult = 0.88,
+		misfire = 0.15,
+		powder_reload = 1.25,
 		harm_mult = 0.85,
 		mount_speed_mult = 0.85,
 		engine_speed_mult = 0.85,

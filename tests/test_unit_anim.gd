@@ -409,7 +409,7 @@ func test_a_led_weapon_moves_and_keeps_its_hands() -> void:
 		seen += 1
 		var arm: Dictionary = GameData.ARMS[a.arm]
 		var rest := UnitRenderer.wield(a, 0.0)
-		T.ok(rest.fist.distance_to(arm.hand) < (0.1 if name == "crossbow" else 0.01), "%s starts at rest" % name)
+		T.ok(rest.fist.distance_to(arm.hand) < (0.12 if name in ["crossbow", "musket"] else 0.01), "%s starts at rest" % name) # these two start with the kick
 		var travel := 0.0
 		for i in 33:
 			var w := UnitRenderer.wield(a, i / 32.0)

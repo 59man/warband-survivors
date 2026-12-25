@@ -3427,6 +3427,70 @@ def boulder(m, c, r=.16):
 
 
 # ---------------------------------------------------------------- The Sun-Forged Crown (note 72)
+@unit("musketeer", "Musketeer", "player")
+def musketeer(m):
+    m.scale = FOOT
+    # the Crown's gun line, 17th century: buff coat over breeches, sash in the band's colour, wide felt hat with a plume, a bandolier of
+    # wooden charges over the left shoulder, a matchlock with a long barrel
+    legs(m, trousers=("cloth_dark", "cloth"), boots=("leather", "leather"), stance=.17, fy=(-.11, .11))
+    torso(m, ["padded", "padded", "padded"], bulk=1.02)
+    skirt(m, "padded", 1.00, .66, .175, .13, n=8, flare=1.3)
+    belt(m, "leather", w=.35, d=.24)
+    for sy in (-1, 1):  # sash from the left shoulder to the right hip, on the chest and on the back: three points, or the chest swallows it
+        path = [(.17, sy * .085, 1.475), (.02, sy * .142, 1.27), (-.17, sy * .112, 1.03)]
+        for a, b in zip(path, path[1:]):
+            m.limb(a, b, .034, .034, "team", n=4, wide=(1.5, .7))
+    for sy in (-1, 1):  # bandolier over the other shoulder, across the sash, chest and back
+        path = [V((-.17, sy * .090, 1.475)), V((-.02, sy * .158, 1.27)), V((.17, sy * .125, 1.04))]
+        for a, b in zip(path, path[1:]):
+            m.limb(a, b, .022, .022, "leather", n=4, wide=(1.4, .6))
+    for x in (-.17, .17):  # both straps go over the shoulder
+        m.limb((x, -.095, 1.475), (x, .095, 1.475), .028, .028, "leather" if x < 0 else "team", n=4, wide=(1.3, .7))
+    path = [V((-.17, -.090, 1.475)), V((-.02, -.158, 1.27)), V((.17, -.125, 1.04))]
+    for a, b in zip(path, path[1:]):
+        for t in (.3, .6, .9):  # the charges hang from it
+            c = a.lerp(b, t)
+            m.limb(c + V((0, -.008, .008)), c + V((0, -.016, -.085)), .017, .014, "wood", n=5)
+    m.limb((0, 0, 1.44), (0, 0, 1.53), .15, .10, "cloth", n=8)                                     # falling collar
+    head(m, 1.62)
+    felt_hat(m, 1.70)
+    with m.gear("far"):
+        with wield(m, "crossbow", ("padded", "padded", "leather"), ("padded", "padded", "leather"), r=.052) as (g, d, edge):
+            musket(m, g + V((0, .22, .03)), d)
+        ramrod(m, g + d * .26, .80)
+    side_arm(m, short_sword(), "padded", "padded", "leather")
+
+
+def ramrod(m, hand, length):
+    """The plain rod the free hand rams with (GameData.ANIM `spare`): wood with a blunt brass end, no arrow. It lies under the barrel at rest."""
+    h, d = V(hand), V((0, -1, 0))
+    with m.part(BODY, h), m.swing(h), m.loose(SPARE):
+        m.limb(h - d * .03, h + d * (length - .05), .010, .010, "wood", n=5)
+        m.limb(h + d * (length - .05), h + d * length, .014, .014, "brass", n=6)
+
+
+def felt_hat(m, z, s=1.0, plume="team"):
+    """Wide-brimmed felt hat, one side of the brim turned up, a plume in the band's colour lying back over it."""
+    m.lathe([(.25 * s, .010), (.12 * s, .0), (.115 * s, .035)], 10, "cloth_dark", X((0, -.01, z)))
+    m.lathe([(.118 * s, .0), (.105 * s, .09), (.075 * s, .125), (0, .13)], 8, "cloth_dark", X((0, -.01, z)))
+    m.limb((0, -.01, z + .01), (0, -.01, z + .035), .124 * s, .120 * s, "leather", n=8)            # hat band
+    m.limb((.11 * s, -.06, z + .04), (.15 * s, .10, z + .11), .022, .040, plume, n=5, wide=(.5, 1))
+    m.limb((.15 * s, .10, z + .11), (.12 * s, .27, z + .05), .040, .012, plume, n=5, wide=(.5, 1))
+
+
+def musket(m, butt, d, length=1.36):
+    """Matchlock with the butt at `butt`, aimed along d: walnut stock under a long barrel, lock and match, ramrod in its groove."""
+    g, d = V(butt), V(d).normalized()
+    up = V((0, 0, 1)) - d * d.z
+    m.limb(g, g + d * .20, .060, .034, "wood", n=4, wide=(.6, 1.2))              # butt
+    m.limb(g + d * .18, g + d * (length - .10), .030, .022, "wood", n=4, wide=(.9, 1.2))  # fore stock
+    m.limb(g + d * .26 + up * .034, g + d * length + up * .034, .021, .017, "steel", n=6)  # barrel
+    m.limb(g + d * (length - .04) + up * .034, g + d * length + up * .034, .024, .024, "steel", n=6)
+    m.box(g + d * .30 + up * .02 + V((-.032, 0, 0)), (.02, .13, .05), "steel")   # lock plate ...
+    m.limb(g + d * .33 + up * .04 + V((-.045, 0, 0)), g + d * .27 + up * .09 + V((-.045, 0, 0)), .009, .009, "rust", n=4)  # ... and the cock
+    m.blob(g + d * .27 + up * .095 + V((-.045, 0, 0)), .013, "lamp", n=4)        # burning match in it
+
+
 @unit("ribauldequin", "Ribauldequin", "player")
 def ribauldequin(m):
     # a steam cart: two long beams on four wheels carry all of it. At the front fourteen barrels in two rows lie in an iron

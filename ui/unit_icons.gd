@@ -9,7 +9,7 @@ extends RefCounted
 
 const BASES := {
 	"helm": ["cap", "spear", "sword", "halberd"], # Humans, foot: a helmed head with its weapon behind
-	"bow": ["short", "quiver", "long", "cross"], # Humans, shooters
+	"bow": ["short", "quiver", "long", "cross", "musket"], # Humans, shooters
 	"horse": ["plain", "javelin", "lance", "barded"], # Humans, riders: a horse head
 	"skull": ["ghoul", "shield", "spear", "guard"], # the Dead, foot
 	"bonehorse": ["bare", "lance", "hound", "doom"], # the Dead, riders
@@ -229,6 +229,13 @@ static func _bow(g: G, d: String) -> void:
 		g.poly([Vector2(0.04, 0.66), Vector2(0.18, 0.58), Vector2(0.3, 0.9), Vector2(0.16, 0.98)], LEATHER)
 		for x: float in [0.06, 0.12, 0.18]:
 			g.ln([Vector2(x, 0.66 - (x - 0.06) * 0.6), Vector2(x - 0.02, 0.5 - (x - 0.06) * 0.6)], Ink.FADED, 1.6)
+	if d == "musket": # a stock, a long barrel, the puff at its muzzle
+		g.poly([Vector2(0.02, 0.52), Vector2(0.22, 0.46), Vector2(0.62, 0.46), Vector2(0.62, 0.53), Vector2(0.24, 0.55), Vector2(0.04, 0.7)], WOOD)
+		g.ln([Vector2(0.2, 0.44), Vector2(0.82, 0.44)], IRON, W + 0.4)
+		g.ln([Vector2(0.26, 0.42), Vector2(0.32, 0.32)], Ink.INK, 1.6)
+		for p: Vector2 in [Vector2(0.9, 0.44), Vector2(0.93, 0.34), Vector2(0.95, 0.54)]:
+			g.arc(p.x, p.y, 0.05, 0.0, TAU, Ink.FADED, 1.6)
+		return
 	if d == "cross": # a stock with the bow across its front and a bolt laid on it
 		g.ln([Vector2(0.04, 0.5), Vector2(0.9, 0.5)], WOOD, W + 1.8)
 		g.arc(0.4, 0.5, 0.34, -deg_to_rad(70.0), deg_to_rad(70.0), Ink.FADED, W + 1.0)

@@ -52,7 +52,7 @@ const DEFENCE_HUMANS := { spearman = 100, recruit = 60, archer = 80 }
 const DEFENCE_DEAD := { swarm = 600, charger = 60, shooter = 40 }
 const SIEGE_LADDERS := 2 # the attacker of siege and defence brings this many ladders (phase 4 Ruling 7)
 ## The Sun-Forged Crown (note 72) as far as it is built: three steam carts behind foot lent by the Humans.
-const CROWN_ARMY := { ribauldequin = 3, halberdier = 60, swordsman = 40, crossbowman = 40 }
+const CROWN_ARMY := { ribauldequin = 3, musketeer = 80, halberdier = 60, swordsman = 40 }
 const CROWN_FOE := { swarm = 160, ossuary_guard = 60, bone_spear = 60, barrow_rider = 30 }
 const OPEN_FIELD := ["field", "crossing", "roster", "starters", "crown"] # army against army in a field arena, both on open ground
 const HUMANS_AT := Vector2(40, 50)

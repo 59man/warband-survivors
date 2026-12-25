@@ -264,7 +264,7 @@ func play(event: Dictionary) -> void:
 			if a != null and t != null and not event.get("ranged", false): # an archer shooting does not lunge
 				a.lunge = LUNGE_TIME
 				a.lunge_dir = (t.cur_pos - a.cur_pos).normalized()
-		"volley":
+		"volley", "misfire": # the pan flashes or not, he has to load again
 			var v: Slot = _slots.get(event.attacker)
 			if v != null and v.dying < 0.0 and v.side != _cheer_side:
 				_play_once(v, _blow_of(v, true))

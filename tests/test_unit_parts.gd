@@ -255,7 +255,7 @@ func _same_arm(key: String, built: Array, arm: Dictionary, hand: Vector3) -> voi
 func test_shooters_have_something_to_shoot():
 	for key: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[key]
-		if not u.has("missile") or u.get("cls", "") == "structure" or key == "shooter" or u.has("volley"): # the hex comes from the head of the staff, the balls out of barrels
+		if not u.has("missile") or u.get("cls", "") == "structure" or key == "shooter" or u.get("powder", false): # the hex comes from the head of the staff, a ball out of the barrel
 			continue
 		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
 		var clip := GameData.clip_for(GameData.rig_of(key), GameData.attack_clip_of(key))
