@@ -1900,12 +1900,13 @@ static func _group_names() -> Dictionary:
 
 
 ## A melee unit that ran at least CHARGE_RUN metres without stopping, and has not hit anything for CHARGE_REST seconds,
-## charges: its first hit does 1 + (charge - 1) x BATTLE_PACE times the damage, so the charge's extra takes the same share
+## charges: its first hit does 1 + (charge - 1) x BATTLE_PACE x CHARGE_MIGHT times the damage, so the charge's extra takes the same share
 ## of a target as it did before the battle pace. The rest keeps it to a fresh charge: a unit that hits, runs a few metres
 ## to its next foe and hits again has none (in a fight BATTLE_PACE times longer there would be that many more re-charges),
 ## a rider that pulls out of the fight and comes back has one.
 const CHARGE_RUN := 6.0
 const CHARGE_REST := 3.0
+const CHARGE_MIGHT := 1.15 # times the extra of a charge blow, the impact too (owner note 65: a little stronger, about 15 %)
 ## Facing: where a melee hit lands, by d = (target facing . direction from the target to the attacker). d > FLANK_COS
 ## (within 60 degrees of its front) is a front hit, d < REAR_COS (more than 120 degrees round) a rear hit, else a flank
 ## hit. A flank hit does FLANK_DMG times the damage, a rear hit REAR_DMG. Arrows and hits on structures are always front.

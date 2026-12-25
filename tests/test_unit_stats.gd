@@ -77,7 +77,17 @@ func test_values_are_what_applies_in_battle() -> void:
 	T.eq(_row(rows, "Pierce"), "0", "no armour piercing")
 	T.ok(_row(rows, "Alive / start").begins_with("160 / 160"), "men alive over men at the start (field preset)")
 	T.eq(_row(rows, "Class"), "Infantry", "the class by its group name")
-	T.ok(_row(rows, "Charge").contains(String.num(d.charge, 1)), "the charge bonus")
+	var man: SimUnit = sim.units.filter(func(u: SimUnit) -> bool: return u.key == "spearman")[0]
+	var foe: SimUnit = sim.units.filter(func(u: SimUnit) -> bool: return u.side == 1 and u.armour == 0 and not u.brace)[0]
+	foe.cls = man.cls # no counter between them
+	foe.shape = "line"
+	foe.facing = foe.pos.direction_to(man.pos)
+	var plain := Combat.damage(man, foe, Combat.FRONT)
+	man.run = GameData.CHARGE_RUN
+	man.rest = 0.0
+	man.speed_now = man.speed
+	var extra := Combat.damage(man, foe, Combat.FRONT) + Combat.impact(man, foe, Combat.FRONT) - plain
+	T.eq(_row(rows, "Charge"), "+%d on the first hit" % roundi(extra), "what a charge really adds (note 65)")
 	var arch := UnitStats.rows("archer", 0, _sim())
 	T.ok(_row(arch, "Reach").contains(String.num(GameData.UNITS.archer.reach, 0)), "an archer's reach")
 	T.eq(_row(arch, "Ranged"), String.num(GameData.dmg_of(GameData.UNITS.archer), 1), "an archer's shot is the Ranged row")

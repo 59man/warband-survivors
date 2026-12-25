@@ -96,13 +96,21 @@ static func impact_fraction(a: SimUnit) -> float:
 
 ## The extra damage of `a`'s fresh charge blow on `t` at the speed it moved last step (phase E Ruling 7): 0.0 when
 ## charge_applies is false (a braced front, a shooter, no fresh run), when the blow is no faster than IMPACT_MIN, or for
-## a class of no impact. Else dmg x IMPACT_DMG x impact weight x impact_fraction (scaled from 0 at IMPACT_MIN up to 1 at
+## a class of no impact. Else dmg x IMPACT_DMG x CHARGE_MIGHT x impact weight x impact_fraction (scaled from 0 at IMPACT_MIN up to 1 at
 ## `a.speed`, its run speed). The weight is the troop block's own `impact` if it has one, else its class's (cavalry 1.0,
 ## infantry 0.25, others 0). `side` as in charge_applies.
 static func impact(a: SimUnit, t: SimUnit, side := -1) -> float:
 	if not charge_applies(a, t, side):
 		return 0.0
-	return a.dmg * GameData.IMPACT_DMG * impact_weight(a) * impact_fraction(a) * a.impact_k
+	return a.dmg * GameData.IMPACT_DMG * GameData.CHARGE_MIGHT * impact_weight(a) * impact_fraction(a) * a.impact_k
+
+
+## What a charge adds to `a`'s first blow at full speed on an unarmoured man from the front, counters aside: the unit
+## panel's number (owner note 65). 0.0 for a troop without a charge.
+static func charge_extra(a: SimUnit) -> float:
+	if a.ranged or a.charge <= 1.0:
+		return 0.0
+	return a.dmg * GameData.CHARGE_MIGHT * ((a.charge - 1.0) * GameData.BATTLE_PACE + GameData.IMPACT_DMG * impact_weight(a) * a.impact_k)
 
 
 ## The weight of `a`'s impact: its troop block's own `impact`, else its class's (cavalry 1.0, infantry 0.25, others 0).
@@ -127,7 +135,7 @@ static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 		if a.shape != "line":
 			c *= GameData.SHAPES[a.shape].get("charge_out", 1.0) # a wedge hits harder
 		c = maxf(1.0, c * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it
-		d *= 1.0 + (c - 1.0) * GameData.BATTLE_PACE # the extra keeps its share of a target at the battle pace
+		d *= 1.0 + (c - 1.0) * GameData.BATTLE_PACE * GameData.CHARGE_MIGHT # the extra keeps its share of a target at the battle pace
 	return d * GameData.armour_factor(t.armour + t.fx_armour, a.pierce)
 
 

@@ -159,7 +159,7 @@ func test_a_wall_takes_half_an_arrow() -> void:
 
 ## A charge multiplier `c` (after the shapes) as Combat.damage applies it: its extra is scaled by the battle pace.
 func charged(c: float) -> float:
-	return 1.0 + (c - 1.0) * GameData.BATTLE_PACE
+	return 1.0 + (c - 1.0) * GameData.BATTLE_PACE * GameData.CHARGE_MIGHT
 
 
 ## `t` at the origin facing +x, `a` hits it from `from`, having run. (Not a Spearman: it has `brace`, so a charge into its front never lands.)

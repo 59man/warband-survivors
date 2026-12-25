@@ -20,7 +20,7 @@ func test_impact_scales_with_speed():
 	var a := f[0]
 	var t := f[1]
 	T.ok(Combat.charge_applies(a, t), "a fresh run into an unbraced flank charges")
-	var full: float = a.dmg * GameData.IMPACT_DMG * GameData.CLASSES.cav.impact
+	var full: float = a.dmg * GameData.IMPACT_DMG * GameData.CHARGE_MIGHT * GameData.CLASSES.cav.impact
 	a.speed_now = GameData.IMPACT_MIN
 	T.near(Combat.impact(a, t), 0.0, 0.0001, "IMPACT_MIN is no impact")
 	a.speed_now = a.speed

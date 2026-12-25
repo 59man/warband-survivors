@@ -526,6 +526,31 @@ func test_a_moving_band_raises_dust_riders_more_and_a_stopped_one_none() -> void
 	T.eq(view.dust_emitters().size(), 0, "a band that is gone has none")
 
 
+func test_a_landed_charge_is_marked_and_heard_once() -> void:
+	var u: SimUnit = sim.units[0]
+	u.band = 0
+	view.set_banners(sim.band_banners(0), { })
+	var b: BattleView.Banner = view._banners[BattleSim.band_key(u)]
+	var foe: SimUnit = sim.units[1] # whom it hits does not matter here
+	var hit := { kind = "hit", attacker = u.id, target = foe.id, ranged = false, charged = true, impact = 5.0 }
+	var crashes := func() -> int: return view.noises.filter(func(n: Dictionary) -> bool: return n.get("clip", "") == "charge_hit").size()
+	sim.time = 1.0
+	sim.events = events([hit, hit])
+	view.sync(1.0, 0.016)
+	T.eq([b.landed_mark == null, crashes.call()], [true, 0], "one or two men who run at a foe are no charge of the regiment")
+	var many: Array = []
+	for i in BattleView.CHARGE_BLOWS * 3:
+		many.append(hit)
+	sim.time = 2.0
+	sim.events = events(many)
+	view.sync(1.0, 0.016)
+	T.eq([b.landed > 0.0, crashes.call()], [true, 1], "a mark and one crash")
+	sim.time = 2.5
+	sim.events = events([])
+	view.sync(1.0, BattleView.CHARGE_MARK_TIME)
+	T.ok(not b.landed_mark.visible, "the mark goes again")
+
+
 func test_charged_hit_bursts_big_and_melee_blood_is_capped_per_frame() -> void:
 	var foe: SimUnit = sim.units[0]
 	var other: SimUnit = sim.units[1]

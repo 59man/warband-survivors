@@ -1070,8 +1070,9 @@ static func _counters_help() -> String:
 	o += "CHARGE BONUS: a melee unit that has run %d+ m and hit nothing for %d s hits much harder on impact (a cavalry charge's first hit: up to %d normal hits).\n" % [
 		GameData.CHARGE_RUN,
 		GameData.CHARGE_REST,
-		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE),
+		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE * GameData.CHARGE_MIGHT),
 	]
+	o += "A golden mark over a regiment's banner and a heavy crash tell that its charge has landed.\n"
 	o += "No bonus against spears hit from the front, a standing square or ring, or in forest or marsh. Pull back, then charge again.\n"
 	o += "Riders whose charge lands throw men back, break ranks and spread over the whole foe regiment.\n"
 	o += "Riders in a melee break off when you send them away (%d m or more) or at another regiment.\n" % roundi(GameData.BREAK_OFF_R)

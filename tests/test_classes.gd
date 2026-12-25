@@ -22,13 +22,15 @@ extends RefCounted
 ## Melee at contact, Total War style (owner 2026-12-22, BattleSim._brawl_target, _close_foe), moved the fighting ones on purpose.
 ## Owner notes 2026-12-23 (men engage at 6 m, a landed cavalry charge breaks ranks, larger woods and ridges) changed it on purpose:
 ## with those three switched off every preset gave its old number again.
+## 2026-12-25, on purpose: sieges by the ladder and gate rules (52e7ff3, 26c82f1, GATE_HP_SCALE 2.75 in 11daebb), mirror by "bow or blade" (9edc512), and
+## last_stand and mirror by the stronger charge (CHARGE_MIGHT, note 65); with that factor at 1.0 last_stand gave its old number again.
 const HASHES := {
 	skirmish = 670945378,
-	last_stand = 3988950786, # owner notes 37 to 39, 2026-12-24 (riders who meet a foe under any order break ranks, and break off when sent away) changed it on purpose: 3848743334 -> 3988950786
-	mirror = 2536987264,
+	last_stand = 2177716381, # owner notes 37 to 39, 2026-12-24 (riders who meet a foe under any order break ranks, and break off when sent away) changed it on purpose
+	mirror = 2868213387,
 	field = 2621383067,
-	siege = 1906380299, # walls all round and the square field (note 12, 2026-12-24) changed it on purpose, from 3424374685
-	defence = 99035458, # the same change, from 1323634096
+	siege = 1100193228, # walls all round and the square field (note 12, 2026-12-24) changed it on purpose, from 3424374685
+	defence = 2795023074, # the same change, from 1323634096
 	crossing = 1127780903,
 }
 

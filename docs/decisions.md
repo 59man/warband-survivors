@@ -1511,3 +1511,11 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **Counted on 120 maps** (`tests/map_check.gd`, 40 seeds a size): maps with double roads 79 before, 0 after; road cells no link uses 1886 before, 0 after.
 - **Armies walk better too**, all factions alike: of 1776 town pairs the way was dearer than the cheapest in 1306, by 8 to 11 % on average and 62 % at most; now in none. A search takes 0.08 to 0.16 ms instead of 0.04 to 0.11.
 - Some neutral towns change their size on the same seed: it follows the length of the way to the nearest home. The balance of a campaign was not measured again.
+
+## Stronger charges that are seen and heard (owner note 65, 2026-12-25)
+
+- `CHARGE_MIGHT` 1.15 multiplies the extra of a charge blow and its impact; a normal blow is unchanged. Owner: "a little stronger, about 15 %".
+- The unit panel shows what the first blow at full speed adds against an unarmoured man from the front (`Combat.charge_extra`), instead of the bare factor.
+- A charge counts as landed at `CHARGE_BLOWS` 5 charge blows of one regiment within `CHARGE_SPAN` 1 s: then a golden mark stands over its banner for 2 s and one crash is heard (`charge_hit`). Counted in the
+  `roster` battle (1,000 men): 21 marks in 60 s out of 359 charge blows, so single men who run at a new foe do not set it off.
+- Recorded battles: with the factor at 1.0 `last_stand` gave its old number again. The siege, defence and mirror numbers were already out of date since 2026-12-24 (ladder and gate rules, bow or blade).

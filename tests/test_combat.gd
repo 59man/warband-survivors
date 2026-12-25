@@ -102,7 +102,7 @@ func test_damage_with_charge():
 	var c: float = GameData.UNITS.rider.charge
 	T.near(
 		Combat.damage(f[0], s),
-		66.3 / c * GameData.ADV / 1.5 * GameData.TROOP_DMG_SCALE * (1.0 + (c - 1.0) * GameData.BATTLE_PACE),
+		66.3 / c * GameData.ADV / 1.5 * GameData.TROOP_DMG_SCALE * (1.0 + (c - 1.0) * GameData.BATTLE_PACE * GameData.CHARGE_MIGHT),
 		0.01,
 		"charged hit",
 	)

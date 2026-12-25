@@ -139,6 +139,10 @@ class Banner extends RefCounted:
 	var last := Vector2.ZERO # the anchor when `speed` was last measured
 	var since := 0.0 # seconds since then
 	var speed := 0.0 # m/s of the anchor between the last two marks
+	var blows := 0 # charge blows of the last CHARGE_SPAN (_charge_blow)
+	var blows_for := 0.0 # seconds left of that span
+	var landed := 0.0 # seconds left of the mark of a landed charge
+	var landed_mark: Node3D # that mark, made when the band's first charge lands
 	var dust: CPUParticles3D # its dust emitter while it has one
 
 
@@ -576,6 +580,10 @@ func _follow_banners(dt: float) -> void:
 	var t := 1.0 - exp(-BANNER_FOLLOW * dt)
 	for b: Banner in _banners.values():
 		b.since += dt
+		b.blows_for -= dt
+		if b.landed_mark != null:
+			b.landed = maxf(b.landed - dt, 0.0)
+			b.landed_mark.visible = b.landed > 0.0
 		b.root.position = b.root.position.lerp(b.target, t)
 		b.root.scale = Vector3.ONE * lerpf(b.root.scale.x, b.size, t)
 		if b.state == 2: # broken: its frame flashes white
@@ -595,6 +603,9 @@ const DUST_LIFE := 1.2
 const DUST_COLOUR := Color(0.55, 0.5, 0.42, 0.45)
 const BLOOD_PER_FRAME := 4 # sprays one frame may start, however many blows land
 const BLOOD_POOL := 24 # nodes ever made for blood
+const CHARGE_BLOWS := 5 # charge blows of one regiment within CHARGE_SPAN that count as its charge landing: single men who run at a new foe do not
+const CHARGE_SPAN := 1.0 # seconds
+const CHARGE_MARK_TIME := 2.0 # seconds the mark stands over its banner
 const CHARGE_POOL := 12 # nodes ever made for charge bursts
 const BLOOD_COLOUR := Color("#4a0c0c") # dark, grim, not gore
 const FX_BURSTS := {
@@ -711,9 +722,37 @@ func _hit_fx(e: Dictionary, flown: bool) -> void:
 	var t := _sim.units[e.target]
 	if e.get("charged", false):
 		_fx_burst("charge", t.pos)
+		if e.get("impact", 0.0) > 0.0:
+			_charge_blow(_sim.units[e.attacker], t.pos)
 	if not flown and not t.structure and not GameData.UNITS[t.key].get("undead", false) and _blood_frame < BLOOD_PER_FRAME:
 		_blood_frame += 1
 		_fx_burst("blood", t.pos)
+
+
+## Counts a charge blow of `u`'s regiment; at CHARGE_BLOWS of them its charge has landed (owner note 65): a mark over its
+## banner and one heavy crash at `at`.
+func _charge_blow(u: SimUnit, at: Vector2) -> void:
+	var b: Banner = _banners.get(BattleSim.band_key(u))
+	if b == null or b.landed > 0.0:
+		return
+	if b.blows_for <= 0.0:
+		b.blows = 0
+		b.blows_for = CHARGE_SPAN
+	b.blows += 1
+	if b.blows < CHARGE_BLOWS:
+		return
+	b.landed = CHARGE_MARK_TIME
+	b.blows_for = 0.0
+	noises.append({ clip = "charge_hit", at = at, first = true })
+	if b.landed_mark == null:
+		b.landed_mark = Node3D.new()
+		var plate := _banner_sprite(_banner_tex("charge", side_colour(b.side)), 1.0, 3)
+		var frame := _banner_sprite(_banner_frame_tex(), BANNER_FRAME_SCALE, 2)
+		frame.modulate = BANNER_GOLD
+		for s: Sprite3D in [frame, plate]:
+			s.offset.y = BANNER_PX * 1.25
+			b.landed_mark.add_child(s)
+		b.root.add_child(b.landed_mark)
 
 
 ## A pooled one-shot burst of the kind `kind` (FX_BURSTS) at `at`; none when its pool is empty and its cap is reached.

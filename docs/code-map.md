@@ -57,6 +57,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   (`LevelUpPanel`), the hire choice in `city_screen.gd`, the camp panel in `map_screen.gd`, camps on the 3D map
   (`MapView.set_camps`). Battle controls (Task 9): Alt / Shift / Ctrl + right button orders (`BattleSim.move_route`,
   `face`), groups start empty (Ctrl + N), Space never moves the camera, double click centres it.
+- A landed charge: `BattleView._charge_blow` counts the charge blows of a regiment, shows the mark on its banner and adds the noise `charge_hit` with `first`, which `BattleAudio` plays louder and before the blows round it.
 - Faults of battlefields: `tests/battlefield_check.gd` makes them as the quick battle does (`Presets.built`) and counts them (`FIELDCHECK` lines); `tests/test_battlefields.gd` plants each fault to prove the check finds it.
 - Faults of generated maps: `tests/map_check.gd` counts them (double roads, road cells no link uses, dead ends; `--show` prints the place), `tests/test_map_grid.gd` runs the same count.
 - Living map (phase D): `campaign/map_grid.gd` (`MapGrid`: the map as square cells of

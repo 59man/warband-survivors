@@ -139,7 +139,7 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 	if u.max_morale > 0.0:
 		out.append(["Morale", str(roundi(u.max_morale)) + (", crumbles" if u.breaks == "crumble" else ""), "flame"])
 	if not casts:
-		out.append(["Charge", "x" + _n(u.charge) if u.charge > 1.0 else "none", "charge"])
+		out.append(["Charge", "+%d on the first hit" % roundi(Combat.charge_extra(u)) if Combat.charge_extra(u) > 0.0 else "none", "charge"])
 	out.append(["Class", GameData.GROUP_NAMES.get(u.cls, "Hero" if u.cls == "hero" else u.cls.capitalize()), "crown" if u.cls == "hero" else "helm"])
 	var d: Dictionary = GameData.UNITS[key]
 	if d.has("tier"):
