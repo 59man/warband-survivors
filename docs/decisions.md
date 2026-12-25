@@ -1491,3 +1491,20 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - The ram is there so the siege can be assaulted in the turn the army arrives; the last step says that without one you wait for ladders.
 - **Only "offered" is remembered** (`game/tutorial_offered`). A finished lesson needs no mark: nothing reads it.
 - The way in is a small oak button "Lessons" in the top right corner, not a new street sign: the menu pictures were being redrawn at the same time.
+
+## Weapons that lead, bow or blade, morale signs (owner notes 17 to 19, 22, 23 and 33, 2026-12-24)
+
+- **A long weapon leads its arms**, not the other way round: the clip moves the weapon, the arms follow. An arm that swings stiff from the shoulder pulls the second hand off the shaft.
+- **Flail:** the ball comes a quarter of the blow behind the hand, on its chain.
+- **Bow or blade is a player's order** and stays until he gives the other one. With blades a shooter counts as melee in everything, `melee_dmg` every `BLADE_TIME` 1.0 s, about half a Recruit's blows for an Archer.
+- **The computer** draws blades when a regiment has no shot left or half its men fight hand to hand (`BLADES_CLOSE` 0.5), and takes the bows again with no foe within `BLADES_FAR` 20 m.
+- **Wavering and routing have a shape of their own**, not only a colour: an exclamation mark, a torn white flag that flashes, cracks for the Dead, who crumble.
+- **One click on the Captain's portrait selects him**, Shift adds him, a second click brings the camera to him.
+
+## Roads one cell wide, ways that are the cheapest (owner note 61, 2026-12-24)
+
+- **Cause of the double roads:** `AStarGrid2D` guesses 1 a cell for the way still to go, a road cost 0.6, so its answer was often not the cheapest way. Links then took different ways side by side.
+  The path grid's weights are now counted in roads (`MapGrid._weight`), so no cell weighs less than the guess; and a road cell no link uses in the end is land again (`_settle_roads`).
+- **Counted on 120 maps** (`tests/map_check.gd`, 40 seeds a size): maps with double roads 79 before, 0 after; road cells no link uses 1886 before, 0 after.
+- **Armies walk better too**, all factions alike: of 1776 town pairs the way was dearer than the cheapest in 1306, by 8 to 11 % on average and 62 % at most; now in none. A search takes 0.08 to 0.16 ms instead of 0.04 to 0.11.
+- Some neutral towns change their size on the same seed: it follows the length of the way to the nearest home. The balance of a campaign was not measured again.

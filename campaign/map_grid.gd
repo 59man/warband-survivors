@@ -143,7 +143,12 @@ func weather_at(c: Vector2i) -> String:
 ## Cells in `avoid` (cell -> true) cannot be walked, except `to`. Empty when there is no way.
 ## `unknown` (one byte per cell, 1 = the walker has seen it) prices a cell it is not set for as plain and lets it be
 ## passed: a walker that has not seen the land knows neither its river nor its cost. An empty array is every cell seen.
-func path(from: Vector2i, to: Vector2i, avoid: Dictionary = { }, unknown := PackedByteArray()) -> Array[Vector2i]:
+func path(
+	from: Vector2i,
+	to: Vector2i,
+	avoid: Dictionary = { },
+	unknown := PackedByteArray(),
+) -> Array[Vector2i]:
 	if not inside(from) or not inside(to):
 		return []
 	if from == to:
@@ -160,7 +165,7 @@ func path(from: Vector2i, to: Vector2i, avoid: Dictionary = { }, unknown := Pack
 				if _astar.is_point_solid(c):
 					_astar.set_point_solid(c, false)
 					made_open.append(c)
-				var w := float(CampaignData.MAP_TERRAIN.plain.cost)
+				var w := _weight(CampaignData.MAP_TERRAIN.plain.cost)
 				if not is_equal_approx(_astar.get_point_weight_scale(c), w):
 					_astar.set_point_weight_scale(c, w)
 					weighed.append(c)
@@ -181,10 +186,16 @@ func path(from: Vector2i, to: Vector2i, avoid: Dictionary = { }, unknown := Pack
 	return cells # OPT-13: no update() either way: solid and weight changes take effect at once (update is for the region)
 
 
-## The weight the base path grid gives a cell: its cost, or 1 for an impassable one (AStarGrid2D wants a positive weight).
+## The weight the path grid gives a cell: `_weight` of its cost, or 1 for an impassable one (AStarGrid2D wants a positive weight).
 func _base_weight(c: Vector2i) -> float:
 	var k := cost(c)
-	return 1.0 if k == INF else k
+	return 1.0 if k == INF else _weight(k)
+
+
+## A cost as a path grid's weight, counted in roads, the cheapest ground: AStarGrid2D guesses 1 a cell for the way still to go
+## and finds the cheapest way only when no cell weighs less (with a road at 0.6 two ways in three were not the cheapest).
+static func _weight(k: float) -> float:
+	return k / float(CampaignData.MAP_TERRAIN.road.cost)
 
 
 ## The sum of `cost` over every cell but the first; a diagonal step costs DIAGONAL times its cell.
@@ -353,7 +364,7 @@ func _roads(map: Dictionary) -> void:
 					if has(o, RIVER) and not has(o, FORD) and not has(o, BRIDGE):
 						flags[idx(o)] = flags[idx(o)] | BRIDGE
 						strict.set_point_solid(o, false)
-						strict.set_point_weight_scale(o, cost(o))
+						strict.set_point_weight_scale(o, _base_weight(o))
 						bridged = true
 			if bridged:
 				strict.update()
@@ -369,33 +380,41 @@ func _roads(map: Dictionary) -> void:
 			if ground[idx(c)] == _marsh:
 				ground[idx(c)] = _plain
 		for c: Vector2i in cells:
-			probe.set_point_weight_scale(c, cost(c))
-			strict.set_point_weight_scale(c, cost(c))
+			probe.set_point_weight_scale(c, _base_weight(c))
+			strict.set_point_weight_scale(c, _base_weight(c))
 		probe.update()
 		strict.update()
 	_settle_roads(map)
 
 
 ## Marks the cheapest cells between each linked pair as road until every link's own path is all road, so a road is the
-## cheapest way between the towns it joins (a later road can make part of an earlier one skip a bend).
+## cheapest way between the towns it joins (a later road can make part of an earlier one skip a bend). The cells no link's
+## way uses any more are land again: left as road they lay beside the new way, a road several cells wide (owner note 61).
 func _settle_roads(map: Dictionary) -> void:
 	var walk := _make_astar(false)
+	var used := { }
 	for round in 8:
 		var changed := false
+		used.clear()
 		for link: Array in map.roads:
 			var a := cell_of(map.nodes[link[0]].pos)
 			var b := cell_of(map.nodes[link[1]].pos)
 			for c: Vector2i in _search(walk, a, b):
+				used[c] = true
 				if has(c, ROAD):
 					continue
 				flags[idx(c)] = flags[idx(c)] | ROAD
 				if ground[idx(c)] == _marsh:
 					ground[idx(c)] = _plain
-				walk.set_point_weight_scale(c, cost(c))
+				walk.set_point_weight_scale(c, _base_weight(c))
 				changed = true
 		walk.update() # BUG-39: once per round, not per link (weights apply to the next search without it anyway)
 		if not changed:
-			return
+			break
+	for i in flags.size():
+		@warning_ignore("integer_division")
+		if (flags[i] & (ROAD | FORD)) == ROAD and not used.has(Vector2i(i % size.x, i / size.x)):
+			flags[i] = flags[i] & ~ROAD
 
 
 ## Marks a bridge on each river the straight link from `from` to `to` crosses; true when one was added.
@@ -410,7 +429,7 @@ func _bridge_crossings(map: Dictionary, from: Vector2, to: Vector2, strict: ASta
 				if has(o, RIVER) and not has(o, FORD) and not has(o, BRIDGE):
 					flags[idx(o)] = flags[idx(o)] | BRIDGE
 					strict.set_point_solid(o, false)
-					strict.set_point_weight_scale(o, cost(o))
+					strict.set_point_weight_scale(o, _base_weight(o))
 					added = true
 	return added
 
@@ -425,7 +444,11 @@ func _fords(map: Dictionary, rivers: Array) -> void:
 				usable.append(c)
 		var spots: Array[Vector2i] = [] # BUG-39: spaced along the whole stretch, before any is taken out of `usable`
 		for i in mini(count, usable.size()):
-			spots.append(usable[clampi(int((i + 1) * usable.size() / float(count + 1)), 0, usable.size() - 1)])
+			spots.append(
+				usable[
+					clampi(int((i + 1) * usable.size() / float(count + 1)), 0, usable.size() - 1)
+				]
+			)
 		for c: Vector2i in spots:
 			flags[idx(c)] = flags[idx(c)] | FORD
 
@@ -454,10 +477,9 @@ func _make_astar(cross_rivers: bool) -> AStarGrid2D:
 			var river := (f & RIVER) != 0 and (f & BRIDGE) == 0 and (f & FORD) == 0
 			astar.set_point_solid(c, river and not cross_rivers)
 			if cross_rivers and river:
-				astar.set_point_weight_scale(c, float(CampaignData.MAP_TERRAIN.ford.cost))
+				astar.set_point_weight_scale(c, _weight(CampaignData.MAP_TERRAIN.ford.cost))
 			else:
-				var k := cost(c)
-				astar.set_point_weight_scale(c, 1.0 if k == INF else k)
+				astar.set_point_weight_scale(c, _base_weight(c))
 	astar.update()
 	return astar
 
