@@ -52,6 +52,7 @@ render the view with `bpy.ops.render.opengl(write_still=True, view_context=True)
 - A walled town has walls where the picture shows its edge; through the gate one sees open land, not more town.
 - Houses of one row share style and height. Poles and arms are fixed to a post or wall.
 - Moving parts (sails, cranes) have room to turn. Torches burn at night, not by day.
+- A skull is grim and true to life, never funny: deep eye sockets under a brow, a nose hole, cheekbones, teeth and a jaw, worn and stained bone; no ball or cube with dots for eyes. Animal skulls the same.
 
 A new correction by the owner becomes a new line here at once, in the commit that queues his note, even if the fault itself is corrected later. Word it so that it fits
 every model of the kind, not only the one he named. When the fault is corrected, add a check to a script if it can be measured.
