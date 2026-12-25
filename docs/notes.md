@@ -263,9 +263,15 @@ Added 2026-12-24 ("do every note, in order"):
 - [ ] **71. New faction: a cannibal people from the depths of the jungle** (owner, 2026-12-25). His words: they ride spiders, and have jungle creatures, fantastic and mysterious, "like big snakes or snake hybrids", Amazon-like.
   Looked up: a faction is a block in `GameData.FACTIONS` with its troops in `UNITS`, four heroes, `recruits` for the four recruit buildings, a town look (`town_style`), two rival names, `CampaignData.HOME` / `START` / `AI`, a menu
   picture and victory and defeat scenes. The rigs of `GameData.GAITS` are man, rider, beast, giant and engine: a spider (eight legs) and a snake each need a new rig and new clips. An invented people, not a real one (`docs/design.md`, setting).
+  **His answers, 2026-12-25:** the people are mostly snake hybrids. Being cannibals does three things: they heal in battle by eating the fallen (needs note 74), captives are their food on the campaign map, and they cause fear.
+  To settle in the design: how their fear differs from the Hollow Host's (`fear` in a unit block).
 - [ ] **72. New faction: Spanish conquistadors with steam, about 17th century** (owner, 2026-12-25). His words: guns, muskets, pistols, carbines, big cannons and the ribauldequin (a cart with many small barrels side by side);
   **the ribauldequin is what he wants most.** Looked up: no troop has gunpowder today; shooters are bows, crossbows and slings, engines are the Mangonel, Bone Catapult and Rock Thrower. New: straight shots with smoke and noise,
   reloading in ranks, a cart that fires a whole volley. The same list of parts as note 71. Our own names and signs, no real crown or order.
+  **His answer, 2026-12-25:** the ribauldequin is a mix of the war wagon and the volley cart: it drives by itself on steam, then shoots all its barrels at once.
 - [ ] **73. More varied land on the generated campaign map: deep forest, jungle (a new kind), mountains, plains; a map need not have all of them** (owner, 2026-12-25). Looked up: the land kinds are plain, hills, forest, marsh, road and ford
   (`CampaignData.MAP_TERRAIN`), laid from noise over the whole map (`campaign/map_grid.gd`), so every map looks like the same mix. New: large areas drawn by lot per map, with jungle, deep forest and mountains as kinds of their own,
   and a battle ground for each (`CampaignData.GROUND`). Belongs with notes 68 and 70. Before 71, whose people live in the jungle.
+  **His answers, 2026-12-25:** mountains block the way (armies go through passes); jungle is slow and hides armies; each kind has its own battlefield; a map may be mixed or have one main kind of land, drawn at random.
+- [ ] **74. Dead bodies stay on the battlefield** (owner, 2026-12-25). Looked up: a fallen man tips over and sinks into the ground within 1 s (`DEATH_TIME`, `DEATH_SINK` in `view/unit_renderer.gd`), and the simulation keeps no place
+  for him. For note 71 the simulation must know where bodies lie and how much is left to eat. To measure first: up to 3000 bodies drawn at once. Before 71.
