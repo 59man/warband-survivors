@@ -176,6 +176,7 @@ func test_no_wall_no_wall_post() -> void:
 	T.eq(on_wall(s).size(), 0, "nobody on a wall")
 
 
+## Men on the attacked wall keep their places; those on a quiet one may go along the wall-top to it (note 12c), never down.
 func test_wall_units_never_move() -> void:
 	var s := siege(
 		{ spearman = 100, archer = 40 },
@@ -190,8 +191,15 @@ func test_wall_units_never_move() -> void:
 	T.eq(at.size(), 60, "on the wall")
 	for i in 300:
 		s.step()
+	var foe := s.units[s.group_ids(0, "inf")[0]].pos
+	var west := 0
 	for id: int in at:
-		T.eq(s.units[id].pos, at[id], "wall unit %d stayed" % id)
+		if CityLayouts.side_at(s.inner, at[id]) == CityLayouts.side_at(s.inner, foe):
+			west += 1
+			T.eq(s.units[id].pos, at[id], "wall unit %d stayed" % id)
+		else:
+			T.ok(s.units[id].on_wall, "wall unit %d is still up there" % id)
+	T.ok(west > 0, "some stand on the attacked wall")
 
 
 ## Group orders (give_order: the computer's) skip wall units; a person's order to them followed at once by Halt leaves
