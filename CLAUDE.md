@@ -135,6 +135,8 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
 - Any unit motion goes through the skill `unit-animation` (`.claude/skills/`) before it is called good or shown; each new correction of the owner about motion becomes a line in its
   `mistakes.md` at once (owner, 2026-12-25).
 - A change to the generated campaign map or a battlefield goes through the skill `map-check` (`.claude/skills/`): count the faults over many seeds before and after (owner note 61).
+- A job that fills the graphics card (music, local models, any new generator) runs through `tools/gpu_guard.sh <need_mb> <command>`, never several takes in one batch: that crashed the owner's desktop
+  on 2026-12-26 (`docs/tools.md`, owner's order).
 - Music goes through the skill `game-music` (`.claude/skills/`): orders in whole sentences, several takes, scored by `tools/listen_music.py` before the owner hears them (owner note 78).
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see
   `docs/design.md` "Setting and tone"). Names, models and colours follow it. Mood only: invent our own factions,

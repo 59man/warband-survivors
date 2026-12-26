@@ -55,6 +55,11 @@ $A/build/ace-synth --models $A/models --request battle0.json  # writes battle00.
 $A/build/ace-understand --models $A/models --src-audio x.wav --vae-chunk 256 -o x.json  # a description in words of a 48 kHz WAV, 35 s
 ```
 
+**Graphics memory: everything that fills the card runs through `tools/gpu_guard.sh <need_mb> <command>`** (`make_music.sh` does it itself). On 2026-12-26 at 01:43 `ace-lm` with
+six takes in one go (`lm_batch_size` 6) used up the 16 GB; the kernel logged `amdgpu: Not enough memory for command submission!`, Cinnamon and then Xorg crashed, and every program of the
+session was closed with them. It looked like a restart of the computer and was none. The guard runs one such job at a time, starts it only with enough free memory, and kills it before less than 2.5 GB are left for the desktop.
+Always `lm_batch_size` 1. One take of 150 s peaks at 7.4 GB in `ace-lm` and 3.8 GB in `ace-synth`. With a model loaded in `llama-server`, or a game open, it refuses to start.
+
 How to word the order, and what each listening tool can be trusted with: the skill `game-music`. `tools/listen_music.py` scores a track with the
 CLAP model `laion/larger_clap_music_and_speech` (Apache 2.0, 0.8 GB, in `/mnt/nvme_storage/llm/clap_music_speech`), run by the Python of
 `stable-audio-3`. The MCP server `audio-analyzer` (audio-analyzer-rs 1.0.0, MIT, `~/.local/share/warband-tools/audio-analyzer/`, added for this

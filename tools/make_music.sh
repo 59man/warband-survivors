@@ -13,10 +13,14 @@ mkdir -p "${OUT:-assets/sounds}"
 out=$(realpath "${OUT:-assets/sounds}")/$key.ogg
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-python3 -c 'import json,sys; json.dump({"caption": sys.argv[1], "lyrics": "[Instrumental]", "duration": int(sys.argv[2]), "lm_batch_size": int(sys.argv[4]), "output_format": "wav16"}, open(sys.argv[3], "w"))' "$caption" "$secs" "$tmp/r.json" "${TAKES:-4}"
-"$A/build/ace-lm" --models "$A/models" --request "$tmp/r.json" > "$tmp/lm.log" 2>&1
-# --vae-chunk 256: the default tile loses the Vulkan device on the RX 9060 XT past about 60 s
-"$A/build/ace-synth" --models "$A/models" --vae-chunk 256 --request "$tmp"/r[0-9]*.json > "$tmp/synth.log" 2>&1
+# One take after the other, each under tools/gpu_guard.sh: six takes in one go need about 19 GB of the card's 16 and took the whole desktop
+# down on 2026-12-26. One take peaks at 7.4 GB (ace-lm) and 3.8 GB (ace-synth, --vae-chunk 256: the default tile loses the Vulkan device past 60 s).
+for t in $(seq 0 $((${TAKES:-4} - 1))); do
+	python3 -c 'import json,sys; json.dump({"caption": sys.argv[1], "lyrics": "[Instrumental]", "duration": int(sys.argv[2]), "lm_batch_size": 1, "output_format": "wav16"}, open(sys.argv[3], "w"))' "$caption" "$secs" "$tmp/t$t.json"
+	tools/gpu_guard.sh 7000 "$A/build/ace-lm" --models "$A/models" --request "$tmp/t$t.json" > "$tmp/lm.log" 2>&1 || { tail -4 "$tmp/lm.log" >&2; exit 1; }
+	tools/gpu_guard.sh 4000 "$A/build/ace-synth" --models "$A/models" --vae-chunk 256 --request "$tmp/t${t}0.json" > "$tmp/synth.log" 2>&1 || { tail -4 "$tmp/synth.log" >&2; exit 1; }
+	mv "$tmp/t${t}00.wav" "$tmp/r$t.wav"
+done
 ~/.local/share/warband-tools/stable-audio-3/.venv/bin/python tools/listen_music.py "$tmp"/r*.wav 2> "$tmp/listen.log" | tee "$tmp/scores"
 best=$(sed -E 's/^LISTEN (\S+) fits=(\S+) worst=(\S+) .*/\1 \2 \3/' "$tmp/scores" | awk '{ if ($2 + $3 > m || !n) { m = $2 + $3; n = $1 } } END { print n }')
 echo "KEPT $best"
