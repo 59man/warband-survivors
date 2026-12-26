@@ -462,7 +462,7 @@ static func power(sim: BattleSim, side: int) -> float:
 ## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS); a mage counts its spell's `ai_dps`, a
 ## mounted shooter the ranged weight.
 static func _dps(u: SimUnit) -> float:
-	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.mage else u.dmg * GameData.balls_of(u.volley) / u.attack_time
+	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.mage else u.dmg * GameData.shots_weight(u.volley, u.salvo) / u.attack_time
 	var cls := u.cls
 	if u.ranged and not u.mage and GameData.place_of(cls) == "flank":
 		cls = "rng" # a mounted shooter (a centaur) counts as the shooter it is
@@ -580,6 +580,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	if stance != plan.stance:
 		plan.stance = stance
 		plan.since = sim.time
+	plan.hero_at = Vector2.INF
 	if stance == "charge":
 		_charge_all(sim, side)
 		_carts(sim, side, plan)
@@ -597,6 +598,8 @@ static func _field(sim: BattleSim, side: int) -> void:
 			plan.axis = best.pos.direction_to(foe_c)
 			plan.anchor = best.pos + plan.axis * 0.5 * best.r
 	var inf := sim.place_ids(side, "front")
+	if not inf.is_empty() and stance != "engage": # his hero waits behind the foot's centre, he does not walk at the foe alone
+		plan.hero_at = _centre(sim, inf) - plan.axis * GameData.AI_RANGED_BEHIND
 	var shape := "wall" if weak and foe_reach > 0.0 and stance == "hold" else "line"
 	var depth := _depth(inf.size(), shape)
 	if stance == "advance" and not inf.is_empty():
@@ -606,6 +609,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 			plan.stance = "engage"
 			plan.since = sim.time
 			stance = "engage"
+			plan.hero_at = Vector2.INF
 		else:
 			var from: Vector2 = plan.anchor
 			near = _nearest_line(sim, side, from)

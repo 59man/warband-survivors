@@ -461,3 +461,21 @@ func test_a_healers_spell_is_no_shots_in_the_outshot_rule() -> void:
 	T.ok(SideAI.odds(s, 0) < GameData.AI_HILL_ODDS, "weak: %.2f" % SideAI.odds(s, 0))
 	run_to(s, 4.0)
 	T.eq(s.sides[0].plan.stance, "advance", "outshot by the archers: it advances")
+
+
+## While his army holds or advances, the computer's hero keeps with its foot (SideAI._field, plan.hero_at): he used to walk alone at the
+## nearest foe and was shot before the lines met.
+func test_the_computers_hero_stays_with_his_waiting_army() -> void:
+	var st := BattleSetup.new()
+	st.seed = 1
+	st.arena = Rect2(0, 0, 400, 240)
+	for x: float in [140.0, 260.0]:
+		st.sides.append({ faction = "crown", controller = "ai", hero = "captain_general", units = { pikeman = 40, musketeer = 40 }, at = Vector2(x, 120) })
+	var s := BattleSim.new(st)
+	while s.time < 40.0:
+		s.step()
+		for side in s.sides:
+			if side.plan.get("stance", "") == "hold" and s.time > 10.0:
+				T.ok(not side.hero.dead, "the hero lives while his army waits")
+				T.ok(side.hero.pos.distance_to(side.plan.hero_at) < 20.0, "and stands with its foot")
+	T.eq(s.sides[0].plan.stance, "hold", "the armies still wait")

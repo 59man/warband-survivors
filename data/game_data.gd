@@ -1184,9 +1184,9 @@ const UNITS := {
 		attack_time = 9.0,
 		speed = 8.0,
 		pierce = 3,
-		upkeep = 1.6,
+		upkeep = 1.7,
 		radius = 0.45,
-		cost = 36,
+		cost = 42,
 		recruit = { building = "range", level = 1 },
 		morale = 48.0,
 		up = 40,
@@ -3007,10 +3007,13 @@ static func dmg_of(d: Dictionary, field := "dmg") -> float:
 
 ## How many balls of a shot count when a troop's damage per second is weighed (AutoResolve, SideAI._dps): of a `volley` fan VOLLEY_HITS of them.
 const VOLLEY_HITS := 0.4
+## A troop that fires by ranks (`salvo`) counts for this share: its shots wait for their rank's turn, and the foe is at its pikes after
+## a few. With it, 24 equal-price battles of the Crown were won at odds of 1.0 to 1.9 and lost at 0.3 to 1.3 (1.5 to 2.5 and 0.4 to 1.7 without).
+const SALVO_SHARE := 0.5
 
 
-static func balls_of(volley: Dictionary) -> float:
-	return maxf(1.0, volley.barrels * VOLLEY_HITS) if not volley.is_empty() else 1.0
+static func shots_weight(volley: Dictionary, salvo: bool) -> float:
+	return (maxf(1.0, volley.barrels * VOLLEY_HITS) if not volley.is_empty() else 1.0) * (SALVO_SHARE if salvo else 1.0)
 
 
 const HUNGRY_DMG := 0.75 # a starving side (a besieged city at food 0) deals this share of its damage, calculated and fought
@@ -4590,6 +4593,7 @@ const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it wai
 ## The stall rule counts a window as quiet for a side when fewer than this share of its living foes died in it (not "nobody died": at
 ## the battle pace a trickle of arrows kills a man every half minute and would keep two waiting sides waiting for ever).
 const AI_STALL_SHARE := 0.03
+const AI_HERO_LEASH := 14.0 # metres from his place behind the foot within which a computer's hero fights while his army holds or advances (SideAI._field plan.hero_at)
 const AI_CART_GAP := 6.0 # metres from the end of the foot's line to the first cart that fires a fan (UNITS `volley`), and between two of them
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free

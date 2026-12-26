@@ -4002,6 +4002,11 @@ func _think(u: SimUnit) -> void:
 			and not inner.has_point(t.pos) and u.pos.distance_to(t.pos) > rch + t.radius
 		):
 			u.target = null
+		var at: Vector2 = s.plan.get("hero_at", Vector2.INF) if u == s.hero and s.controller != "human" else Vector2.INF
+		if at != Vector2.INF and (t == null or at.distance_to(t.pos) > GameData.AI_HERO_LEASH): # his army holds or advances: he keeps with its foot
+			u.target = null
+			u.mode = Mode.FORMATION
+			u.slot = at
 		if u == s.hero and s.controller == "human": # hero_auto (_steered is false)
 			u.target = _auto_target(u) if u.target != null else null
 			if u.target == null: # waits where he is; FREE would send a besieger's hero to the gate alone

@@ -628,7 +628,10 @@ static func _rule_icon(title: String, icon: String) -> String:
 	return icon
 
 
-## The page's tiles, three a row, and under them the strip that tells about the one under the mouse. The strip is as
+const TILES_OF_THREE := 18
+
+
+## The page's tiles, three a row (four on a page of over TILES_OF_THREE, which would push the strip out of sight), and under them the strip that tells about the one under the mouse. The strip is as
 ## high as the page's longest text, so nothing moves while the mouse goes over the tiles.
 func _fill_tiles(tiles: Array[Array]) -> void:
 	var table: VBoxContainer = _help.get_meta("table")
@@ -636,7 +639,7 @@ func _fill_tiles(tiles: Array[Array]) -> void:
 		table.remove_child(ch)
 		ch.queue_free()
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 3 if tiles.size() <= TILES_OF_THREE else 4
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 8)
 	table.add_child(grid)
@@ -644,7 +647,9 @@ func _fill_tiles(tiles: Array[Array]) -> void:
 	about.text = ABOUT
 	var tall := 0.0
 	for r in tiles:
-		grid.add_child(_help_tile(r, about))
+		var tile := _help_tile(r, about)
+		tile.custom_minimum_size.x = (HELP_WIDTH - 12.0 * (grid.columns - 1)) / grid.columns
+		grid.add_child(tile)
 		tall = maxf(tall, about.get_theme_font(&"font").get_multiline_string_size(r[3], HORIZONTAL_ALIGNMENT_LEFT, HELP_WIDTH - 10.0, FONT).y)
 	about.custom_minimum_size = Vector2(HELP_WIDTH, tall * 1.12 + 8.0)
 
@@ -657,7 +662,7 @@ func _help_tile(r: Array, about: Label) -> Control:
 	box.set_corner_radius_all(6)
 	box.set_content_margin_all(6)
 	tile.add_theme_stylebox_override("panel", box)
-	tile.custom_minimum_size = Vector2((HELP_WIDTH - 24.0) / 3.0, 50)
+	tile.custom_minimum_size = Vector2(0, 50) # its width is the grid's
 	tile.mouse_entered.connect(
 		func() -> void:
 			box.bg_color = Color(UiTheme.BLOOD, 0.18)
@@ -1192,12 +1197,16 @@ static func _traits_help() -> String:
 			parts.append("a mounted shooter: shoots as a shooter, rides as cavalry (the computer's ride out and shoot at once)")
 			if d.get("kite", 0.0) > 0.0:
 				parts.append("rides off from close foes on Charge")
+		if d.get("salvo", false):
+			parts.append("fires rank by rank: a deep block shoots all the time, a thin one in bursts")
+		if d.has("volley"):
+			parts.append("fires %d balls at once in a fan: deadly to a deep block, weak against a thin line; it cannot shoot over its own men, so give it a free side" % d.volley.barrels)
 		if d.get("martyr", false):
 			parts.append("an Ember Mother's heal takes its share from it")
 		if d.get("summoned", false):
 			parts.append("called by a summoner, never routs (it crumbles)")
 		if not parts.is_empty():
-			o += "%s: %s.\n" % [d.name, ", ".join(parts)]
+			o += _wrap("%s: %s." % [d.name, ", ".join(parts)])
 	return ("TRAITS   " + o) if o != "" else ""
 
 
