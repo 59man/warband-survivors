@@ -247,3 +247,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   faction's last turn ended (`seen` in the faction's block). `MapScreen.open` fills it; a click goes to the cell.
 - Forecast (2026-12-23): `Campaign.forecast()` calculates the pending battle 50 times with dice of its own: chance to win and
   the middle 80 % of the person's losses. `ArmyPanel.forecast_text` words it, beside the strength bar and in the battle list's question.
+- The Sun-Forged Crown (note 72, numbers in `docs/decisions.md`): all of it is data on the units, no branch on the faction key. `powder` (rain: `misfire`, `powder_reload` in the weather blocks), `salvo` (fire by ranks, `BattleSim._ranks_turn`),
+  `volley = { barrels, spread }` (`BattleSim._volley`, one `volley` event), `turn` (degrees a second), `machine` (no morale, no buffs but those with `guns`), `boiler` (bursts in `_die`), `muzzle` (where the view draws flash and smoke), `room` (a cart's place in the line),
+  `coal` / `burn`. Mages without magic: SPELLS with `craft`, `machines`, `guns`, `otherwise`. Computer: `SideAI._carts`, `plan.hero_at`, `guns` in the stance. View: `BattleView._show_salvo`, `_show_volley`, `_powder`.
+  Coal: `ECONOMY.crown.coal`, `Campaign.coal`, `coal_income`, `coal_need`, `short_of_coal`, `coal_price`, `_coal_round`. Pictures of its town: `tools/blender/town_crown.py`. Tests: `test_volley.gd`, `test_powder.gd`, `test_coal.gd`; prices of all line troops: `tests/price_check.gd`.

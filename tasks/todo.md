@@ -5,16 +5,12 @@ Commands, files and rules: `CLAUDE.md`. Where each document is: `docs/README.md`
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
 
-- **2026-12-25: the notes round without the sieges goes to `main` and to GitHub** (his yes of today, after the full self-check). In it: towns, menu pictures, lessons, better campaign maps and the skill `map-check`, selecting troops,
-  the Captain's click, charges, every man's place on the right button, end scenes, skulls, music tools. Order and ticks: `docs/plans/notes-round.md`; what each open note asks: `docs/notes.md`.
-- **Next, in this order:** (1) sieges on `notes-siege` (worktree `siege`; 12c, F, 27, O; an agent works on it); (2) 66, idle men in a fight; (3) 29, prices; (4) 69, new units, chosen by him; (5) 72, the conquistadors
-  "The Sun-Forged Crown": a short design first, which he approves; then 73 with 68 and 70, 74, 75, 71. 76 needs a layout picture for him first. 78 (remaking the music) only when he says so.
-- **Rules of the round:** only Claude agents; new notes from the chat are written down, not built; every push to GitHub needs his yes; one full self-check on the merged branch.
-- **Siege balance, where it stands:** `GATE_HP_SCALE` 2.75, `LADDER_PUSH_WORK` 13 (committed). Since the computer attacks several sides (`fronts`), old measurements do not count. With 4 ladders there is a sharp edge: at 13
-  no besieger stays on the wall in the first 2 minutes, at 15 and more they pour over. A number on such an edge is a poor rule: the agent looks for a softer one. Then the stored hashes in `tests/test_classes.gd` and
-  `tests/test_morale.gd`, and the calculated sieges (O).
-- **Note 66, first measurement** (armies of 300 to 360 a side, 150 s, share of the foot in regiments that fight): Cult against Cult 8 % without a foe, Cult against Dead 30 %, Humans against Dead 25 %; most of them have a foe within
-  6 to 10 m, just past `MELEE_ENGAGE_R` 6. In the worst regiment only 10 % fight.
+- **2026-12-26: the Sun-Forged Crown (note 72) is finished and on `main`** together with the sieges (12c, F), 66, 80 and 81; his yes for the push to GitHub was for exactly this. Numbers: `docs/decisions.md`; what each open note asks: `docs/notes.md`;
+  order and ticks: `docs/plans/notes-round.md`.
+- **Next, in this order:** 82 (unit models in folders by faction) and 79 (Rock Thrower's spikes), both small; then 73 with 68 and 70 (more varied land, hills as part of the land, both maps alike): a short design first; then 74, 75, 71.
+  Between them when they fit: 27 and O (sieges: gate time, calculated sieges), 29 (prices: `tests/price_check.gd` is built, the table for him is not), 69 (a list of new units for him to choose from), 76 (a layout picture for him first). 78 only when he says so.
+- **Rules of the round:** only Claude agents; new notes from the chat are written down, not built; every further push to GitHub needs his yes; one full self-check on the merged branch.
+- **The desktop crashed at 01:43 on 2026-12-26** because the music tool filled the graphics card (no restart of the computer). Such jobs run through `tools/gpu_guard.sh` now (`docs/tools.md`).
 - **Not measured again:** the balance of a campaign since the better ways and battlefields of note 61.
 - `docs/tools.md` says how to go on when Blender crashes on the graphics card. `image.png` in the project folder is the owner's (saved as `docs/refs/2026-12-24_ranks_stand_idle_in_melee.jpg`): leave it.
 

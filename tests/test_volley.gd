@@ -1,5 +1,5 @@
 extends RefCounted
-## The steam cart's rules (note 72, docs/plans/sun-forged-crown.md step 1): a volley of balls, the turn, the boiler, no
+## The steam cart's rules (note 72, docs/decisions.md): a volley of balls, the turn, the boiler, no
 ## morale and no healing for a machine.
 
 const T = preload("res://tests/t.gd")

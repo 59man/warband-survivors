@@ -1554,3 +1554,17 @@ The list with pictures: `git show 08fc173:docs/plans/owner-notes-2026-12-23.md`.
 - **A shield wall, square, ring or wedge keeps its ranks only while it holds or walks** (`_keeps_ranks`). Sent to attack, it breaks out at contact like a line.
 - **Measured** (armies of 300 to 340 a side, 90 s, seed 1; men without a foe in the foot regiments that fight, before and after): Cult against Dead 33 % and 0, Humans against Dead 24 % and 1, Cult against Cult 16 % and 3, Humans against Humans 3 % and 0. The worst single regiment had 10 % fighting before and 43 % now. A step cost about 3 % more in the same four battles, measured on a busy machine: to be measured again on a quiet one.
 - **The blocks do not walk through each other:** nobody is deeper than 5 m in the foe's block in the first 6 s; later at most 15 % of a side are, men who went round the ends. `test_melee_contact.gd` allows 20 %.
+
+## The Sun-Forged Crown (owner note 72, 2026-12-26)
+
+- **Few, dear men who kill at a distance and need a still line.** Prices: Pikeman 22, Musketeer 42, Pistoleer 40, Engineer 85, Powder Master 95, Ribauldequin 280 gold and 40 coal, Great Cannon 300 gold and 30 coal. Promotions: Pikeman to Swordbearer, Musketeer to Grenadier, Pistoleer to Cuirassier.
+- **The ribauldequin** fires 14 balls of 60 over 24 degrees every 14 s, each into the first man in its line; it turns 40 degrees a second, has no morale, and its boiler bursts at the end (120 within 5 m, either side). It holds its fire when more than half the balls would hit its own men.
+- **Volley by ranks:** the reload is shared out among the ranks of a regiment, read off the clock (`BattleSim._ranks_turn`), so a deep block fires all the time and a thin one in bursts.
+- **Wet powder:** rain 10 % misfires and 15 % slower, storm 15 % and 25 %, in place of the bows' rain rule.
+- **Coal:** a mine gives 12 / 24 / 40 coal and 20 / 35 / 50 gold a turn at its levels, a campaign starts with 80. A cart burns 2 and a cannon 1 on the march; without coal an army with machines moves at half speed.
+- **The computer** holds its line with guns, also when it is ahead; its carts stand beside the foot, never behind it; its hero keeps behind the foot until the lines meet (`AI_HERO_LEASH` 14 m). Before, the hero of any faction walked at the foe alone and was shot.
+- **Measured, armies of 6000 gold each, from both sides:** pikes with a few guns against Human line troops won 2 of 2, a mixed army and a gun army 1 of 2 each. Against the Cult and the Dead the Crown lost all 8, and so did the Humans at that price (8 of 8, six of them measured before the last changes). The winners kept 0.21 to 0.73 of their army against the Crown, 0.35 to 0.87 against the Humans.
+- **Sieges:** a town with 105 Human men, level 2 walls and four towers fell in 3 of 3 with two cannons (breach after 449 to 505 s, towers from 98 s on) and in 3 of 3 without them. 50 pikes, 40 muskets and one cart held a town against 385 Dead in 3 of 3.
+- **Calculated battles predict it roughly only:** a volley counts through `GameData.shots_weight`. In 12 pairings fought twice the sign was right in 19 of 24 fights; muskets alone against spears are rated too low (0.60, won twice), pikes and muskets against zealots too high (1.26, lost twice). A calculated siege without cannons says 0.12 where the fought one is won.
+- **Its fourth hero**, the Navigator, won 5 of 12 against the other three (target: at most 60 %).
+- **Not measured:** a whole campaign's balance with the Crown in it.

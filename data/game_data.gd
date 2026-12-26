@@ -1445,7 +1445,7 @@ const UNITS := {
 		coal = 30, # what one costs a coal faction beside its gold
 		burn = 1, # coal it burns in a turn on the march
 	},
-	"ribauldequin": { # The Sun-Forged Crown (note 72, docs/plans/sun-forged-crown.md): a steam cart that fires all its barrels at once.
+	"ribauldequin": { # The Sun-Forged Crown (note 72): a steam cart that fires all its barrels at once.
 		# A shooter, not an `engine` (those never aim at troops). `volley`: the fan of balls, `boiler`: its end (BattleSim._volley, _die).
 		name = "Ribauldequin",
 		rig = "engine", attack_clip = "volley",
@@ -2077,7 +2077,7 @@ const FACTIONS := {
 			{ name = "The Hollow Litany", colour = Color("#a34a6b") },
 		],
 	},
-	"crown": { # note 72, docs/plans/sun-forged-crown.md
+	"crown": { # note 72, docs/decisions.md
 		town_style = "crown",
 		name = "The Sun-Forged Crown",
 		colour = Color("#d9a520"),

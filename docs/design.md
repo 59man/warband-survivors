@@ -201,7 +201,7 @@ a tree worth choosing in; until then unlocks come from buildings.
 
 **(owner)** Several distinct factions, built one at a time. **All factions are playable: at the start of a
 campaign the player chooses which one to play.** The Humans are a faction like the others. **(proposal)** The
-first four:
+first four, and the fifth of 2026-12-26:
 
 | Faction | How it fights | Units today (phase 7) |
 |---|---|---|
@@ -209,6 +209,7 @@ first four:
 | The Dead | Slow, endless numbers, never routs (crumbles), frightens the living, raises the fallen; runs on bones, not food (phase 8) | Ghoul, Ossuary Guard, Bone Spear, Deathless Guard; Hexer, Gravebow, Bone Crossbow, Wight Archer; Charger, Barrow Rider, Ghoul Hound, Doom Rider; Corpse-Candle, Rot Cantor; Gravedigger, Bone Catapult |
 | The Beasts | Fast, hard charges, weak in sieges; no mages. A horde with no towns: each army carries a camp, raids and burns towns, eats meat (phase 8) | Tusk Brute, Gorehorn, Bramblehide, Horned Colossus; Centaur Skirmisher, Centaur Lancer, Centaur Bowman, Stampede Lord; War-Hound; Horn-Caller (war horn); Rock Thrower; heroes Brood Chief, Stone Seer, Howl Mother |
 | The Cult | Ranged and sorcery, fragile up close; no cavalry | Zealot, Flagellant, Ashguard, Pyre Warden; Ash Slinger, Penitent Crossbow; Pyre Priest, Veiled Seer, Ember Mother, Fiend-Caller (Ash Fiends), Horror-Binder (a Bound Horror); Martyr Ram. Quick battle only until phase 8 |
+| The Sun-Forged Crown | Treasure hunters from across the sea, like the 17th century: pikes hold, guns kill, steam machines decide. Few, dear men; slow reload, wet powder, machines need coal. No magic (note 72) | Pikeman, Swordbearer; Musketeer, Grenadier; Pistoleer, Cuirassier; Engineer, Powder Master; Ribauldequin, Great Cannon; heroes Captain-General, Master of Engines, Grand Lancer, Navigator |
 
 The Charger and the Hexer belong to the Dead (a dead warhorse, a hooded corpse-witch); this table once listed them as the
 Beasts' and the Cult's first units (phase 7 Ruling 2). **(owner, 2026-11-27)** Every faction gets a roster of its own

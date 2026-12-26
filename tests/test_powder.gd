@@ -1,5 +1,5 @@
 extends RefCounted
-## Guns (note 72, docs/plans/sun-forged-crown.md step 3): volley by ranks, wet powder, and the kneeling reload in the view.
+## Guns (note 72, docs/decisions.md): volley by ranks, wet powder, and the kneeling reload in the view.
 
 const T = preload("res://tests/t.gd")
 

@@ -29,66 +29,6 @@ Added 2026-12-24 ("do every note, in order"):
 
 ## Notes
 
-- [ ] **12. Redesign the town** (asked again; first noted 2026-12-22 in `phase-10-design.md` "4b", and on 2026-12-18 for the
-  town screen's graphics in `phase-9-owner-answers.md`). Part 4b dressed the siege towns; the town itself was not redesigned.
-  **Ask him the clarification questions first, before any plan** (owner, 2026-12-23).
-- [ ] **16. Is the "Split by type" button in a battle still needed?** Looked up: it (and F11) only acts on a control group saved with Ctrl + number that
-  holds several troop types, and puts each type into its own number. Since every regiment has its own card it is hardly needed.
-  Recommendation: remove the button, the key and the help line.
-- [ ] **17. A click on the hero's portrait in a battle does not move the camera to him.** Looked up: the portrait on the Captain card (`ui/hero_card.gd`)
-  takes no clicks at all; a double click on a regiment's card or its men does move the camera. Recommendation: one click selects him, a
-  double click brings the camera, the same as for a regiment.
-- [ ] **18. Pole weapons are animated wrong: pikes, halberds, long spears.** Get references first of how each weapon is really used. Looked up: every troop
-  that braces, halberdiers too, plays the one `thrust` clip (`GameData.attack_clip_of`), in which the whole right arm slides forward and the
-  left hand is not on the shaft; there is no clip of its own for the halberd's chop and hook, nor for a pike held level in two hands.
-  Recommendation: references (historical fencing for the movements, Total War for how ranks look), then a short table weapon by
-  weapon for the owner to look at, then clips by weapon instead of by "braces or not".
-- [ ] **19. The Flagellant does not move as with a flail.** Looked up: he plays the same `strike` as a swordsman, and the chain and spiked ball are one stiff
-  piece with his arm. Recommendation: with note 18; a clip that whirls overhead and lashes down, and the ball on a joint of its own that lags
-  behind the hand.
-- [ ] **20. The gate on the start screen (main menu) does not make sense.** Picture: `docs/refs/2026-12-23_menu_gate_grille_makes_no_sense.png`, the raised
-  iron grille. Looked up (`gate()` in `tools/blender/menu.py`): it is one row of thin bars with a single crossbar, hung in the open middle of
-  the gateway; there is no slot in the stone it was drawn up into, no groove at the sides that would guide it, its ends stop short of the
-  walls, and the gateway is a square hole without an arch or a beam that would carry the wall above. Recommendation: an arched gateway of
-  cut stones with depth, side grooves, and a heavy grille of wood and iron (several crossbars, thick points) whose lower end shows out of a slot
-  under the arch; the two wooden gate leaves stand open against the walls. Look at castle gates in fantasy paintings and other games first, no photographs.
-- [ ] **21. A proper tutorial for the battle and for the campaign:** how to move and so on. Looked up: today there are only eleven small first-time tip
-  boxes (`ui/tips.gd`) and the help pages; both are read, nothing is practised. A real tutorial was put off as "later" in the design of 2026-11-16.
-  Recommendation: two short playable lessons, started from the main menu and offered at the first start. Each step names one action, lights up
-  where to do it and goes on only when the player has done it. Battle: camera, select, move, draw a line, attack, formation, charge, a
-  shooter's range, win a small fight. Campaign: pick the army, march, take a town, build, hire, end the turn, fight or calculate, a siege.
-  Little text (owner's answer in phase 9: long help text annoys him); skippable at any time.
-  To ask before the plan: separate lessons or guided first turns of a real campaign; which faction; with a spoken voice or text only.
-- [ ] **22. Let the player switch shooting regiments to melee by hand.** Looked up: a shooter draws his short sword or axe only by himself, when a foe
-  stands too near to be shot at (within about 4 m, `BattleSim._close_foe`) or his shots are used up; there is no order for it. A blow does about 0.4
-  of a shot's damage (`melee_dmg`). Recommendation: one button beside the orders, shown only
-  while shooters are selected, bow or blade, for each regiment on its own, with a mark on its card (Total War has the same switch). With blades
-  chosen, an attack order closes in and fights; with bows chosen all stays as now. It needs a key of its own: ask the owner which, no key that has a job
-  is moved. The computer side must be able to use it too, and the melee damage of the eleven troops has to be looked at, it was never meant to be chosen.
-- [ ] **23. The regiments' icons on the battlefield must show more clearly that a regiment is routing.** Looked up: on the flag only the colour of the frame
-  changes (amber when it wavers, red when it runs, `BattleView.ROUT_COLOUR`), and red is also the Dead's own colour. The gold frame of a selected
-  regiment also hides the amber one, so a wavering regiment the player has picked shows no warning on its flag. Recommendation: a sign of its
-  own shape instead of a colour: a routing regiment's flag turns into a torn white flag that flashes, a wavering one gets a small crack or
-  an exclamation mark; the same signs on the regiment cards.
-- [ ] **24. The Centaur Skirmisher's javelins are not properly modelled when they are thrown.** Looked up: in his hand is a spear with a long bone
-  head (`centaur` in `tools/blender/units.py`), in the air flies another thing, a thin plain shaft with a small iron head (`Missiles._shaft_mesh`, the shape
-  arrows and bolts share), and the one in his hand never leaves it: the hand is not empty after the throw. Recommendation: the same bone-tipped
-  javelin in the hand, in the quivers, in the air and stuck in the ground; the hand empty from the moment it is let go until he has drawn the
-  next one from the quiver (the clip `rider_throw` already reaches back for it). Goes well with notes 18 and 19.
-- [ ] **25. In a siege, mark the place where one must stand to take the fort: a circle or square on the ground, made as a flag.** Looked up: the place exists and is
-  a circle, the yard before the keep (`BattleSim.keep`, position and radius). Attackers of one side who stand in it alone for 10 s
-  (`GameData.KEEP_TAKE_TIME`) take the town; one defender in it sets the clock back to 0. Nothing on the field shows it: the player only reads
-  it in the help, and in a line of small text at the top once the clock runs. Recommendation: a ring on the ground exactly as wide as the yard with a tall
-  flagpole in its middle, in the defender's colour; while attackers hold it alone the defender's flag sinks and theirs rises over the 10 s, and
-  the ring fills; when both sides stand in it, it flashes as contested. The flag also on the minimap, and seen from outside the wall.
-  Belongs to the town redesign (note 12): plan the square and its flag together.
-- [ ] **26. The bridges on the campaign map are wrong.** Picture: `docs/refs/2026-12-23_campaign_bridges_wrong.png`: three bridges side by side where one road crosses,
-  two of them lead nowhere, their ends are sunk in the banks, and none lies in line with the road. Looked up: where a road crosses a river, all
-  river cells round that point (1.5 cells, sometimes 2.5) are marked as bridge so that an army gets over (`MapGrid._bridge_crossings`), and `MapView._add_bridge` draws one whole bridge for each such cell; it turns the bridge
-  square to the river, not along the road, and lays it flat at the water's height, so rising banks swallow its ends; it is two plain boxes
-  and a slab. Recommendation: one bridge for each crossing of a road, drawn from bank to bank along the road, its ends on the ground of both banks, a stone or
-  timber bridge with an arch or piers; the road and the march line run over the deck, not through it. The cells one may cross can stay as
-  they are, so saves still load. Look at pictures of real medieval bridges first.
 - [ ] **27. Make siege engines stronger against walls and gates, and give gates and walls fewer hit points** (two messages: "make sieges stronger against
   the walls and gates", then "make gates and walls weaker, having less hit points"). Looked up, one engine against a level 1 town:
   a Ram breaks the gate in about 195 s with the march, a Mangonel a tower in about 120 s and a wall section in about 215 s; two Mangonels against a level 2
@@ -100,114 +40,12 @@ Added 2026-12-24 ("do every note, in order"):
   half as much damage again for the engines, together about 2.25 times as fast; towers were not named, so their own hit points go up to stay as they
   are. Numbers only in `data/`. Measure 3, 2.75 and 2.5 with `tests/siege_balance.gd`, keep `walls_hold` at 3 of 5 or more, fit the calculated sieges again, and
   do it together with small task 4.
-- [ ] **28. The Beasts' regiments refill too, while their army is encamped; and a small icon shows how fast a regiment refills.** Looked up: `Campaign.refill` gives a regiment below full
-  25 % of its full size each turn (`CampaignData.REFILL_SHARE`) at the hire price a man, but only in an own town with the building that hires it; the
-  Beasts hold no towns, so their regiments never refill, and no document says that this was meant. No icon or number shows the rate on any
-  regiment: the 25 % stands only in the help and in the tooltip of the button "Refill: on". Recommendation: the same rule in a camp: the army is
-  encamped, the camp has the building (`_hires_in` with the camp's buildings), same share and price, the computer's Beasts too. On the regiment cards of the
-  town, the camp and the army panel a small sign with the men it gets next turn (for example "+30"); pointing at it tells the price and the
-  turns until it is full; when it gets none, the sign is grey and tells why (no building, siege, no gold, refill off, foreign troop, not encamped). The
-  sign and the rule must read one function, so that the number shown is the number that comes. Change the help text with it.
 - [ ] **29. Check the balance of the gold cost per unit for every faction.** Not checked yet, only the prices in `data/game_data.gd` were read (gold a man, promotions included): first
   tier Humans 20 to 30, Beasts 12 to 45, Cult 18 to 25, the Dead 3 to 10 plus 1 to 3 bones; second tier for example Spearman 50 (130 hit points, damage 15),
   Bone Spear 15 plus bones (90, 13), Rider 70 (100, 17), Barrow Rider 50 plus bones (110, 18, with armour). The Dead's low gold prices are meant (they
   also pay bones and have a cap on their men), but nobody has measured whether the whole price is fair. To do: fights at equal price, every
   troop against the same few opponents, both sides swapped; a price for a bone in gold; upkeep and regiment size beside it; then a table by faction with
   the troops that are too cheap or too dear, shown to the owner before a price changes. Prices only in `data/`.
-- [ ] **30. Raiding by the Beasts: a bigger area round the towns, and the map marks it when a Beasts army is selected.** Looked up: an army may raid within 3 map cells
-  of a foe or neutral town, diagonals too (`CampaignData.RAID_REACH`), and eats free there; the map does not show the area. Recommendation: 5 cells instead
-  of 3, with a border on the ground round each town that can be raided. Two things to mind: the same number also serves the Cult's converts
-  (`own_town_near`) and the supply of a besieger, so raiding needs a number of its own; and towns may lie only 5.5 cells apart, so the areas will
-  overlap, and `foe_town_near` takes the first town of the list: it must take the nearest. The computer's Beasts use the same number. Change the help text with it.
-- [ ] **32. More pictures for the main menu, like the present street, one for the town of each faction; which one is shown is random at each start of the game.** Looked up: the
-  present picture is a street of the Lantern Holds (`tools/blender/menu.py` writes `assets/ui/menu/street.png`, the hanging signs and `places.json`; about 6 minutes to
-  draw, 6.5 MB), and `game/main_menu.gd` takes the places of signs and fires from `places.json`, so a second picture needs its own places and little code.
-  Recommendation: four pictures of the same kind, the same six choices on signs in the style of each faction: the Lantern Holds the present street;
-  the Hollow Host a dead town of crypts and leaning houses in green corpse-light; the Briarhorn Kin a war camp of hide tents, bone and totems, as
-  they hold no towns; the Sallow Covenant a street of shrines, ash and pyres. The signs hang at about the same places in all four, so
-  that a choice is found at once. The picture is drawn by lot when the game starts and stays until it is closed, also behind the options and the
-  other menu screens (`UiTheme.BACKDROP` is fixed to the street today). Repair the gate first (note 20), look at references for each, show the owner a
-  draft of each before the full drawing, and let the looks follow the town redesign (note 12, question 4).
-- [ ] **33. The legs must be animated properly too** ("we should also properly animate the legs on skeleton"). To do with the weapon clips of notes 18, 19 and 24: a blow
-  starts from the feet (step, weight on the front leg, the rear foot stays or follows), and walking and running need knees and feet that meet the ground.
-  Looked up: a man has two leg parts with a knee bend (`GameData.PARTS`, a key's `bend`), arms without elbows. Reference: recordings of Total War: Warhammer III (the Empire
-  and Norsca), outside the repository in `/mnt/nvme_storage/tw_reference`.
-  **Reference done (2026-12-23, evening):** the table weapon by weapon, the causes in our code and the recommended way to build it are in
-  `docs/refs/weapon-animation-reference.md`; it covers notes 18, 19, 24 and 33 together.
-- [ ] **34. Check all the other animations too, with a level of confidence.** Checked 2026-12-23: the table of all clips is in `docs/refs/weapon-animation-reference.md`
-  ("Audit of all our clips"). Worst: crossbows are swung overhead, five lance riders use the lance as a sword, thrusts tear the arm off, walk and run limp.
-  The five cheap ones are fixed (2026-12-23: lance riders, crossbow, limp, horse's face plate, horse's walk; the mounts that were modelled in mid-gallop too).
-  Open: everything that needs the new weapon part (pole weapons, flail, two-handed weapons, javelin), climbing and the sling.
-- [ ] **40. The crossbowman must reach into his case of bolts and put the bolt into the crossbow** (owner, 2026-12-24). Looked up: the bolt case is modelled on his hip
-  (`quiver` in `crossbowman`, `tools/blender/units.py`), but in the clip `crossbow` (`GameData.ANIM`) the hand only swings past it (`arm_l`, about 0.58 to 0.86 of the clip)
-  and the bolt appears by itself near the weapon. Recommendation: the hand goes to the mouth of the case, takes hold of a bolt, lifts it out,
-  lays it in the groove, and only then the crossbow comes up; the bolt is seen in the hand all the way. The same for the Bone Crossbow and the third troop with this clip.
-- [ ] **41. Archers and centaurs still reach wrongly into their quivers: the hand reaches horizontally, which makes no sense** (owner, 2026-12-24). Looked up: foot archers and riders share
-  one set of keys (`BOW_LOOSE`), though their quivers do not stand alike: on the back with the arrows over the right shoulder, or on the
-  centaur's flanks with the points up. Recommendation: a quiver on the back is reached over the shoulder with the elbow up, the hand comes down on the arrows and draws them
-  up and out along the quiver, then forward to the string; a quiver on the flank is reached downwards and the javelin or arrow drawn upwards. The hand's path follows
-  the direction of the quiver of each model, not one path for all.
-- [ ] **42. The Zealot must carry a proper axe, not the strange cleaver; it has to look like a weapon** (owner, 2026-12-24). Looked up: `zealot(m)` in `tools/blender/units.py`
-  builds a short haft that ends inside a broad blade. Recommendation: a one-handed war axe with a clear haft, an iron head with a curved, flared cutting edge
-  and a visible eye where the haft goes through. The Cult's warleader carries the same kind of cleaver, only larger: give that model an axe to match. Done with the weapon work (18 and the others),
-  new unit pictures for the cards included.
-- [ ] **43. The archer's sword must be pinned to his belt, not to his leg** (owner, 2026-12-24). Looked up: one function, `side_arm` in `tools/blender/units.py`, hangs the
-  short sword or axe of nearly every shooter at the hip point (.24, .02, .82), so it sits low against the thigh. Recommendation: hang it from the belt at the waist, in a scabbard or
-  belt loop that touches the belt, leaning back, for every troop that uses this function; it stays with the body and does not swing with the leg. Done with 18 and the others.
-- [ ] **44. The War-Hound's spikes are not placed properly on its body: they float in the air** (owner, 2026-12-24). Recommendation: root every spike in the back it stands on, following the
-  height of the body or the war-coat at that place; check the Ghoul Hound's spine the same way, and every model with loose parts with `tools/blender/check_parts.py`. Done with the other model work (18, 42, 43).
-- [ ] **45. The Ghouls (the Dead's swarm) must hold their axe properly; now it looks as if it slips out of the hand** (owner, 2026-12-24). Looked up: `ghoul(m)` in `tools/blender/units.py`
-  stands a thin upright hatchet on a small box of a hand, while all three claws point forward past the haft instead of closing round it, and the strike clip is `claw`, made for an
-  empty hand. Recommendation: a closed fist round the haft, thumb and claws wrapped over it, the haft thicker and gripped above its end, the axe following the forearm; the left hand keeps its open
-  claws. The strike becomes a chop with that axe. Done with 18, 42, 43.
-- [ ] **46. The Ash Slinger's axe is not on his body or belt: it floats in the air next to the belt** (owner, 2026-12-24). Looked up: the same cause as note 43, `side_arm` in
-  `tools/blender/units.py` hangs every shooter's second weapon at one fixed point, whatever the width of his belt. Recommendation: hang it from the belt of each model, touching it, with a loop; check all
-  troops that use the function with `tools/blender/check_parts.py` and by eye from the side and the back.
-- [ ] **47. The Sky Reader's antlers are not placed properly on his head, and he has two sets of them** (owner, 2026-12-24, two messages). Looked up: `beast_head` already gives him a
-  small pair of horns, and `sky_reader(m)` in `tools/blender/units.py` adds tall antlers on top whose roots stand beside the skull. Recommendation: one pair only, the tall antlers, rooted in the
-  top of the skull; new picture for his card. Check the other horned models for the same mistake.
-- [ ] **48. The Rock Thrower's horns must come straight out of his head and not be in the way of the stone he throws** (owner, 2026-12-24). Looked up: `rock_thrower(m)` in
-  `tools/blender/units.py` gives him horns that curl 0.4 m out and forward, into the path of the throwing arm. Recommendation: horns rooted in the skull that sweep straight back; check the whole throw frame by frame.
-- [ ] **49. The Ranger has a strange block sticking out of his neck: look at it and change it** (owner, 2026-12-24). Looked up: it is meant as a scarf over the mouth, a four-sided wedge that
-  juts forward from the throat (`ranger(m)` in `tools/blender/units.py`). Recommendation: a scarf wound close round the neck.
-- [ ] **50. The soldiers at the ram hold a part that is not connected to the ram** (owner, 2026-12-24). Looked up: the push bar behind the ram hangs 0.3 m above the frame, on the Humans' Ram and
-  the Cult's Martyr Ram alike (`ram(m)`, `martyr_ram(m)` in `tools/blender/units.py`). Recommendation: two braced uprights that join the bar to the skids.
-- [ ] **51. The Pyre Marshal's axe must be properly remodelled too, and his flag replaced by a shield or a second weapon** (owner, 2026-12-24). `pyre_marshal(m)` in `tools/blender/units.py`.
-  Recommendation: the same proper axe as the Zealot's (note 42), larger, and a shield in the Cult's colours in the other hand; new picture for his card.
-- [ ] **52. The Penitent Crossbowman's axe floats beside his belt** (owner, 2026-12-24). The same fault as notes 43 and 46, fixed with them on the branch `town-screen` (`side_arm` hangs the weapon in a loop on
-  the belt for every shooter); to be seen in the game after the merge.
-- [ ] **53. The Outrider's cape is modelled strangely** (owner, 2026-12-24). `outrider(m)` in `tools/blender/units.py`; the loose-part check also finds a group of 8 parts 0.04 m off the body there.
-  Recommendation: a cape that starts on the shoulders and falls over the horse's back; look at it from the side and from behind.
-- [ ] **54. The Gorehorn's weapon must be updated too** (owner, 2026-12-24). Looked up: a short two-handed axe with a flat bone blade, built by hand in `tools/blender/units.py`. Recommendation: rebuild it in
-  the manner of the new `war_axe` (note 42): a real head round the haft, two-handed size, bone and horn instead of iron so that it stays the Beasts' own; new picture for his card.
-- [ ] **55. The Brute: remove the part below his hand** (owner, 2026-12-24; he called it "task_brute_8", a name that is nowhere in the project). Looked up: below his left hand hangs a loose piece of bone, the
-  "trophy jaw on the belt" in `brute(m)` (`tools/blender/units.py`); the loose-part check finds exactly that piece in the air. Recommendation: delete it, new picture for his card.
-- [ ] **56. The Brood Chief's antlers float in the air: set them directly on his head** (owner, 2026-12-24). Looked up: `brood_chief(m)` takes his horns from `beast_head` (`horns=(.20, .18, .24)`), whose roots stand at the
-  edge of the skull. Recommendation: root the horns inside the skull in `beast_head` itself, so that every horned beast is right at once; look at all of them afterwards (see 47 and 48).
-- [ ] **57. The Bramblehide's antlers float as well** (owner, 2026-12-24: "bramblehide same", right after note 56). Looked up: `bramblehide(m)` uses the same `beast_head`, and the loose-part check finds two pieces
-  of 0.18 m in the air beside his shoulders and two of 0.20 m at his back (thorns). Recommendation: with 56; root those thorns in the bark armour too.
-- [ ] **58. The Archer's model `archer_v2_ss` has three hands; check whether that comes from the weapon switching** (owner, 2026-12-24). Looked up: every shooter's model holds two sets of arms, one with the bow and one with
-  the sword or axe (`Model.gear`), and the game's shader folds away the set not in use, so a model viewer shows both. To check: in the game itself, in both states and on the cards, that no
-  hand is left over, for all shooters and their variants.
-- [ ] **59. The new town pictures have the same kind of faults as the main menu: things that make no sense as a real place** (owner, 2026-12-24, on `docs/refs/2026-12-24_town_screen_humans_day.jpg`). Looked up, seen in the
-  enlarged picture: the spear rack stands in front of the archery range's door; the market hall's little tower is a plain orange block on the front slope of the roof; the roofs on the left are pushed into each other; the
-  paved roads end in the grass and reach hardly any door; there is a town wall only at the back; the windmill's sail reaches over the barn's roof; torches burn by day. No script checks a whole town, only single models
-  (`tools/blender/check_parts.py`). Recommendation: check the scene itself before drawing it (nothing floats, no building inside another, every door free and on a road, roads lead somewhere), then view every building
-  enlarged and from above; do it for all four towns, and use the same check for the main menus and end scenes (20, 31, 32).
-
-- [ ] **60. Check every asset made in Blender again, with the new skills and the MCP server** (owner, 2026-12-24). Looked up: made in Blender are the troops, heroes and mages with their variants (`units.py`), the city kit
-  with walls, towers and engines (`city.py`), the building pictures (`buildings.py`), the four towns (`town_*.py`), the townsfolk (`folk.py`) and the main menu (`menu.py`). Recommendation: every asset through the checks of
-  the skill pack and our own list of mistakes, each one viewed enlarged from all sides, faults corrected in the scripts, and one table for the owner with what was found and changed.
-- [ ] **66. Regiments with a formation switched on want to stay in it always, also while they fight other units** (owner, 2026-12-24, seen while playing `main`). Looked up: built so on purpose (`docs/decisions.md`, 2026-12-22): the men
-  of a line or a loose block break out at contact and fight man against man, but shield wall, hollow square, ring and wedge keep their slots (`holds_ranks` in `GameData.SHAPES`, `BattleSim._rank_target`), so only the front
-  rank strikes and the rest stand behind it, also when the regiment itself was sent to attack. Recommendation: the shape counts while the regiment holds or walks; when it attacks or charges, its men break out at contact like a
-  line, and it forms up again when the foe is gone and it is told to hold. A shield wall, square or ring that holds its place and is attacked keeps its ranks, that is what it is for. Look first in the game whether an attack order
-  shows a second fault (men walking back to their slots in the middle of the fight). Measure the shapes' battles before and after.
-  **Added by him the same day, with a picture** (`docs/refs/2026-12-24_ranks_stand_idle_in_melee.jpg`): during a battle the men stay inside the formation and only part of them fight. In the picture whole blocks of
-  both sides stand in neat ranks a few metres behind the melee, spaced like an ordinary line, not a shield wall. So the fault is not only the four shapes above. Likely cause, read in the code and not yet measured: a man of
-  a line leaves his place only for a foe within 6 m of that place (`MELEE_ENGAGE_R`, `BattleSim._brawl_target`), so the rear ranks and the files beside the fight have nobody and stand still. The measurement of 2026-12-23 said
-  over 90 % fight; find out why his battle differs (regiment size, width, a fight at one corner). Only raising the number is no way: at 9 m the blocks walked through each other. Recommendation: once a regiment is in
-  a melee, every man without a foe comes up, into the gaps and round the sides of the fight, until all have one or no room is left; the ranks form again afterwards. Test: his case rebuilt, the share of men fighting before and after.
 - [ ] **68. The hills must be part of the land, and the battlefields more varied, with proper slopes** (owner, 2026-12-24). Looked up: the simulation is flat; a hill is one patch of ground (`GameData.TERRAIN.hill`) with the same effect
   all over it, and the view lays a separate mound mesh on a flat plane there (`BattleView._hill_height`, `_dome_point`), so it looks set on top. The rules know only on or off a hill (15 % slower, 30 % more range, 25 % more damage to anyone below), not the way up or down. Recommendation: one height map for
   the whole battlefield, made from the seed and the campaign cell's ground (rolling land, ridges, valleys, a slope on one side), one terrain mesh as on the campaign map, and everything drawn stands on it. Rules read the
@@ -236,15 +74,6 @@ Added 2026-12-24 ("do every note, in order"):
   To settle in the design: how their fear differs from the Hollow Host's (`fear` in a unit block).
   Bodies are mixed: common troops and spider riders have legs, with a snake head, scales and a tail (the present animations fit); elites and heroes have a snake's lower body instead of legs (new rig). They live in real towns that look
   like Mayan pyramids. Creatures besides the spider riders: a giant snake, poison spitters, big hunting cats; big gorillas are possible too.
-- [ ] **72. New faction: Spanish conquistadors with steam, about 17th century** (owner, 2026-12-25). His words: guns, muskets, pistols, carbines, big cannons and the ribauldequin (a cart with many small barrels side by side);
-  **the ribauldequin is what he wants most.** Looked up: no troop has gunpowder today; shooters are bows, crossbows and slings, engines are the Mangonel, Bone Catapult and Rock Thrower. New: straight shots with smoke and noise,
-  reloading in ranks, a cart that fires a whole volley. The same list of parts as note 71. Our own names and signs, no real crown or order.
-  **His answer, 2026-12-25:** the ribauldequin is a mix of the war wagon and the volley cart: it drives by itself on steam, then shoots all its barrels at once.
-  Steam is for the machines only (ribauldequin, big cannons, a few engines); the men look like the 17th century. Weak sides: slow reload; machines need coal; rain raises the chance of a misfire and slows the reload, but not by much.
-  Volley fire by ranks: the first rank shoots and crouches, then the second shoots over it, and so on. Pistols and small carbines reload faster, but are less accurate and reach less far.
-  No priests and no magic: engineers only (repair of machines, faster reload, grenades). Coal comes from a mine built in their own towns, with levels.
-  **Order (his choice, 2026-12-25), after the notes round:** 72 first, then the land and the graphics (73, 68, 70), then 74, then 71.
-  **Name (his choice, 2026-12-25): The Sun-Forged Crown.** Sign: a burning sun.
 - [ ] **73. More varied land on the generated campaign map: deep forest, jungle (a new kind), mountains, plains; a map need not have all of them** (owner, 2026-12-25). Looked up: the land kinds are plain, hills, forest, marsh, road and ford
   (`CampaignData.MAP_TERRAIN`), laid from noise over the whole map (`campaign/map_grid.gd`), so every map looks like the same mix. New: large areas drawn by lot per map, with jungle, deep forest and mountains as kinds of their own,
   and a battle ground for each (`CampaignData.GROUND`). Belongs with notes 68 and 70. Before 71, whose people live in the jungle.
@@ -269,10 +98,6 @@ Added 2026-12-24 ("do every note, in order"):
   gave 0.00 in the test.
 - [ ] **79. The Rock Thrower's lower row of spikes on the back sits wrong** (owner, 2026-12-26: "incorrectly placed, the second row, the lower ones"). Looked up: `rock_thrower` in `tools/blender/units.py`, the `thorns`
   line: both rows (heights 1.18 and 1.40 m) start at the same depth, 0.16 m behind the middle, though the back is not equally deep at both heights. Likely cause, not yet looked at in a picture. Look at the other troops with rows of thorns too.
-- [ ] **80. The Musketeer has an arrow under his musket** (owner, 2026-12-26, seen in `musketeer.glb`). Looked up: it is his ramrod, built with `spare()` in `tools/blender/units.py`, which makes an arrow with a steel
-  head and feathers. The game hides it except while he loads, but there it is an arrow too. Corrected on the branch `sun-forged-crown` while the Musketeer is built (note 72, step 3).
-- [ ] **81. A belt across the Musketeer's chest is there only in front, not on the back** (owner, 2026-12-26). Looked up: the bandolier with the powder charges in `musketeer` (`tools/blender/units.py`) was built on the chest
-  only; the sash goes all the way round. Corrected on the branch `sun-forged-crown` with note 80. The other troops' straps across the chest are looked at too.
 - [ ] **82. The unit models sorted into folders by faction** (owner, 2026-12-26: easier to search and to look through the models). His sentence was garbled ("please not to split the asset models of units by factions
   for on main"); read as "please note: split them", on `main`. Looked up: 254 `.glb` files lie side by side in `assets/models/`, each troop twice or more (`<key>.glb` to look at, `<key>_ss.glb` and its variants `_v1`, `_v2` for the game);
   only `city/` has a folder. The path is written out in about 25 places (`view/unit_renderer.gd`, `view/map_view.gd`, the tools and the tests), so first one function `GameData.model_path(key)`, then the move with `git mv` together

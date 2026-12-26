@@ -51,7 +51,7 @@ export -f job parse parse_part
 G='godot --headless --path . -s'
 job timing_sim $G tests/run.gd -- --only=test_sim_core.gd --test=step_cost
 job timing_siege $G tests/run.gd -- --only=test_siege.gd --test=step_cost
-find . -name '*.gd' -not -path './.godot/*' -not -path './.claude/*' | sort | split -n l/4 - "$OUT/parse_files."
+find . -name '*.gd' -not -path './.godot/*' -not -path './.claude/*' -not -path './build/*' | sort | split -n l/4 - "$OUT/parse_files."
 {
 	# the longest first, so none of them is left running alone at the end
 	for s in village town city; do echo "job city_$s $G tests/run.gd -- --only=test_city_layouts.gd --test=battle_ends_$s"; done

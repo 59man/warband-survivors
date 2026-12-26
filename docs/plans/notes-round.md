@@ -73,7 +73,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 ## Part 5: last
 
 - [ ] 29. Prices measured at equal cost; clear cases corrected; table for the owner.
-- [ ] 21. Two playable lessons, battle and campaign.
+- [x] 21. Two playable lessons, battle and campaign.
 - [ ] Full self-check, handoff, push to GitHub (his OK given for this one push).
 - [ ] 79. The Rock Thrower's lower row of back spikes grows out of the back where it should; the other troops with rows of thorns checked too.
 - [ ] 82. Unit models in folders by faction (`assets/models/<faction>/`), one function for the path; after the Crown is merged to `main`.
@@ -82,7 +82,7 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 
 Each is too big for a note task: a short design with his answers (in `docs/notes.md`) first, then its own plan. Order chosen by him, 2026-12-25.
 
-- [ ] 72. New faction: conquistadors with steam machines and guns; the ribauldequin first of all. Design and steps: `docs/plans/sun-forged-crown.md`.
+- [x] 72. New faction: The Sun-Forged Crown (built 2026-12-26; numbers in `docs/decisions.md`).
 - [ ] 73. More varied land on the generated map: jungle, deep forest, mountains, plains. Together with 68 and 70.
 - [ ] 74. Dead bodies stay on the battlefield. Before 71, whose people eat them.
 - [ ] 75. Baked skeletons for animals: first a test with one horse and one snake, he chooses from the result. Before 71.
