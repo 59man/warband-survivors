@@ -35,13 +35,16 @@ render the view with `bpy.ops.render.opengl(write_still=True, view_context=True)
 
 **Troops**
 - Horns, antlers, spikes and thorns grow out of the body, one pair only, and do not hinder the arms.
+- Spikes in several rows: every row starts at the surface of the body at its own height, the lower rows too, none in the air or sunk in.
 - A side arm hangs from the belt in a loop or sheath, not on the leg and not in the air beside it.
 - The hand closes round the grip; a two-handed weapon has both hands on it; the blade leads with its edge.
 - An axe looks like an axe: a real head round the haft, not a cleaver or a flat plate.
 - The hand goes into the quiver from above and draws the arrow along it; the bolt comes out of the case.
 - Capes and scarves start at the shoulders or neck and fall; no blocks, no plates.
+- A belt, strap, sash or bandolier goes all the way round the body: look at the back too, it meets itself at the shoulder and at the hip.
 - No loose piece hangs below a hand or belt that nobody can name.
 - Men who push or carry something touch it.
+- What a hand fetches or loads belongs to that weapon: a gun has a plain ramrod, never an arrow or bolt. Look at the .glb itself too: it shows the parts the game hides.
 - Two hands in every weapon state (the shooters' files hold two sets of arms; the game shows one).
 
 **Buildings and places**

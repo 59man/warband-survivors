@@ -267,3 +267,13 @@ Added 2026-12-24 ("do every note, in order"):
   0.70 of 1.00), worst the Beasts' tracks, `battle_music_2`, `campaign_music_dead`, `victory_music`. Two were remade as a trial, neither good enough yet: `battle_music` 0.69 (before 0.61), `battle_music_2` 0.68 (before 0.15) with four gaps;
   they lie in `build/music` of the worktree `select`, not in the game. The check cannot judge drums alone or choirs, so the owner's ears decide. First thing to try: more takes, and orders with fewer drums; old orders are lists of words, which
   gave 0.00 in the test.
+- [ ] **79. The Rock Thrower's lower row of spikes on the back sits wrong** (owner, 2026-12-26: "incorrectly placed, the second row, the lower ones"). Looked up: `rock_thrower` in `tools/blender/units.py`, the `thorns`
+  line: both rows (heights 1.18 and 1.40 m) start at the same depth, 0.16 m behind the middle, though the back is not equally deep at both heights. Likely cause, not yet looked at in a picture. Look at the other troops with rows of thorns too.
+- [ ] **80. The Musketeer has an arrow under his musket** (owner, 2026-12-26, seen in `musketeer.glb`). Looked up: it is his ramrod, built with `spare()` in `tools/blender/units.py`, which makes an arrow with a steel
+  head and feathers. The game hides it except while he loads, but there it is an arrow too. Corrected on the branch `sun-forged-crown` while the Musketeer is built (note 72, step 3).
+- [ ] **81. A belt across the Musketeer's chest is there only in front, not on the back** (owner, 2026-12-26). Looked up: the bandolier with the powder charges in `musketeer` (`tools/blender/units.py`) was built on the chest
+  only; the sash goes all the way round. Corrected on the branch `sun-forged-crown` with note 80. The other troops' straps across the chest are looked at too.
+- [ ] **82. The unit models sorted into folders by faction** (owner, 2026-12-26: easier to search and to look through the models). His sentence was garbled ("please not to split the asset models of units by factions
+  for on main"); read as "please note: split them", on `main`. Looked up: 254 `.glb` files lie side by side in `assets/models/`, each troop twice or more (`<key>.glb` to look at, `<key>_ss.glb` and its variants `_v1`, `_v2` for the game);
+  only `city/` has a folder. The path is written out in about 25 places (`view/unit_renderer.gd`, `view/map_view.gd`, the tools and the tests), so first one function `GameData.model_path(key)`, then the move with `git mv` together
+  with the `.import` files; `units.py`, `tools/build_units.sh` and `tools/view_model.sh` must write and find the same folders. Models that several factions share go into a folder `shared`. Best done after the Crown is merged, or its new models clash with the move.

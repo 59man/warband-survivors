@@ -75,6 +75,8 @@ built on the branch `town-screen`; the merge to `main` follows the self-check of
 - [ ] 29. Prices measured at equal cost; clear cases corrected; table for the owner.
 - [ ] 21. Two playable lessons, battle and campaign.
 - [ ] Full self-check, handoff, push to GitHub (his OK given for this one push).
+- [ ] 79. The Rock Thrower's lower row of back spikes grows out of the back where it should; the other troops with rows of thorns checked too.
+- [ ] 82. Unit models in folders by faction (`assets/models/<faction>/`), one function for the path; after the Crown is merged to `main`.
 
 ## After this round
 
