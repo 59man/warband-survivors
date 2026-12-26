@@ -221,8 +221,9 @@ func refresh() -> void:
 			label.text = str(c.converts_of(cur))
 		var eaten := c.meat_due(cur) if key == "meat" else c.coal_need(cur) if key == "coal" else 0
 		var change := _stat_slot[key].get_node("Row/Income") as Label
-		change.visible = eaten > 0
-		change.text = "-%d" % eaten
+		var given := c.coal_income(cur) if key == "coal" else 0
+		change.visible = eaten > 0 or given > 0
+		change.text = "%+d" % (given - eaten)
 		change.add_theme_color_override("font_color", UiTheme.DIM if int(label.text) >= eaten else UiTheme.BLOOD)
 	_refresh_view()
 	_sync_marks()
@@ -870,7 +871,7 @@ func _stat_tip(key: String) -> String:
 		"bones":
 			return "Bones: taken from the fallen and graveyards; they bind the Dead's men instead of gold."
 		"coal":
-			return "Coal: dug in your mines. Machines cost coal and burn it on the march (the number beside it, if all of them march); with less in store, armies with machines march at half speed."
+			return "Coal: dug in your mines. Machines cost coal and burn it on the march. The number beside it is what the mines give each turn less what your machines burn if all of them march; with less in store, armies with machines march at half speed."
 		"meat":
 			return "Meat: taken by raiding and burning. The horde eats some each turn, none in foe land; with none left its men starve."
 		"converts":

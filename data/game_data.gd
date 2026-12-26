@@ -1175,21 +1175,21 @@ const UNITS := {
 		side_arm = true,
 		muzzle = { ahead = 1.1, height = 1.4, wide = 0.1 },
 		hp = 55.0,
-		dmg = 34.0,
+		dmg = 85.0,
 		reach = 62.0,
 		min_reach = 4.0,
 		ammo = 16,
-		melee_dmg = 13.6,
+		melee_dmg = 34.0,
 		arc = false,
 		attack_time = 9.0,
 		speed = 8.0,
 		pierce = 3,
 		upkeep = 1.6,
 		radius = 0.45,
-		cost = 45,
+		cost = 36,
 		recruit = { building = "range", level = 1 },
 		morale = 48.0,
-		up = 55,
+		up = 40,
 		next = ["grenadier"],
 	},
 	"captain_general": { # The Sun-Forged Crown (note 72)
@@ -1266,7 +1266,7 @@ const UNITS := {
 		attack_clip = "push",
 		brace = true,
 		vs = { cav = 1.45 },
-		hp = 105.0,
+		hp = 115.0,
 		dmg = 13.0,
 		reach = 3.4,
 		attack_time = 0.95,
@@ -1275,10 +1275,10 @@ const UNITS := {
 		upkeep = 1.0,
 		radius = 0.5,
 		charge = 1.1,
-		cost = 28,
+		cost = 22,
 		recruit = { building = "barracks", level = 1 },
-		morale = 60.0,
-		up = 45,
+		morale = 66.0,
+		up = 40,
 		next = ["swordbearer"],
 	},
 	"swordbearer": { # The Sun-Forged Crown (note 72)
@@ -1311,7 +1311,7 @@ const UNITS := {
 		sub = "grenade",
 		tier = 2,
 		arc = true,
-		splash = { radius = 2.2, dmg = 13.0 }, # round the man it lands on, own men too: BattleSim holds the throw while they stand there
+		splash = { radius = 2.2, dmg = 24.0 }, # round the man it lands on, own men too: BattleSim holds the throw while they stand there
 		hp = 95.0,
 		dmg = 13.0,
 		reach = 24.0,
@@ -1382,22 +1382,22 @@ const UNITS := {
 		sub = "light",
 		tier = 1,
 		kite = 0.5,
-		falloff = 0.6,
+		falloff = 0.4,
 		hp = 75.0,
-		dmg = 20.0,
+		dmg = 34.0,
 		reach = 28.0,
 		min_reach = 4.0,
 		ammo = 18,
-		melee_dmg = 8.0,
+		melee_dmg = 13.6,
 		attack_time = 4.0,
 		speed = 17.0,
 		pierce = 2,
 		upkeep = 1.7,
 		radius = 0.5,
-		cost = 48,
+		cost = 40,
 		recruit = { building = "stable", level = 1 },
 		morale = 50.0,
-		up = 70,
+		up = 60,
 		next = ["cuirassier"],
 	},
 	"cuirassier": { # The Sun-Forged Crown (note 72)
@@ -3005,6 +3005,14 @@ static func dmg_of(d: Dictionary, field := "dmg") -> float:
 	return d.get(field, 0.0) * TROOP_DMG_SCALE
 
 
+## How many balls of a shot count when a troop's damage per second is weighed (AutoResolve, SideAI._dps): of a `volley` fan VOLLEY_HITS of them.
+const VOLLEY_HITS := 0.4
+
+
+static func balls_of(volley: Dictionary) -> float:
+	return maxf(1.0, volley.barrels * VOLLEY_HITS) if not volley.is_empty() else 1.0
+
+
 const HUNGRY_DMG := 0.75 # a starving side (a besieged city at food 0) deals this share of its damage, calculated and fought
 static var WALL_GROUPS := _classes_with("walls")
 const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (they count as on a wall)
@@ -4582,6 +4590,7 @@ const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it wai
 ## The stall rule counts a window as quiet for a side when fewer than this share of its living foes died in it (not "nobody died": at
 ## the battle pace a trickle of arrows kills a man every half minute and would keep two waiting sides waiting for ever).
 const AI_STALL_SHARE := 0.03
+const AI_CART_GAP := 6.0 # metres from the end of the foot's line to the first cart that fires a fan (UNITS `volley`), and between two of them
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
 const AI_RESERVE_WAIT := 20.0 # s a hard side's reserve holds back in engage unless half its line is in contact sooner (BUG-38)

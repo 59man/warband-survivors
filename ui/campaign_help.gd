@@ -447,7 +447,7 @@ static func _coal_rule(kind: String) -> String:
 		if u.get("coal", 0) > 0:
 			machines.append("a %s costs %d and burns %d a turn" % [u.name, u.coal, u.burn])
 	var mine: Dictionary = CampaignData.building(kind, "coal_mine")
-	return "Coal: a %s gives %s coal a turn at its levels, and the campaign starts with %d. Machines need it: %s, only in a turn in which their army marches. With less in store than all your machines in armies burn, armies with machines march at half speed. They fight as well without it." % [
+	return "Coal: a %s gives %s coal a turn at its levels (and some gold), and the campaign starts with %d. Machines need it: %s, only in a turn in which their army marches. With less in store than all your machines in armies burn, armies with machines march at half speed. They fight as well without it." % [
 		mine.name, " / ".join(mine.coal_income.slice(1).map(str)), CampaignData.START_COAL, ", ".join(machines),
 	]
 

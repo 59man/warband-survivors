@@ -173,7 +173,7 @@ static func _totals(
 		var u: Dictionary = GameData.UNITS[key]
 		if u.get("engine", false) or u.get("summoned", false):
 			continue # an engine does not fight (phase 7 Ruling 12; a ram lowers the counted gate instead, side_strength), a summoned troop is never in an army (Ruling 1b)
-		var dps: float = GameData.SPELLS[u.spell].ai_dps if u.has("spell") else GameData.dmg_of(u) / u.attack_time # a mage: its spell (Ruling 17)
+		var dps: float = GameData.SPELLS[u.spell].ai_dps if u.has("spell") else GameData.dmg_of(u) * GameData.balls_of(u.get("volley", { })) / u.attack_time # a mage: its spell (Ruling 17)
 		var hp_mult := 1.0
 		if u.cls == "hero":
 			dps *= 1.0 + float(bonus.get("hero_dmg", 0.0))

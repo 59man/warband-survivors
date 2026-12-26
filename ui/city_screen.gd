@@ -211,6 +211,7 @@ func refresh() -> void:
 		_bar_bone_icon.visible = true
 		_bar_bones.visible = true
 		_bar_bones.text = "Coal %d" % c.coal(_owner())
+		_bar_upkeep.get_parent().move_child(_bar_upkeep, _bar_gold.get_index() + 1) # it is the gold's figure, not the coal's
 	var converts := _converts()
 	_bar_converts_icon.visible = converts >= 0
 	_bar_converts.visible = converts >= 0

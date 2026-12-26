@@ -1,6 +1,6 @@
 """The painted towns of the town screen (owner note 12): one wide picture for each faction, cut into layers.
 
-blender -b -P tools/blender/town.py -- <humans|dead|cult|beasts> [--only base,keep,smithy] [--percent 100] [--samples 64]
+blender -b -P tools/blender/town.py -- <humans|dead|cult|beasts|crown> [--only base,keep,smithy] [--percent 100] [--samples 64]
     assets/ui/town/<kind>/<layer>.webp       the layer by daylight, transparent round it, its shadow on the ground included
     assets/ui/town/<kind>/<layer>_lamp.webp  the light of its own fires and windows, on black: the game adds it
     assets/ui/town/<kind>/places.json        where everything goes, in pixels of the 2560 x 1440 picture (ui/town_picture.gd)

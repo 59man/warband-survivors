@@ -403,12 +403,48 @@ static func _order_place(sim: BattleSim, side: int, place: String, order: int) -
 		sim.give_order(side, g, order)
 
 
+## `ids` without the carts that fire a fan (GameData.UNITS `volley`).
+static func _not_carts(sim: BattleSim, ids: Array[int]) -> Array[int]:
+	return ids.filter(func(id: int) -> bool: return sim.units[id].volley.is_empty())
+
+
+## A cart that fires a fan of balls cannot shoot over its own men: the carts stand at both ends of the foot's line, level with its front.
+## One that has a foe in reach stays where it is, since it turns and drives slowly. With no foot left they charge with the rest (_charge_all).
+static func _carts(sim: BattleSim, side: int, plan: Dictionary) -> void:
+	var foot := sim.place_ids(side, "front")
+	if foot.is_empty():
+		return
+	var axis: Vector2 = plan.axis if plan.axis != Vector2.ZERO else sim.sides[side].facing
+	var mid := _centre(sim, foot)
+	var front := -INF
+	var half := 0.0
+	for id in foot:
+		var off := sim.units[id].pos - mid
+		front = maxf(front, off.dot(axis))
+		half = maxf(half, absf(off.dot(axis.orthogonal())))
+	var wing := 0
+	for b: int in sim.sides[side].bands:
+		var ids: Array[int] = []
+		for id: int in sim.sides[side].bands[b].ranks:
+			if not sim.units[id].dead and not sim.units[id].volley.is_empty():
+				ids.append(id)
+		if ids.is_empty():
+			continue
+		var out := (half + GameData.AI_CART_GAP * (1.0 + floori(wing / 2.0))) * (1.0 if wing % 2 == 0 else -1.0)
+		wing += 1
+		var u := sim.units[ids[0]]
+		var foe := sim.nearest_enemy(side, u.pos)
+		if sim.sides[side].bands[b].order == BattleSim.Order.HOLD and foe != null and foe.pos.distance_to(u.pos) < u.reach:
+			continue
+		_hold_ids(sim, side, ids, mid + axis * front + axis.orthogonal() * out, axis)
+
+
 ## Every class that stands behind the line (places "back" and "rear") holds at `point` facing `facing`, each class its own
 ## band `behind` metres (GameData.CLASSES) further back: the ranged at the point, mages and engines behind them.
 static func _hold_back(sim: BattleSim, side: int, point: Vector2, facing: Vector2) -> void:
 	for g: String in GameData.class_of_place("back") + GameData.class_of_place("rear"):
 		var behind: float = GameData.CLASSES[g].get("behind", 0.0)
-		_hold_ids(sim, side, sim.group_ids(side, g), point - facing * behind, facing)
+		_hold_ids(sim, side, _not_carts(sim, sim.group_ids(side, g)), point - facing * behind, facing)
 
 
 ## Lanchester strength of `side` (the class weights GameData.AI_CLASS_DPS): summed damage per second
@@ -426,7 +462,7 @@ static func power(sim: BattleSim, side: int) -> float:
 ## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS); a mage counts its spell's `ai_dps`, a
 ## mounted shooter the ranged weight.
 static func _dps(u: SimUnit) -> float:
-	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.mage else u.dmg / u.attack_time
+	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.mage else u.dmg * GameData.balls_of(u.volley) / u.attack_time
 	var cls := u.cls
 	if u.ranged and not u.mage and GameData.place_of(cls) == "flank":
 		cls = "rng" # a mounted shooter (a centaur) counts as the shooter it is
@@ -469,6 +505,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var melee := 0
 	var own_reach := 0.0
 	var own_shots := 0.0 # ranged damage per second, the auto-resolve weights (as in power)
+	var guns := 0.0 # the part of it that is powder
 	var foe_n := 0
 	var foe_c := Vector2.ZERO
 	var foe_reach := 0.0
@@ -483,6 +520,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 				if u.ranged:
 					own_reach = maxf(own_reach, u.reach)
 					own_shots += _shots(u)
+					guns += _shots(u) if u.powder else 0.0
 				elif GameData.place_of(u.cls) == "front": # riders alone cannot hold a line: with no infantry the side charges
 					melee += 1
 		else:
@@ -537,12 +575,14 @@ static func _field(sim: BattleSim, side: int) -> void:
 				foe_reach > own_reach,
 				foe_shots > own_shots,
 				strength,
+				guns > own_shots * 0.5,
 			)
 	if stance != plan.stance:
 		plan.stance = stance
 		plan.since = sim.time
 	if stance == "charge":
 		_charge_all(sim, side)
+		_carts(sim, side, plan)
 		return
 	if river:
 		_river(sim, side, plan, own_c, own_reach)
@@ -607,6 +647,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 					front = sim.units[id].pos
 			rear = front - axis * GameData.AI_RANGED_BEHIND
 		_hold_back(sim, side, rear, axis)
+		_carts(sim, side, plan)
 		return
 	var line := _brace(sim, side, plan, inf)
 	var held: Array[int] = []
@@ -627,6 +668,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 		if sim.shape_of(side, g) != shape and not ids.is_empty():
 			sim.set_shape(side, ids, shape)
 	_hold_back(sim, side, rear, axis)
+	_carts(sim, side, plan)
 	_flank(sim, side, plan, inf, shape)
 
 
@@ -694,8 +736,11 @@ static func _nearest_line(sim: BattleSim, side: int, p: Vector2) -> SimUnit:
 static func _charge_all(sim: BattleSim, side: int) -> void:
 	var melee: Array[int] = []
 	var rest: Array[int] = []
+	var foot := not sim.place_ids(side, "front").is_empty()
 	for id in sim.group_ids(side, "all"):
 		var u := sim.units[id]
+		if foot and not u.volley.is_empty(): # it holds beside the foot (_carts)
+			continue
 		if u.ranged or u.mage or u.engine:
 			rest.append(id)
 		else:
@@ -833,11 +878,14 @@ static func _stance(
 	outranged: bool,
 	outshot: bool,
 	strength: float,
+	guns := false,
 ) -> String:
 	if plan.stance == "charge":
 		return "charge"
 	if _broken(sim, side) or melee == 0 or sim.stalled(GameData.AI_STALL * sim.weather.ai_stall_mult, side):
 		return "charge" # a broken foe, no infantry left (riders and shooters alone), or two sides that both wait
+	if guns and not outranged and plan.stance == "hold": # muskets need time and a still line: it lets the foe come, also when it is ahead
+		return "hold"
 	if strength >= GameData.AI_CHARGE_ODDS:
 		return "charge" if sim.time >= GameData.AI_FORM_TIME else "advance"
 	if plan.stance == "engage":

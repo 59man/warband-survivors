@@ -1,6 +1,6 @@
 """Pictures of the main menu and the oak buttons (owner notes 13, 20 and 32).
 
-blender -b -P tools/blender/menu.py -- <humans|dead|beasts|cult> [--percent 100] [--samples 64] [--only street,new,quick]
+blender -b -P tools/blender/menu.py -- <humans|dead|beasts|cult|crown> [--percent 100] [--samples 64] [--only street,new,quick]
     assets/ui/menu/<kind>/street.webp  the faction's place (menu_scenes.py) without signs and flames, 2560 x 1440
     assets/ui/menu/<kind>/<sign>.webp  one transparent picture for each sign with the thing under it (no lettering: the game writes it)
     assets/ui/menu/<kind>/places.json  where they go, in pixels of the full picture, and the colours of what moves (game/main_menu.gd)
@@ -52,6 +52,9 @@ NIGHTS = {
     "cult": {"haze": (120, .6, (.06, .028, .018)), "moon": (1.5, (.65, .65, .9)), "air": ((.05, .032, .04), 1.4),
              "sky": ((.8, .2, .02), (.3, .05, .012), (.085, .028, .022), (.022, .012, .018)),
              "flame": (1, 1, 1), "light": (1, .38, .1), "lamp": (1, .62, .34), "embers": (1, .45, .12), "ash": (.62, .55, .5, .6)},
+    "crown": {"haze": (125, .55, (.045, .04, .036)), "moon": (2.3, (.6, .74, 1)), "air": ((.04, .05, .078), 1.5),
+              "sky": ((.85, .40, .08), (.34, .14, .05), (.06, .055, .07), (.012, .02, .045)),
+              "flame": (1, 1, 1), "light": (1, .55, .18), "lamp": (1, .72, .42), "embers": (1, .62, .22), "ash": (.6, .58, .56, .4)},
 }
 if WHAT == "oak":
     S = paint.start(None)
@@ -198,6 +201,13 @@ def flame_emblem(c, s):
     f = [(0, .34), (.07, .16), (.04, .06), (.14, .12), (.2, -.08), (.13, -.25), (0, -.31), (-.13, -.25), (-.2, -.06), (-.11, .04), (-.09, -.04), (-.06, .14)]
     plate([(x * s, z * s) for x, z in f], c + V((0, -.05, 0)), .03, GOLD, .008)
     plate([(x * s * .45, z * s * .45 - .11 * s) for x, z in f], c + V((0, -.075, 0)), .02, ST["one"], .002)
+
+
+def sun_emblem(c, s):
+    """A brass sun with a toothed wheel for its heart."""
+    import town_crown
+    town_crown.sun(c.x, c.y - .06, c.z, .27 * s, .02)
+    ring(c + V((0, -.06 - .045 * s, 0)), .085 * s, .02 * s, IRON, (pi / 2, 0, 0))
 
 
 def beam_between(a, b, r, m):
@@ -396,6 +406,13 @@ def spike_finial(p):
         cyl(p + V(a), p + V(a) + V(d), .045, IRON, .004, 6)
 
 
+def sun_finial(p):
+    """A brass sun on edge over a ball."""
+    import town_crown
+    ball(p + V((0, 0, .04)), .1, GOLD)
+    town_crown.sun(p.x, p.y, p.z + .33, .2, .03)
+
+
 def plain(p, w, h):
     pass
 
@@ -417,6 +434,12 @@ def spike_crest(p, w, h):
         cyl(p + V((x, 0, h / 2 - .02)), p + V((x, 0, h / 2 + (.2 if i % 2 else .12))), .028, IRON, .002, 6)
 
 
+def sun_crest(p, w, h):
+    """Half a brass sun rising over the board."""
+    import town_crown
+    town_crown.sun(p.x, p.y - .06, p.z + h / 2 + .06, .15, .03, True)
+
+
 def look():
     """What the signs, the banner and their posts are made of."""
     far = 6.6
@@ -430,6 +453,8 @@ def look():
                                cloth=mat("banner hide", (.11, .042, .018), .95, scale=3, var=.55, bump=.6), pole=WOOD, emblem=horn_emblem, crest=horn_crest, finial=horn_finial),
         "cult": lambda: dict(posts, board=mat("sign iron", (.11, .045, .032), .6, .6, scale=5, var=.5, bump=.6), strap=IRON, stud=GOLD, hilt=GOLD, one=kit.CLOTH, two=DARK, face=kit.CLOTH,
                              fire=kit.COALS, cloth=kit.CLOTH, pole=IRON, emblem=flame_emblem, crest=spike_crest, finial=spike_finial),
+        "crown": lambda: dict(posts, board=kit.PLANK, strap=GOLD, stud=IRON, hilt=GOLD, one=kit.CLOTH, two=mat("ox blood", (.13, .016, .014), .9, scale=2, var=.35, bump=.4), face=kit.CLOTH,
+                              fire=kit.COALS, cloth=mat("banner crimson", (.15, .02, .016), .95, scale=3, var=.45, bump=.4), pole=kit.BEAM, emblem=sun_emblem, crest=sun_crest, finial=sun_finial),
     }[WHAT]()
 
 

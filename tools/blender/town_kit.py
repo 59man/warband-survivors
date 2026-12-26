@@ -26,7 +26,7 @@ KIND = A.kind
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "ui", "town", KIND)
 SIZE = (2560, 1440)
-HAZE = {"humans": (.30, .33, .36), "dead": (.16, .20, .19), "cult": (.32, .25, .20), "beasts": (.27, .30, .27)}[KIND]
+HAZE = {"humans": (.30, .33, .36), "dead": (.16, .20, .19), "cult": (.32, .25, .20), "beasts": (.27, .30, .27), "crown": (.36, .33, .28)}[KIND]
 S = paint.start(paint.NIGHT or (75, 420, .92, HAZE))
 from paint import *  # noqa: E402,F403  (after start: it makes the materials)
 
@@ -34,6 +34,10 @@ from paint import *  # noqa: E402,F403  (after start: it makes the materials)
 
 TINTS = {  # another colour, and another colour of the patches on it, for a material of the Lantern Holds
     "humans": {},
+    "crown": {"shingle": ((.21, .082, .045), (.12, .06, .04)), "slate": ((.075, .15, .115), (.05, .095, .075)), "thatch": ((.18, .075, .045), (.11, .06, .04)),
+              "ashlar": ((.33, .26, .165), (.21, .165, .105)), "rough stone": ((.225, .175, .115), (.13, .105, .07)), "limewash": ((.52, .45, .34), (.34, .27, .185)),
+              "beam": ((.055, .032, .02), None), "mud": ((.17, .125, .08), (.12, .11, .05)), "turf": ((.125, .115, .05), (.16, .13, .07)),
+              "paving": ((.25, .205, .145), (.17, .135, .095)), "soil": ((.125, .082, .05), None), "leaf": ((.06, .07, .026), None), "team cloth": ((.50, .29, .03), None)},
     "dead": {"shingle": ((.045, .045, .052), (.03, .045, .038)), "slate": ((.05, .055, .066), (.04, .06, .05)), "thatch": ((.085, .078, .06), (.05, .06, .045)),
              "ashlar": ((.10, .105, .115), (.055, .08, .068)), "rough stone": ((.075, .078, .085), (.045, .065, .05)), "limewash": ((.17, .165, .15), (.09, .10, .085)),
              "beam": ((.035, .028, .026), None), "planks": ((.085, .07, .058), None), "fresh timber": ((.17, .14, .11), None), "mud": ((.06, .058, .055), (.045, .06, .045)),
@@ -434,6 +438,7 @@ def axle(y, half, r, z=None):
 def cart(load=None):
     """A two-wheeled cart, its shafts to the front."""
     box((0, 0, .85), (1.5, 2.4, .12), PLANK, bev=0)
+    beam((-1.0, .1, .7), (1.0, .1, .7), .18)
     for s in (-1, 1):
         box((s * .75, 0, 1.12), (.08, 2.4, .45), PLANK, bev=0)
         wheel((s * .92, .1, .62), .62)

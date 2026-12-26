@@ -163,3 +163,23 @@ func test_the_cannon_breaks_towers_and_never_shoots_men() -> void:
 	T.eq(first, "tower", "a tower first")
 	T.ok(down > 0.0, "a tower falls (%.0f s)" % down)
 	print("CANNON tower_down=%.0f" % down)
+
+
+## The computer leads guns by their needs (SideAI._stance, _carts): the side stands and lets the foe come, and a cart, which cannot
+## shoot over its own men, holds beside its foot instead of driving into the melee.
+func test_the_computer_holds_with_guns_and_keeps_carts_beside_the_foot() -> void:
+	var s := battle(Vector2(90, 100), { swarm = 120 }, Vector2(220, 100), { pikeman = 60, musketeer = 40 })
+	for side in s.sides:
+		side.controller = "ai"
+	var u := cart(s)
+	var shot := false
+	while s.time < 40.0 and not s.over():
+		s.step()
+		if s.sides[0].plan.is_empty() or s.place_ids(0, "front").is_empty():
+			continue
+		if s.time < 8.0:
+			T.eq(s.sides[0].plan.stance, "hold", "the guns wait")
+		T.ok(u.dead or s.sides[0].bands[u.band].order != BattleSim.Order.CHARGE, "the cart is not sent into the melee")
+		for e in s.events:
+			shot = shot or e.kind == "volley"
+	T.ok(shot, "and it fires")

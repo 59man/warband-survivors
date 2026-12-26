@@ -1,4 +1,4 @@
-"""The places of the four main menu pictures (menu.py): a way seen from the height of a man, its signs' room left free in front.
+"""The places of the main menu pictures (menu.py): a way seen from the height of a man, its signs' room left free in front.
 
 `build(kind, night, groups)` puts up the faction's place and lists its parts for the scene check. Buildings and things are the
 town screen's own (town_kit.py, town_<kind>.py). What moves is noted in kit.MARKS: the game draws flames and smoke.
@@ -19,7 +19,7 @@ TOWN.update(mound=(0, 0, 1, 0), edge=1000, soil=kit.MUD, grass=kit.TURF)
 POST_X = 3.6   # the posts of the signs and, beyond it, the buildings (menu.py)
 WIDE = 4.5     # half the way between the houses, outside the Lantern Holds
 LANES = []     # further roads of a place, for the scene check: (points, width)
-END = {"humans": 27, "dead": 58, "beasts": 33, "cult": 46}  # where the way ends: the gate, the keep, the den, the temple's steps
+END = {"humans": 27, "dead": 58, "beasts": 33, "cult": 46, "crown": 57}  # where the way ends: the gate, the keep, the den, the temple's steps, the citadel
 
 
 def part(groups, name, fn, *args):
@@ -34,7 +34,7 @@ def build(kind, night, groups):
         return
     town = importlib.import_module("town_" + kind)
     old = len(MADE)
-    {"dead": dead, "beasts": beasts, "cult": cult}[kind](town, groups)
+    {"dead": dead, "beasts": beasts, "cult": cult, "crown": crown}[kind](town, groups)
     for o in MADE[old:]:  # the town's fires are made to be seen from far off
         if o.type == "LIGHT":
             o.data.energy *= .16
@@ -475,3 +475,60 @@ def cult(town, groups):
         LANES.append(([V((-half, y)), V((half, y))], 4))
     for x, y in ((-18, 43), (19, 43), (-22, 64), (24, 64), (-14, 65), (15, 65)):
         part(groups, "houses far", town.rows, [(x, y, 0, 7, 2, int(abs(x)))])
+
+
+def crown(town, groups):
+    """A street of limewashed houses, guns and iron lamps along it, up to the citadel under its copper domes."""
+    box((0, 40, -.15), (110, 160, .2), kit.MUD, bev=0)
+    box((0, 24, -.1), (7.4, 70, .2), kit.PAVE, bev=0)
+
+    def row(side, floors):
+        for i, f in enumerate(floors):
+            town.casa([(side * (WIDE + 4.2), -5.4 + i * 8.4 + (i > 4) * 9.2, -side * 90, 8, 6, f, i * 2 + (1 if (i + (side > 0)) % 2 else 2))])
+
+    part(groups, "row left", row, -1, (2, 2, 2, 2, 2, 2))
+    part(groups, "row right", row, 1, (2, 2, 2, 2, 2, 2))
+
+    def gun(turn):
+        """A bronze gun on its carriage, a pile of balls beside it."""
+        kit.axle(0, .62, .55)
+        for s in (-1, 1):
+            beam((s * .24, .5, .66), (s * .18, -1.7, .12), .15, kit.FRESH)
+        town.barrel_of((0, -.7, .8), (0, 1.5, 1.0), .22)
+
+    def balls():
+        for z, k in ((.13, 3), (.33, 2), (.52, 1)):
+            for i in range(k):
+                for j in range(k):
+                    ball(((i - (k - 1) / 2) * .25, (j - (k - 1) / 2) * .25, z), .13, IRON, 12, 8)
+
+    def lantern():
+        """An iron post with a lamp of glass and brass."""
+        cyl((0, 0, -.2), (0, 0, 3.0), .07, IRON, .05, 10)
+        cyl((0, 0, .1), (0, 0, .5), .13, IRON, .09, 10)
+        box((0, 0, 3.05), (.34, .34, .06), GOLD, bev=0), cyl((0, 0, 3.07), (0, 0, 3.48), .11, kit.WINDOW, n=8)
+        for q in (-1, 1):
+            for r in (-1, 1):
+                beam((q * .14, r * .14, 3.05), (q * .14, r * .14, 3.5), .035, IRON)
+        cyl((0, 0, 3.48), (0, 0, 3.75), .26, GOLD, .03, 4)
+        lamp((0, 0, 3.3), 900, kit.GLOW, .2)
+
+    for s in (-1, 1):
+        for y in (7.2, 17.2, 24, 32.4):  # between the doors
+            with Spot(s * 3.55, y, z=0):
+                part(groups, "lantern", lantern)
+        with Spot(s * 2.5, 15.8, z=0):
+            part(groups, "brazier", kit.firepot, 0, 0)
+        with Spot(s * 3.1, 11.6, 180 - s * 22, z=0):
+            part(groups, "gun", gun, 0)
+        with Spot(s * 2.7, 8.6, z=0):
+            part(groups, "balls", balls)
+    with Spot(0, 62, k=.8, z=0):
+        part(groups, "keep", town.keep, 3)
+    for x, y, lv in ((21, 46.5, 0), (-21, 46.5, 1)):  # the works behind the houses smoke over the roofs
+        with Spot(x, y, z=0):
+            part(groups, "works", town.coal_mine if lv else town.workshop, 2)
+    box((0, 37.5, -.09), (46, 4, .2), kit.PAVE, bev=0)  # the lane to them
+    for q in (-1, 1):
+        box((q * 21, 41, -.09), (4, 4, .2), kit.PAVE, bev=0)
+    LANES.append(([V((-21, 42)), V((-21, 37.5)), V((21, 37.5)), V((21, 42))], 4))

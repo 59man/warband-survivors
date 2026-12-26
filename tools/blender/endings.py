@@ -1,6 +1,6 @@
 """The pictures of the end of a campaign (owner note 31): for each faction a victory and a defeat.
 
-blender -b -P tools/blender/endings.py -- <humans|dead|beasts|cult> [--look victory|defeat] [--percent 100] [--samples 64]
+blender -b -P tools/blender/endings.py -- <humans|dead|beasts|cult|crown> [--look victory|defeat] [--percent 100] [--samples 64]
     assets/ui/endings/<kind>/<look>.webp   the faction's place of the main menu (menu_scenes.py), whole or ruined, 2560 x 1440
     assets/ui/endings/<kind>/<look>.json   what the game lays over it (ui/ending_screen.gd): fires, smoke, colours, where the banner
                                            stands, where the soldiers stand (game metres) and the camera that drew the place

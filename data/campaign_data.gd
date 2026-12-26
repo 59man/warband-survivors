@@ -502,10 +502,11 @@ static var FACTION_BUILDINGS := {
 		"coal_mine": {
 			name = "Coal Mine",
 			coal_income = [0, 12, 24, 40],
+			income = [0, 20, 35, 50], # what is not burnt is sold: Crown troops cost about twice a man of the others
 			levels = [
-				{ cost = 120, turns = 2, effect = "{coal_income} coal a turn" },
-				{ cost = 220, turns = 3, effect = "{coal_income} coal a turn" },
-				{ cost = 320, turns = 3, effect = "{coal_income} coal a turn" },
+				{ cost = 120, turns = 2, effect = "{coal_income} coal and +{income} gold a turn" },
+				{ cost = 220, turns = 3, effect = "{coal_income} coal and +{income} gold a turn" },
+				{ cost = 320, turns = 3, effect = "{coal_income} coal and +{income} gold a turn" },
 			],
 		},
 	},

@@ -50,7 +50,7 @@ Each step ends with its tests, pictures where something is visible, and an entry
 - [x] 7. The faction block, four heroes, two rivals, quick battle and army builder. Playable in battle from here.
 - [ ] 8. Campaign: home, start, computer, their buildings, the coal mine and coal, town screen, help pages.
 - [ ] 9. Menu picture, victory and defeat scenes, music track, lessons.
-- [ ] 9b. The computer side sets carts and musketeers on the same ground (seen in the battle picture of 2026-12-26): its shooters' regiments need places beside each other.
+- [x] 9b. Carts and musketeers on the same ground: gone since the carts have their `room` (step 6). Measured in the `crown` battle at six moments up to 90 s: no man of one regiment in another beyond two carts that touch while they turn.
 - [ ] 10. Balance: against each faction, prices with `tests/price_check.gd`, calculated battles fitted. Full self-check, merge.
 
 - [ ] 11. **Owner, 2026-12-26:** when this faction is finished, everything finished goes to `main` and is pushed to GitHub (this branch, `notes-siege`, `town-screen`), after the full self-check.
